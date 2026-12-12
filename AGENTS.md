@@ -96,3 +96,8 @@ docs/                      protocoles, état des lecteurs, tests, feuille de rou
 
 ## Où en est-on
 Voir `docs/LECTEURS.md` (état par lecteur), `docs/FEUILLE_DE_ROUTE.md` (à faire) et `docs/TESTS.md`.
+
+## Git : branches de fonctionnalité (demande du 12/12/2026)
+- On ne développe plus directement sur `main` : chaque gros chantier a sa branche (`music` pour la musique).
+- Commit régulier sur la branche à chaque étape qui compile (message en français, ce qui a changé).
+- La branche est fusionnée (merge) dans `main` seulement quand le chantier est fini ET validé par Alan.
