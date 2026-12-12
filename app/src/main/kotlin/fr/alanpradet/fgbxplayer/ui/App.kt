@@ -1138,6 +1138,14 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
     var renameTrack by remember { mutableStateOf<fr.alanpradet.fgbxplayer.music.MusicTrack?>(null) }
     // Appui long sur la jaquette : réinitialiser puis relancer la recherche tout de suite
     var askReset by remember { mutableStateOf(false) }
+    // Liste prête (fin de la recherche ou ouverture) : la sélection va sur la 1re piste, pas sur la barre du bas
+    val firstTrack = remember { FocusRequester() }
+    LaunchedEffect(music?.key, music?.found, music?.tracks?.size) {
+        if (music?.found == true) {
+            kotlinx.coroutines.delay(150)
+            try { firstTrack.requestFocus() } catch (_: Exception) {}
+        }
+    }
     if (askReset) ResetSoundtrackDialog(entry) { done ->
         askReset = false
         if (done) { MP.stop(keepQueue = false); music = null; startScan() }
@@ -1299,6 +1307,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                             val rs = RoundedCornerShape(if (landscape) 5.dp else 6.dp)
                             Row(
                                 Modifier.fillMaxWidth().height(if (landscape) 38.dp else 46.dp)
+                                    .then(if (i == 0) Modifier.focusRequester(firstTrack) else Modifier)
                                     .tvFocusGlow(rs).clip(rs)
                                     .background(if (playing) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
                                     .combinedClickable(onClick = { playFrom(shown, i) }, onLongClick = { renameTrack = t })

@@ -237,3 +237,6 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   intégrés pour Pokémon Rouge / Bleu (numéros de pret/pokered, titres de la bande originale), appliqués seulement si
   les 45 musiques sont exactement celles-là. ALGO 4 (nouvelle recherche automatique). **Mini lecteur télé** : le nom
   du jeu sous la piste était rogné (hauteur de ligne 24 par défaut dans 40 de haut) → hauteurs de ligne fixées.
+- 22 h 35 : Pokémon Bleu validé par Alan sur l'appareil. Bande-son : quand la liste est prête (fin de la recherche ou
+  ouverture), la sélection va sur la **1re piste** au lieu de retomber sur l'onglet Musique en bas.
+  Git : travail sur la branche `music`, envoyée automatiquement sur GitHub par Claude après chaque commit.
