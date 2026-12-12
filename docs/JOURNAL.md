@@ -3,6 +3,17 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 12/12/2026 — 0.9.4 : refonte graphique (Claude)
+- 0.9.3 compilée et testée par le propriétaire sur la télé (OK).
+- Maquette validée : https://claude.ai/artifact/RnHM8A6MLehN1QVxy2TR4E (téléphone portrait / paysage, télé ; écran Musique).
+  Choix du propriétaire : fond = **logo du Discord seul**, flouté, étoiles floutées aussi (pas de décor pixel-art).
+- Code : `ui/Fond.kt` (fond), `ui/Theme.kt` (verre, police pixel), `ui/App.kt` (fond, titre avec logo, barre à
+  4 onglets, onglet Musique « bientôt », cartes en verre, crédits). Ressources : `res/drawable-nodpi/fond_logo_flou.png`,
+  `fond_etoiles.png`, `logo_appli.png`, `res/font/silkscreen_regular.ttf`. **Non compilé ici** (pas d'accès aux
+  dépôts Maven depuis l'environnement de Claude) : à compiler dans Android Studio.
+- **Reste** : compiler / tester la 0.9.4 (téléphone portrait + paysage, télé, thème clair) ; habiller ensuite chaque écran
+  comme la maquette (tuiles d'actions, bibliothèque) ; lecteur de musique ; logo sans « Nintendo » pour une V1 publique.
+
 ## 12/12/2026 — 0.9.3 : GBA sur le GB Operator (Claude)
 - Doc officielle trouvée par le propriétaire : **SDK Epilogue** (epilogue.co/developers) — protocole complet, sessions,
   écriture de save sécurisée, horloge. Résumée dans `docs/PROTOCOLE_GB_OPERATOR.md`.

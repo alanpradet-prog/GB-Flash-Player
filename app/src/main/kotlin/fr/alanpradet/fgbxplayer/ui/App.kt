@@ -73,7 +73,7 @@ import fr.alanpradet.fgbxplayer.hw.CartMode
 import fr.alanpradet.fgbxplayer.hw.GbaSave
 import java.io.File
 
-private enum class Tab(val label: String) { PANEL("Accueil"), LIBRARY("Bibliothèque"), SETTINGS("Paramètres") }
+private enum class Tab(val label: String) { PANEL("Accueil"), LIBRARY("Bibliothèque"), MUSIC("Musique"), SETTINGS("Paramètres") }
 
 
 /** Petite console style Game Boy pour l'onglet Panneau. */
@@ -241,73 +241,90 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
     // TV : grand écran vu de loin -> barre et icônes nettement plus grandes (suggestion testeur)
     val ctxBar = LocalContext.current
     val tv = remember { fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctxBar) }
-    val barHeight = when { tv -> 60.dp; landscape -> 36.dp; else -> 56.dp }
-    val barIcon = when { tv -> 38.dp; landscape -> 22.dp; else -> 26.dp }
-    val barPadV = when { tv -> 4.dp; landscape -> 2.dp; else -> 6.dp }
+    // Refonte V1 : télé plus fine qu'avant (60 -> 46), téléphone portrait inchangé (icône + texte).
+    val barHeight = when { tv -> 46.dp; landscape -> 42.dp; else -> 64.dp }
+    val barIcon = when { tv -> 20.dp; landscape -> 22.dp; else -> 24.dp }
 
+    Box(Modifier.fillMaxSize()) {
+    AppBackground()
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             // Paysage + Bibliothèque : pas de titre d'appli (la bibliothèque a son propre en-tête)
             if (!(landscape && tab == Tab.LIBRARY)) TopAppBar(
                 title = {
-                    Text(
-                        "GB Flash Player",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(fr.alanpradet.fgbxplayer.R.drawable.logo_appli),
+                            contentDescription = null,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Text("GB Flash Player", fontFamily = PixelFont, fontSize = 15.sp, maxLines = 1)
+                    }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 expandedHeight = 40.dp
             )
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+            // [GB Flash Player] Refonte V1 (0.9.4) : barre « verre » flottante à 4 onglets.
+            // Téléphone portrait : icône + texte ; télé : plus fine, icône + texte côte à côte ; téléphone paysage : icônes seules.
+            val barShape = RoundedCornerShape(barHeight / 2)
+            val itemShape = RoundedCornerShape((barHeight - 10.dp) / 2)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = if (tv || landscape) 0.dp else 12.dp,
+                        end = if (tv || landscape) 0.dp else 12.dp,
+                        top = 4.dp,
+                        bottom = if (landscape && !tv) 6.dp else 10.dp
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
                 Row(
-                    Modifier
-                        .fillMaxWidth()
+                    (if (tv || landscape) Modifier else Modifier.fillMaxWidth())
                         .height(barHeight)
-                        .padding(horizontal = 8.dp, vertical = barPadV),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                        .clip(barShape)
+                        .background(glassColor())
+                        .border(glassBorder(), barShape)
+                        .padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (landscape && !tv) 8.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Tab.entries.forEach { t ->
                         val selected = tab == t
-                        val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                        else Color.Transparent
-                        val fg = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                        val bg = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent
+                        val fg = if (selected) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .tvFocusGlow(16.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(bg)
-                                .clickable { tab = t }
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            // Icônes seules (pas de texte sous les onglets) ; contentDescription pour l'accessibilité
-                            when (t) {
-                                Tab.PANEL -> Icon(
-                                    GameBoyIcon,
-                                    contentDescription = t.label,
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(barIcon)
-                                )
-                                Tab.LIBRARY -> Icon(
-                                    CartridgeIcon,
-                                    contentDescription = t.label,
-                                    tint = Color.Unspecified,
-                                    modifier = Modifier.size(barIcon)
-                                )
-                                Tab.SETTINGS -> Icon(
-                                    Icons.Filled.Settings,
-                                    contentDescription = t.label,
-                                    tint = fg,
-                                    modifier = Modifier.size(barIcon)
-                                )
+                        val weightOrNot = when {
+                            tv -> Modifier.fillMaxHeight()
+                            landscape -> Modifier.width(64.dp).fillMaxHeight()
+                            else -> Modifier.weight(1f).fillMaxHeight()
+                        }
+                        val item = weightOrNot
+                            .tvFocusGlow(18.dp)
+                            .clip(itemShape)
+                            .background(bg)
+                            .clickable { tab = t }
+                        val labelWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                        when {
+                            tv -> Row(
+                                item.padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TabIcon(t, fg, barIcon)
+                                Text(t.label, color = fg, fontSize = 13.sp, fontWeight = labelWeight, maxLines = 1)
+                            }
+                            landscape -> Box(item, contentAlignment = Alignment.Center) { TabIcon(t, fg, barIcon) }
+                            else -> Column(
+                                item,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                            ) {
+                                TabIcon(t, fg, barIcon)
+                                Text(t.label, color = fg, fontSize = 10.sp, fontWeight = labelWeight, maxLines = 1)
                             }
                         }
                     }
@@ -319,8 +336,60 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
             when (tab) {
                 Tab.PANEL -> PanelScreen(vm, s)
                 Tab.LIBRARY -> LibraryScreen(vm, s.games, onPlay)
+                Tab.MUSIC -> MusicScreen()
                 Tab.SETTINGS -> SettingsScreen(vm, theme)
             }
+        }
+    }
+    }
+}
+
+/** Note de musique (onglet Musique). */
+private val MusicNoteIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "MusicNote", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+    ).addPath(
+        pathData = androidx.compose.ui.graphics.vector.addPathNodes(
+            "M12 3v10.55c-0.59-0.34-1.27-0.55-2-0.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"
+        ),
+        fill = SolidColor(Color.Black)
+    ).build()
+}
+
+/** Icône d'un onglet de la barre du bas (Game Boy et cartouche gardent leurs couleurs). */
+@Composable
+private fun TabIcon(t: Tab, fg: Color, size: androidx.compose.ui.unit.Dp) {
+    val m = Modifier.size(size)
+    when (t) {
+        Tab.PANEL -> Icon(GameBoyIcon, contentDescription = t.label, tint = Color.Unspecified, modifier = m)
+        Tab.LIBRARY -> Icon(CartridgeIcon, contentDescription = t.label, tint = Color.Unspecified, modifier = m)
+        Tab.MUSIC -> Icon(MusicNoteIcon, contentDescription = t.label, tint = fg, modifier = m)
+        Tab.SETTINGS -> Icon(Icons.Filled.Settings, contentDescription = t.label, tint = fg, modifier = m)
+    }
+}
+
+// ============================================================ Musique (à venir)
+/** [GB Flash Player] Onglet Musique : emplacement prévu pour le lecteur de musiques des jeux copiés (à venir). */
+@Composable
+private fun MusicScreen() {
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .widthIn(max = 420.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(glassColor())
+                .border(glassBorder(), RoundedCornerShape(24.dp))
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(MusicNoteIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+            Text("Musique", fontFamily = PixelFont, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+            Text(
+                "Bientôt : écoute les musiques de tes jeux copiés depuis tes cartouches et crée tes playlists.",
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -366,7 +435,7 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
 
     // --- Blocs de l'écran (réutilisés par la disposition verticale et la disposition paysage)
     val connection: @Composable () -> Unit = {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Card(colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -513,7 +582,7 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
                     TextButton(onClick = vm::clearLog, modifier = Modifier.tvFocusPill()) { Text("Effacer") }
                 }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp)) {
                 Column(
                     Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 280.dp)
                         .verticalScroll(rememberScrollState(), reverseScrolling = true).padding(12.dp)
@@ -820,7 +889,7 @@ private fun CartridgeCard(
     }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1354,7 +1423,7 @@ private fun GameCard(
         .focusable()
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth().then(cardNav)
     ) {
@@ -1746,7 +1815,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                     "• Jaquettes : Libretro Thumbnails (thumbnails.libretro.com / libretro-thumbnails).\n\n" +
                     "Interface\n" +
                     "• Jetpack Compose / AndroidX © Google et Kotlin © JetBrains (Apache 2.0).\n" +
-                    "• Coil © Coil Contributors (Apache 2.0).")
+                    "• Coil © Coil Contributors (Apache 2.0).\n" +
+                    "• Police Silkscreen © The Silkscreen Project Authors (SIL Open Font License 1.1).\n" +
+                    "• Fond : logo du Discord « Game Boy - Jeux, Homebrews, Mods ».")
         aboutText.split("\n\n").forEach { para ->
             Text(para, modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(8.dp)).focusable())
         }
@@ -1868,7 +1939,7 @@ private fun GameListRow(
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

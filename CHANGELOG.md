@@ -1,5 +1,12 @@
 # Historique des versions — GB Flash Player (Android)
 
+## 0.9.4 — décembre 2026 (refonte graphique, préparation de la V1)
+- **Nouveau fond** : logo du Discord flouté (étoiles comprises), voile sombre pour la lisibilité.
+- **Panneaux « verre »** semi-transparents à coins arrondis ; titre avec le logo et une police pixel (Silkscreen).
+- **Barre du bas à 4 onglets** : Accueil, Bibliothèque, **Musique** (emplacement du futur lecteur), Paramètres.
+  Téléphone portrait : icône + texte ; télé : barre plus fine ; téléphone paysage : icônes seules.
+- Rien ne change dans le fonctionnement (mêmes écrans, mêmes boutons, même pilotage à la télécommande).
+
 ## 0.9.3 — décembre 2026
 - **GB Operator : cartouches GBA** (firmware récent) — identification (titre, code, jaquette), backup de la ROM,
   backup / écriture de la save (**EEPROM 512 o et 8 Ko, SRAM 32 Ko, Flash 64 / 128 Ko**), jouer depuis la cartouche
