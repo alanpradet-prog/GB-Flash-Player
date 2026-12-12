@@ -16,6 +16,11 @@ class Prefs(ctx: Context) {
         get() = runCatching { AppTheme.valueOf(sp.getString("theme", null) ?: "") }.getOrDefault(AppTheme.ORANGE)
         set(v) { sp.edit().putString("theme", v.name).apply() }
 
+    /** Fond d'écran de l'appli : 0..4 (voir ui/Fond.kt), 0 = logo du Discord sur bleu GBA (par défaut). */
+    var wallpaper: Int
+        get() = sp.getInt("wallpaper", 0)
+        set(v) { sp.edit().putInt("wallpaper", v).apply() }
+
     /** Manette Bluetooth : inverse les rôles A / B. */
     var swapAB: Boolean
         get() = sp.getBoolean("swap_ab", false)

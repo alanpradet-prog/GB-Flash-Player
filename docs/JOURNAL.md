@@ -26,7 +26,53 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - 5e retour : jaquette carrée, flou réduit, logo effacé sous le fond du jeu ; bibliothèque refaite (recherche,
   filtres, `GameMenu` ⋮ commun grille/liste — la grille compacte TV avait perdu l'accès aux saves) ; paramètres
   en `SettingsCard`, 2 colonnes en paysage. Pas de « Favoris » (n'existe pas encore dans l'appli).
-- **Reste** : lecteur de musique (étude : base de pistes + lecteur GBS compatible GPL), favoris éventuels.
+- Étude lecteur de musique : Epilogue n'a publié **aucune source** (le SDK ne couvre pas la musique ; leur lecteur,
+  ~3 800 cartouches, est intégré à Playback, code fermé). Moteur possible : Game_Music_Emu (GBS, LGPL 2.1+, compatible
+  GPL v3). Point bloquant : une base « comment lancer la musique de chaque jeu » (adresses + liste des pistes).
+- 6e retour : menu ⋮ = Save / ROM (sous-fenêtre) / Supprimer ; ⋮ des saves corrigé (`MoreButton`, focus visible) ;
+  recherche lente : `produceState` (noms en arrière-plan), `windowSoftInputMode=adjustNothing` + `configChanges`
+  clavier sur MainActivity, action « Rechercher » qui ferme le clavier.
+- Musique : le propriétaire cherche une base de pistes ; il propose une recherche automatique des morceaux dans l'appli.
+- 7e retour : fond par jeu retiré (laid sur Wario Land II) avec son code (`TitleArt`) ; nouveau fond fourni par le
+  propriétaire (`res/drawable-nodpi/fond_ecran.jpg`, flou léger 2,5 px) ; anciennes images de fond supprimées.
+- Retro Song Bird (article retrogaming.me) : utilise des « recettes » GBSR (emplacements des données dans la
+  cartouche, sans code de jeu) + la ROM lue pour reconstruire le GBS ; **demande de brevet américain déposée**
+  sur la méthode -> à garder en tête pour notre lecteur (approche à choisir avec le propriétaire).
+- Musique, choix du propriétaire : **piste 1 = reconnaissance automatique des moteurs sonores** (pas de « recettes »
+  façon Retro Song Bird). Étape 1 commencée côté Claude : gbsplay (GPL v1+, github.com/mmitch/gbsplay) compile ;
+  sa bibliothèque `libgbs` (gbs_open / gbs_init / gbs_step / gbs_configure_output) suffit pour jouer une image GBS
+  construite en mémoire = ROM de l'utilisateur + petit programme d'appel écrit par nous (aucun code de jeu livré).
+  ROM de test reçue : Wario Land II (CGB, MBC5, 2 Mo) — gardée hors du dépôt.
+- **Prototype Wario Land II (fait côté Claude, hors appli)** : émulateur (PyBoy) + points d'arrêt sur toutes les
+  écritures des registres son -> moteur en banque 0x18 ; table d'appels du son en banque 0 : 0x3F00 = init,
+  0x3F06 = avance (chaque image), 0x3F48 = démarrer le morceau BC (utilisée par le jeu en 0x1250). Image GBS en
+  mémoire = ROM chargée en 0x0100 (gbsplay occupe 0x0000-0x0061) + 16 octets à nous (init : call 3F00, BC = n,
+  call 3F48 ; play : jp 3F06). Tous les numéros sonnent ; 58-63 = copie du n° 1, bruit au-delà -> ~57 morceaux.
+  Extraits n° 2, 3, 7, 19, 41 envoyés : **1 s de son puis silence** (retour du propriétaire). Causes trouvées :
+  (1) gbsplay redirige RST n vers LOAD+n -> recopier les vecteurs RST du jeu en LOAD (RST 28 = table de sauts) ;
+  (2) surtout : le jeu démarre la musique avec **BC = 01xx** (titre : 0x0113, relevé en traçant les appels du jeu) ;
+  avec B = 00 c'étaient des bruitages. Corrigé : **55 morceaux distincts** (C = 0x00..0x36), silence total au-delà
+  -> le nombre de morceaux se détecte seul. Extrait v2 (titre + 5 morceaux, 30 s) envoyé.
+- 8e retour : fond clair dessiné par Claude (cairo, `fond_ecran.jpg`, script hors dépôt), voile sombre allégé ;
+  jaquette carrée pleine largeur avec textes dessous. Jingles = morceaux courts (n° 43 = 5 s) : tri auto prévu.
+- ROM reçues pour les tests musique (hors dépôt) : Pokémon Rouge, Jaune, Vert, Or, Cristal (+ hacks de Binc),
+  Wario Land II ; GBA : Rouge Feu, Heart & Soul, Éclat Pourpre. Détection du moteur sonore OK sur Pokémon :
+  Or / Cristal banque 0x3A, Rouge banques 1-2, Jaune 0-2.
+- 9e retour : jaquette pleine largeur refusée (défilement, image coupée) -> retour à « jaquette à gauche, textes à
+  droite », jaquette agrandie (200 télé / 124 téléphone). Fond pastel refusé -> 5 fonds proposés sur la maquette
+  (page « Fonds d'écran au choix » : logo Discord sur bleu GBA, bleu GBA à motifs, violet GBC, écran vert DMG pixel,
+  nuit pixel). En attente du choix ; le fond pastel reste dans l'appli d'ici là.
+- 10e retour : les 5 fonds plaisent -> option **Paramètres > Fond d'écran** (`Prefs.wallpaper`, `WALLPAPERS` dans
+  `ui/Fond.kt`, nouveaux fonds TOUJOURS ajoutés à la fin), défaut = n° 1 (logo sur bleu GBA). Maquette télé
+  rééquilibrée 50/50 (l'appli l'est déjà : deux colonnes `weight(1f)`), jaquette carrée à gauche du titre.
+- Lecteur, étape 1 : moteur gbsplay isolé (gbcpu, gbhw, gblfsr, mapper, gbs, crc32 + config.h minimal sans
+  gettext ni zlib) : compile seul. Prochaines étapes : JNI + CMake dans l'appli, lecture AudioTrack, recherche
+  automatique (traçage des CALL dans gbcpu.c), écran Musique.
+- Piste pour l'appli : le processeur de gbsplay émule LY / STAT / VBlank / timer / HALT -> il peut faire tourner le
+  jeu entier sans image (vecteurs du jeu recopiés en LOAD+0x40 via l'extension « ugetab ») et tracer lui-même les
+  appels (CALL) pour trouver « démarrer un morceau », puis valider par le son. Tout en C dans l'appli.
+- **Reste** : généraliser la recherche (trouver la table d'appels / la routine « démarrer » sans intervention), trouver automatiquement init / play du moteur sonore (Wario Land II, puis GB Studio : ROM homebrew
+  à fournir), intégrer libgbs en natif (NDK, comme LibretroDroid), écran Musique ; favoris éventuels.
 
 ## 12/12/2026 — 0.9.4 : refonte graphique (Claude)
 - 0.9.3 compilée et testée par le propriétaire sur la télé (OK).
@@ -75,3 +121,111 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 ## Novembre 2026 — 0.8.5 → 0.8.8
 - Voir `CHANGELOG.md`. Points marquants : test mémoire SRAM/FRAM, liste de partage TV, signature release, octets
   parasites GBxCart L1, titre/jaquette GB Operator.
+
+
+## 2026-12-12 (soir) — Accueil et bibliothèque refaits à la lettre selon la maquette
+- Retour du propriétaire : l'accueil était en 50/50 alors que la maquette validée ne l'est pas.
+  **Nouvelle règle n°1 dans AGENTS.md (en rouge) : maquette validée = respectée à 100 %.**
+- Accueil télé / paysage = maquette « Fond 1 » (960 × 540) : carte de gauche 330 de large (jaquette en haut 170,
+  titre 26, pastilles 12, bouton Jouer 50 dans la carte), colonne de droite : en-tête (logo 40, titre 17), « Actions »,
+  tuiles 2 × 2 (pastille 44, titre 16, aide 13), journal. Marges 26 / 32, écart 24. Sur un écran moins haut que la
+  télé, tout est réduit à l'échelle (jusqu'à 72 %, polices comprises).
+- Accueil téléphone = maquette « Main » : jaquette carrée 96 à gauche du texte, bouton Jouer 54 dans la carte.
+- Bibliothèque = maquettes « Bibliothèque » et « Paysage_Bibliotheque » : recherche, filtres Tous / GB / GBC / GBA /
+  **Favoris** (nouveau, mémorisé sur l'appareil, via le menu ⋮), grille 2 colonnes (téléphone) / 5 (paysage),
+  vignettes épurées (jaquette, badge, ▶ rond orange, titre). Ajouts hors maquette gardés pour ne perdre aucune
+  fonction : petit ⋮ sur la jaquette et carré « + » (Importer).
+- Réglages / À propos (télé) : en remontant, la colonne revient bien tout en haut.
+- Musique (moteur, hors appli pour l'instant) : Wario Land II trouvé automatiquement (55 morceaux, 9 jingles,
+  ~30 s la première fois), mode « moteur seul » pour la lecture. Pokémon : corrections de l'émulation en cours
+  (contrôleurs MBC3/MBC5, banques mémoire GBC).
+- À faire : compiler et vérifier sur télé + téléphone ; brancher le moteur de musique (JNI) et l'écran Musique de la maquette.
+
+- Suite (19 h 50) : maquettes validées → **Accueil option 2** (télé / paysage : carte 300, grande jaquette carrée
+  sur toute la largeur, titre 20 sur une ligne + « Insérée », pastilles 11, Jouer 44) et **bibliothèque à jaquettes
+  carrées** (encart carré rempli par la jaquette, badge seul sur l'image, ▶ et ⋮ à côté du titre).
+- Halos de sélection coupés (pastille du lecteur, journal, filtres / Favoris, vignettes) : les zones qui défilent et
+  les cartes découpées (clip / Card) coupaient le halo (16 autour du bouton). Corrigé avec `haloRoom()` (la zone qui
+  défile est agrandie de 16 sans bouger la mise en page) et des cartes dessinées sans découpe.
+- Jeux sans jaquette (19 h 55) : jaquette dessinée comme sur la maquette (fond dégradé aux couleurs du jeu, titre
+  en écriture pixel) avec une **cartouche Game Boy à plat en 2D** (rainures, flèche, étiquette, coin arrondi ;
+  gris foncé pour la GBA). Remplace l'ancien petit dessin (`CartPlaceholder`, supprimé).
+- 19 h 57 : la cartouche dessinée ne ressemblait pas à une vraie (coin arrondi en bas à droite, étiquette inventée).
+  Refaite **exactement** d'après le dessin coté fourni par le propriétaire (encoche en haut à droite, vis, plaque du logo
+  vide, rainures latérales, renfoncement, rails, flèche). Règle n°1 d'AGENTS.md étendue aux modèles fournis.
+- 20 h : cartouche dessinée retouchée à la demande : sans le trou, sans les 2 traits de la plaque ni le grand trait ;
+  style « 3D à plat » (dégradé, biseau, ombre, plaque en saillie, étiquette aux couleurs du jeu, flèche gravée).
+  Accueil sans lecteur branché : plus d'encart de jaquette ni de bouton Jouer, la carte se réduit à « Aucun lecteur »
+  + l'aide ; tout réapparaît à la connexion.
+- 20 h 07 : cartouche dessinée : 5 entailles de chaque côté (comme une vraie). Pistes musique reçues :
+  agbplay (ipatix, LGPL v3, C++ : lecteur GBA moteur MP2K, recherche automatique des morceaux) = candidat pour la
+  musique GBA ; GB2MID (turboboy215, GPL v3, C : base de ~3 400 ROM / 30+ moteurs, sortie MIDI) = source pour
+  vérifier / compléter la recherche automatique GB ; Nelly GB Synth (Thysbelon, GPL v3) = synthé APU pour MIDI.
+
+## 2026-12-12 (soir, suite) — Moteur de musique branché dans l'appli
+- Moteur (app/src/main/cpp/musique, voir LISEZMOI.md) : gbsplay modifié pour faire tourner le **jeu entier**
+  (LY/STAT/interruptions d'écran, MBC1/3/5 réels, banques WRAM/VRAM CGB, OAM, double vitesse, manette relâchée),
+  recherche automatique (niveau sonore réel, plusieurs débuts de musique essayés, routine de mise à jour du son
+  trouvée → mode « moteur seul » pour la lecture), liste des morceaux (arrêt après 3 numéros vides, jingle = fin en
+  12 s max). Ouverture en mémoire (plusieurs lectures possibles), annulation, avancement.
+  Résultats PC : Wario Land II 55 morceaux (~25 s), Pokémon Or 94 morceaux (~80 s). Pokémon Rouge (hack MBC5 CGB) et
+  Jaune : pas encore trouvés.
+- Kotlin : music/GbsNative.kt (JNI), MusicLibrary.kt (recherche + cache JSON dans filesDir/musique, noms des pistes),
+  MusicPlayer.kt (AudioTrack 44,1 kHz, file, aléatoire, répéter, fondu, focus audio). Écran Musique (App.kt) selon les
+  maquettes + choix du propriétaire : grille des jeux d'abord, « Piste 01 » renommables, ↻ pour les musiques qui
+  bouclent, playlists plus tard. build.gradle.kts : externalNativeBuild (CMake 3.22.1).
+- À vérifier au prochain test : compilation NDK (32 et 64 bits), durée de la recherche sur téléphone / télé,
+  son, mini lecteur, navigation télécommande dans la liste (appui long OK = renommer).
+- Plus tard : lecture en arrière-plan (service + notification), GBA (agbplay), playlists, accélérer la recherche.
+- 20 h 40 : **titres des pistes** (music/MusicTitles.kt) : lus sur la fiche du jeu chez Zophar's Domain (texte seul,
+  aucun fichier de musique), appliqués seulement si la fiche correspond à nos pistes (nombre ± 1, jingles aux mêmes
+  places ≥ 70 %), sinon « Piste NN » ; hors ligne : réessai à la prochaine ouverture. Gardés sur l'appareil.
+  Wario Land II : correspondance parfaite (55 titres). JoshW écarté (robots interdits). Pistes renommées par la
+  personne jamais écrasées.
+- Accueil télé : panneau de droite **fixe** (plus de défilement d'un cran avec les flèches).
+- Maquettes à valider : bibliothèque télé 2 rangées complètes (6 vignettes, écart 14), 3e affichage « Bande »
+  (style Switch) + fiche du jeu.
+- 20 h 50 : maquettes validées → bibliothèque 3 affichages (grille 6 × 2 rangées télé, liste, bande + fiche du jeu :
+  GameBand / GameSheet dans App.kt), Musique : 3 affichages pour choisir le jeu, lecteur seulement dans la page du jeu
+  (DisposableEffect → MusicPlayer.stop). Arrondis ÷ 2 partout (RoundedCornerShape / tvFocusGlow, barre du bas,
+  thème Material : Shapes). Préférences : library_view « mode » (0/1/2) et « music_mode ».
+
+## 2026-12-12 (21 h) — Retours de test musique (Wario OK, télé plantée, Pokémon Bleu)
+- **Plantage télé** : cause probable côté appli : la grille Musique relisait (empreinte SHA-1) TOUTES les ROM à chaque
+  avancée de la recherche → corrigé (empreinte mémorisée `keyCached`, relecture seulement si la recherche de CE jeu
+  change). Moteur C vérifié sous valgrind : aucune fuite ni erreur mémoire. Outil : build/journal_plantage_tv.bat
+  (dropbox + logcat) pour la prochaine fois.
+- **Pokémon 1re génération** (Bleu/Rouge/Vert/Jaune) : le jeu lisait le registre A laissé par la console au démarrage
+  (A = 0x11 sur Game Boy Color) → bloqué. Ajout de `gbs_boot_regs`. Routine de mise à jour trouvée (seuil 70 %,
+  64 candidats) → la lecture ne s'arrête plus au bout de 5 s. Fonction « jouer un son » appelée aussi pour les
+  bruitages : seuil des appels rares 8 → 48. Comparaison des morceaux par **empreinte de notes** (fréquences écrites)
+  au lieu d'un hachage du son (trop sensible aux décalages). Pistes « partielles » (un seul canal d'une musique)
+  écartées. Fin de liste : 4 numéros vides après le titre.
+- **Vitesse** : instantané de l'état (gbs_snapshot / gbs_restore + mapper_state_*) : le jeu ne tourne qu'une fois
+  jusqu'à l'écran titre, chaque essai repart de là. Or : liste 53 s → 26 s ; Vert : 2 min 10 → 1 min 17 (PC).
+  ALGO = 2 (les jeux déjà analysés sont réanalysés).
+- Titres : la piste 1 restait « Piste 01 » (ligne d'en-tête mal fermée) → découpage sur chaque « <tr ».
+- Interface : liste des pistes qui ne dépasse plus de son cadre ; grilles / listes sans défilement parasite (halo
+  seulement sur les côtés) ; vignettes Musique de la même taille que la bibliothèque (nombre de pistes à droite du
+  titre) ; recherche + filtres dans Musique ; le clavier ne s'ouvre plus en passant sur la recherche (OK pour écrire) ;
+  le bouton d'affichage garde la sélection ; retour d'une bande-son / d'une fiche → sélection sur le jeu quitté.
+- Reste : Pokémon Vert liste aussi les bruitages (rangés en jingles) ; tester Pokémon Bleu officiel (ROM non dispo ici).
+- 21 h 40 : recherche trop longue sur la télé (3-4 min pour Wario). Profil : ~70 % du temps dans la fabrication du
+  son. **Mode analyse** (gbhw.analysis) : pendant la recherche, seuls le séquenceur et l'état des canaux avancent ;
+  le niveau sonore est remplacé par l'activité des canaux (gbs_activity). PC : Wario 25 s → 5 s (55 morceaux, jingles
+  identiques), Or 47 s → 12 s, Vert 90 s → 17 s. Valgrind OK.
+- 21 h 45 (téléphone) : fiche du jeu — boutons à icône, même largeur en portrait (plus de « Mu/siq » coupé),
+  « Saves » en portrait ; pastille « Officielle » retirée de la fiche (copie, pas lecture de cartouche).
+  Bande : bouton d'affichage à icône (plus de texte « Affichage : Bande ») ; au doigt, la jaquette sélectionnée
+  suit le défilement (aimantation), un appui ouvre directement.
+- 22 h 15 : **Pokémon 1re génération (Rouge / Bleu / Jaune) : liste exacte des musiques** grâce à la base de GB2MID
+  (turboboy215, GPL v3 ; ~3 400 ROM reconnues par CRC32, fichier assets/musique/gb2mid_jeux.tsv). Si le jeu y est
+  noté « Game_Freak », l'appli lit la table des sons de chaque banque indiquée (FF FF FF au début, 3 octets par son,
+  les musiques commencent au premier son à plusieurs voies) au lieu d'essayer tous les numéros. La banque de sons est
+  écrite dans la variable du jeu (trouvée dans le code juste avant l'appel, 0xC0EF sur Bleu) ; plus de mode
+  « moteur seul ». Testé sur la ROM Bleue FR (CRC 50e2fc1d) : 45 musiques en 4,7 s (au lieu de 127 « bips »),
+  3 jingles ; les morceaux jouent 90 s sans coupure. Wario Land II n'est pas touché (autre moteur).
+  Moteur JNI à 8 entiers (anciens fichiers à 7 encore lus), ALGO 3 → les jeux déjà analysés sont recherchés de nouveau.
+  **Appui long sur une jaquette dans Musique** (grille, liste, bande, et la jaquette en haut de la bande-son) :
+  « Réinitialiser la bande-son » efface pistes, titres et noms ; la recherche recommence (tout de suite depuis la
+  bande-son). Crédit GB2MID ajouté dans À propos.

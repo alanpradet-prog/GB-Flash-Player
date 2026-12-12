@@ -117,7 +117,7 @@ fun Modifier.tvFocusGlow(shape: Shape): Modifier = composed {
 }
 
 /** Version pratique : coins arrondis de [cornerRadius] (les rayons trop grands sont ramenés à la forme réelle). */
-fun Modifier.tvFocusGlow(cornerRadius: Dp = 12.dp): Modifier = tvFocusGlow(RoundedCornerShape(cornerRadius))
+fun Modifier.tvFocusGlow(cornerRadius: Dp = 6.dp): Modifier = tvFocusGlow(RoundedCornerShape(cornerRadius))
 
 /** Pour les boutons Material (forme « pilule » par défaut). */
 fun Modifier.tvFocusPill(): Modifier = tvFocusGlow(CircleShape)

@@ -1,0 +1,39 @@
+package fr.alanpradet.fgbxplayer.music
+
+/**
+ * [GB Flash Player] Pont vers le moteur de musique en C (app/src/main/cpp/musique : gbsplay modifié +
+ * recherche automatique des morceaux). Toutes les fonctions sont bloquantes : à appeler hors du fil principal.
+ */
+object GbsNative {
+    init { System.loadLibrary("gbfpmusique") }
+
+    /** Avancement d'une recherche : retourner true pour l'annuler. */
+    fun interface Progress { fun onProgress(step: Int, total: Int): Boolean }
+
+    /**
+     * Cherche l'appel qui lance la musique du jeu. engineOut (8 entiers) : appel, n°, registre, valeur titre,
+     * image, routine de mise à jour, interruption, banque de sons. Retourne 1 = trouvé, 0 = non trouvé, -1 = annulé.
+     */
+    @JvmStatic external fun discover(rom: ByteArray, engineOut: IntArray, progress: Progress?): Int
+
+    /** Liste les morceaux : out = 3 entiers par morceau (numéro, jingle 0/1, secondes). Retourne leur nombre (-1 = annulé). */
+    @JvmStatic external fun listTracks(rom: ByteArray, engine: IntArray, classifySeconds: Int, out: IntArray, progress: Progress?): Int
+
+    /**
+     * Moteur Game Freak 1re génération (Pokémon Rouge / Bleu / Jaune) : lit la table des musiques dans [banks]
+     * (numéros réels). Complète [engine] (8 entiers : banque de sons, pas de « moteur seul ») et remplit [values]
+     * ((banque << 8) | numéro). Retourne le nombre de musiques (0 = ce n'est pas ce moteur).
+     */
+    @JvmStatic external fun gameFreak1Songs(rom: ByteArray, engine: IntArray, banks: IntArray, values: IntArray): Int
+
+    /** Liste des morceaux à partir de numéros connus. out = 3 entiers par morceau. Retourne leur nombre (-1 = annulé). */
+    @JvmStatic external fun listValues(rom: ByteArray, engine: IntArray, values: IntArray, classifySeconds: Int, out: IntArray, progress: Progress?): Int
+
+    /** Ouvre la lecture du morceau [value] (0 = échec). */
+    @JvmStatic external fun open(rom: ByteArray, engine: IntArray, value: Int, rate: Int): Long
+
+    /** Remplit [buf] (stéréo entrelacé) ; retourne le nombre de trames (0 = le jeu s'est arrêté). */
+    @JvmStatic external fun render(handle: Long, buf: ShortArray, frames: Int): Int
+
+    @JvmStatic external fun close(handle: Long)
+}

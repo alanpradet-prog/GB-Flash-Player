@@ -1,6 +1,29 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.5 — décembre 2026 (refonte, suite)
+- **Bibliothèque : 3 affichages** (bouton d'affichage : grille → liste → bande). Grille télé : 6 jeux par ligne,
+  2 rangées entières à l'écran. **Bande** (style Switch) : les jaquettes défilent en bas, le jeu choisi est affiché en
+  grand ; un clic ouvre sa **fiche** (grande jaquette, infos, Jouer, Sauvegardes, Musique, ROM, Favori, Supprimer).
+- **Musique** : mêmes 3 affichages pour choisir le jeu ; le lecteur n'existe que dans la page du jeu (en sortir coupe
+  la musique) ; titres des pistes récupérés en ligne quand ils correspondent (fiche Zophar, texte seul).
+- **Musique Pokémon Rouge / Bleu / Jaune** : la liste exacte des musiques est lue dans le jeu grâce à la base de
+  GB2MID (~3 400 jeux reconnus) — 45 musiques sur Pokémon Bleu, plus de pistes « bip ».
+- **Appui long sur une jaquette dans Musique** : « Réinitialiser la bande-son » pour relancer la recherche du jeu.
+- **Arrondis divisés par 2** partout (boutons, jaquettes, cartes, fenêtres, menus).
+- Accueil télé : le panneau de droite ne défile plus avec les flèches.
+- **Onglet Musique (nouveau)** : écoute les musiques des jeux Game Boy / Game Boy Color de la bibliothèque.
+  L'appli trouve **toute seule** les morceaux du jeu (elle fait tourner le jeu, repère l'appel qui lance sa musique,
+  puis essaie tous les numéros) : une seule fois par jeu (une à quelques minutes), le résultat est gardé.
+  Testé : Wario Land II (55 morceaux, jingles reconnus), Pokémon Or (94 morceaux). Grille des jeux, puis bande-son
+  comme la maquette : Tout lire, Aléatoire, onglets Musiques / Jingles / Tout, pistes « Piste 01 »… renommables
+  (appui long), mini lecteur (précédent / pause / suivant ; télé : aléatoire, répéter, temps, volume).
+  Une musique qui boucle est jouée 3 minutes (fondu) avant la suivante. Pause en arrière-plan et au lancement d'un jeu.
+  Moteur : gbsplay (GPL) modifié. GBA et playlists : prochaines versions.
+- Accueil télé / paysage : **grande jaquette carrée** sur toute la largeur de la carte (maquette « option 2 »), infos
+  condensées ; sans lecteur, la carte se réduit à « Aucun lecteur » + l'aide.
+- Bibliothèque : jaquettes **carrées** qui remplissent l'encart, ▶ et ⋮ à côté du titre, filtre **Favoris**.
+- Jeux sans jaquette : jaquette dessinée (couleurs du jeu, titre en écriture pixel, cartouche Game Boy en relief).
+- Télécommande : le halo de sélection n'est plus coupé (pastille du lecteur, journal, filtres, vignettes, réglages).
 - Accueil comme la maquette : gros bouton orange « Jouer depuis la cartouche », actions en **tuiles 2 × 2**
   (Backup ROM, Backup save, Flasher la save, Flasher la ROM) avec une explication sous chaque titre,
   badge « Cartouche officielle / réinscriptible », titres de sections en police pixel. Mêmes actions, mêmes conditions.
@@ -16,16 +39,19 @@
 - Télé / paysage : **grande jaquette en premier**, puis « Cartouche insérée » ; pastilles ROM / save / région / origine
   plus discrètes (même style que « Game Boy · MBC »).
 - **Connexion** aussi par la pastille en haut à droite (« Connecter un lecteur », icône prise), comme la déconnexion (⏏).
-- **Fond du jeu** : quand une cartouche est identifiée, son écran titre (Libretro Thumbnails, « Named_Titles »)
-  s'affiche flouté par-dessus le fond de base ; il change avec la cartouche et disparaît à la déconnexion.
+- **5 fonds d'écran au choix** (Paramètres > Fond d'écran), dessinés pour l'appli : logo du Discord sur bleu GBA (par défaut),
+  bleu GBA à motifs, violet Game Boy Color, écran Game Boy vert, nuit pixel. Voile léger pour la lisibilité.
 - À propos : GB Operator — **documentation officielle d'Epilogue** (epilogue.co/developers), captures de Mister Chocos,
   gbopyrator (ancien firmware 9.x). Sources non officielles qui ne servent plus retirées (jaames, wii-gb-operator).
-- Jaquette **carrée** (format 1:1 des jaquettes), grande en télé / paysage ; fond du jeu moins flou et le logo
-  de base s'efface quand l'écran titre du jeu arrive.
+- Jaquette **carrée** (format 1:1) agrandie : 200 en télé / paysage, 124 en portrait, textes à droite.
 - **Bibliothèque** comme la maquette : recherche, filtres Tous / GB / GBC / GBA, badge de console sur la jaquette,
   bouton Jouer arrondi et **menu ⋮ complet, en grille ET en liste** : Sauvegardes (choisir, importer, exporter,
   partager), Exporter la ROM, Partager la ROM, Personnaliser (jeux hors base), Supprimer. En télé / paysage la grille
   n'avait plus accès aux saves : corrigé.
+- Menu ⋮ d'un jeu : **Save** (fenêtre des sauvegardes), **ROM** (Exporter / Partager), Personnaliser, Supprimer.
+  Dans la fenêtre des sauvegardes, le ⋮ de chaque save (renommer, exporter, partager, supprimer) est bien sélectionnable.
+- Recherche plus fluide : noms calculés en arrière-plan, le clavier ne redimensionne plus l'écran, touche
+  « Rechercher » du clavier pour le fermer.
 - **Paramètres** en cartes « verre », boutons arrondis, 2 colonnes en télé / paysage (réglages | à propos).
 - Nouvelles icônes de la barre du bas (au trait, comme la maquette) ; en-tête avec logo aussi sur téléphone.
 - Télécommande : en revenant sur la colonne de gauche, celle de droite remonte tout en haut.

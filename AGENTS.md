@@ -20,6 +20,16 @@ le projet. Lis-le en entier avant de modifier quoi que ce soit, puis lis `CHANGE
   AP89GP (Joey Jr V2++ L16), Mugen, GBrew (Smalink), Binc.
 
 ## Règles de travail (demandées par le propriétaire — à respecter)
+
+<p><b><font color="red">🔴 RÈGLE N°1 — MAQUETTE VALIDÉE OU MODÈLE FOURNI = RESPECTÉ À 100 %, PAS À MOITIÉ.</font></b><br>
+<font color="red">🔴 Quand le propriétaire valide une maquette, le code la reproduit <b>à la lettre</b> : mêmes proportions
+(largeurs, colonnes — pas de 50/50 si la maquette ne l'est pas), mêmes marges, espacements, tailles, rayons, couleurs,
+même ordre des blocs. Relever les valeurs dans le fichier de la maquette avant de coder. Seule adaptation permise :
+réduire les tailles (polices comprises) à l'échelle sur un écran plus petit. Toute autre différence se demande
+AVANT de coder.<br>
+🔴 Pareil pour un <b>modèle donné par le propriétaire</b> (photo, dessin, capture, consigne précise) : on le reproduit
+tel quel (forme, proportions, détails), sans « interpréter » ni inventer d'éléments. Seul ce qu'il demande d'enlever
+est enlevé. Une règle donnée s'applique en entier, pas à moitié.</font></p>
 1. **Si une demande n'est pas claire, demander** au lieu de produire quelque chose « à côté ».
 2. **Quand le propriétaire pose une question, répondre sans modifier le code.** On ne code que sur demande.
 3. **Ne jamais bloquer les homebrews / reproductions** à cause de l'en-tête (logo, sommes de contrôle) : avertir, pas refuser.

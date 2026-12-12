@@ -1,0 +1,234 @@
+package fr.alanpradet.fgbxplayer.music
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioTrack
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+
+enum class RepeatMode { OFF, ALL, ONE }
+
+/** État du lecteur, lu par l'écran Musique et le mini lecteur. */
+data class PlayerState(
+    val gameKey: String = "",
+    val gameTitle: String = "",
+    val rom: File? = null,
+    val queue: List<MusicTrack> = emptyList(),
+    val index: Int = -1,
+    val playing: Boolean = false,
+    val positionSec: Int = 0,
+    val shuffle: Boolean = false,
+    val repeat: RepeatMode = RepeatMode.OFF,
+) {
+    val current: MusicTrack? get() = queue.getOrNull(index)
+    /** Durée affichée : celle du jingle, ou la durée d'écoute d'une musique qui boucle. */
+    val durationSec: Int get() = current?.let { MusicPlayer.lengthOf(it) } ?: 0
+}
+
+/**
+ * [GB Flash Player] Lecteur des musiques des jeux : le moteur C rend le son en continu (44,1 kHz stéréo) dans un
+ * AudioTrack. Une musique qui boucle est jouée [LOOP_LENGTH_SEC] secondes (avec un fondu) avant la suivante ;
+ * un jingle s'arrête de lui-même. Répéter « une » = la musique boucle sans fin.
+ */
+object MusicPlayer {
+    const val LOOP_LENGTH_SEC = 180
+    private const val RATE = 44100
+    private const val CHUNK = 1024
+
+    private val _state = MutableStateFlow(PlayerState())
+    val state: StateFlow<PlayerState> = _state.asStateFlow()
+
+    private var romBytes: ByteArray? = null
+    private var engine: IntArray = IntArray(8)
+    private var thread: Thread? = null
+    @Volatile private var generation = 0
+    @Volatile private var paused = false
+    private val lock = java.lang.Object()
+    private var appCtx: Context? = null
+    private var focusRequest: AudioFocusRequest? = null
+
+    fun lengthOf(t: MusicTrack): Int = if (t.jingle) maxOf(1, t.seconds) else LOOP_LENGTH_SEC
+
+    /** Lance la lecture de [queue] à partir de [start] (mélangée si [shuffle]). */
+    fun play(ctx: Context, gameKey: String, gameTitle: String, rom: File, music: GameMusic,
+             queue: List<MusicTrack>, start: Int, shuffle: Boolean = false) {
+        if (queue.isEmpty()) return
+        appCtx = ctx.applicationContext
+        val st = _state.value
+        if (st.gameKey != gameKey || romBytes == null) {
+            romBytes = try { rom.readBytes() } catch (_: Exception) { return }
+        }
+        engine = music.engine.copyOf()
+        val first = queue[start.coerceIn(0, queue.size - 1)]
+        val q = if (shuffle) listOf(first) + (queue - first).shuffled() else queue
+        val idx = if (shuffle) 0 else start.coerceIn(0, queue.size - 1)
+        _state.value = st.copy(gameKey = gameKey, gameTitle = gameTitle, rom = rom, queue = q, index = idx,
+            playing = true, positionSec = 0, shuffle = shuffle)
+        startTrack()
+    }
+
+    fun toggle() {
+        val st = _state.value
+        if (st.current == null) return
+        if (thread == null) { _state.value = st.copy(playing = true); startTrack(); return }
+        paused = !paused
+        if (!paused) requestFocus()
+        _state.value = st.copy(playing = !paused)
+        synchronized(lock) { lock.notifyAll() }
+    }
+
+    fun pause() {
+        if (thread == null || paused) return
+        paused = true
+        _state.value = _state.value.copy(playing = false)
+    }
+
+    fun next(auto: Boolean = false) {
+        val st = _state.value
+        if (st.queue.isEmpty()) return
+        var i = st.index + 1
+        if (i >= st.queue.size) {
+            if (st.repeat == RepeatMode.ALL || !auto) i = 0 else { stop(keepQueue = true); return }
+        }
+        _state.value = st.copy(index = i, positionSec = 0, playing = true)
+        startTrack()
+    }
+
+    fun previous() {
+        val st = _state.value
+        if (st.queue.isEmpty()) return
+        val i = if (st.positionSec > 3) st.index else (st.index - 1).let { if (it < 0) st.queue.size - 1 else it }
+        _state.value = st.copy(index = i, positionSec = 0, playing = true)
+        startTrack()
+    }
+
+    fun toggleShuffle() {
+        val st = _state.value
+        val cur = st.current ?: run { _state.value = st.copy(shuffle = !st.shuffle); return }
+        if (!st.shuffle) {
+            val q = listOf(cur) + (st.queue - cur).shuffled()
+            _state.value = st.copy(queue = q, index = 0, shuffle = true)
+        } else {
+            val q = st.queue.sortedBy { it.number }
+            _state.value = st.copy(queue = q, index = q.indexOf(cur).coerceAtLeast(0), shuffle = false)
+        }
+    }
+
+    fun cycleRepeat() {
+        val st = _state.value
+        _state.value = st.copy(repeat = when (st.repeat) { RepeatMode.OFF -> RepeatMode.ALL; RepeatMode.ALL -> RepeatMode.ONE; RepeatMode.ONE -> RepeatMode.OFF })
+    }
+
+    /** Arrête la lecture (ex. au lancement de l'émulateur). */
+    fun stop(keepQueue: Boolean = true) {
+        generation++
+        paused = false
+        synchronized(lock) { lock.notifyAll() }
+        thread = null
+        abandonFocus()
+        _state.value = if (keepQueue) _state.value.copy(playing = false, positionSec = 0) else PlayerState()
+    }
+
+    private fun startTrack() {
+        val st = _state.value
+        val track = st.current ?: return
+        val bytes = romBytes ?: return
+        val eng = engine.copyOf()
+        val gen = ++generation
+        paused = false
+        synchronized(lock) { lock.notifyAll() }
+        requestFocus()
+        val t = Thread({ playLoop(gen, bytes, eng, track) }, "gbfp-musique")
+        t.priority = Thread.MAX_PRIORITY
+        thread = t
+        t.start()
+    }
+
+    private fun playLoop(gen: Int, rom: ByteArray, eng: IntArray, track: MusicTrack) {
+        val handle = GbsNative.open(rom, eng, track.value, RATE)
+        if (handle == 0L) { if (gen == generation) next(auto = true); return }
+        val minBuf = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        val at = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+            .setBufferSizeInBytes(maxOf(minBuf * 2, CHUNK * 4 * 4))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        val buf = ShortArray(CHUNK * 2)
+        var frames = 0L
+        var silent = 0L
+        var heard = false
+        var ended = false
+        try {
+            at.play()
+            while (gen == generation) {
+                if (paused) {
+                    at.pause()
+                    synchronized(lock) { while (paused && gen == generation) lock.wait(250) }
+                    if (gen != generation) break
+                    at.play()
+                }
+                val n = GbsNative.render(handle, buf, CHUNK)
+                if (n <= 0) { ended = true; break }
+                val st = _state.value
+                val loopForever = st.repeat == RepeatMode.ONE
+                val sec = (frames / RATE).toInt()
+                // fondu de fin pour une musique qui boucle (5 dernières secondes)
+                if (!track.jingle && !loopForever && sec >= LOOP_LENGTH_SEC - 5) {
+                    val left = (LOOP_LENGTH_SEC * RATE.toLong() - frames).coerceAtLeast(0)
+                    val g = left.toFloat() / (5f * RATE)
+                    for (i in 0 until n * 2) buf[i] = (buf[i] * g).toInt().toShort()
+                    if (left <= 0) { ended = true; break }
+                }
+                // fin d'un jingle : silence prolongé après avoir entendu le morceau
+                var peak = 0
+                for (i in 0 until n * 2) { val a = kotlin.math.abs(buf[i].toInt()); if (a > peak) peak = a }
+                if (peak > 600) { heard = true; silent = 0 } else silent += n
+                if (heard && silent > RATE * 2L && (track.jingle || !loopForever)) { ended = true; break }
+                at.write(buf, 0, n * 2)
+                frames += n
+                val newSec = (frames / RATE).toInt()
+                if (newSec != st.positionSec && gen == generation) _state.value = st.copy(positionSec = newSec)
+            }
+        } catch (_: Exception) {
+        } finally {
+            try { at.stop() } catch (_: Exception) {}
+            at.release()
+            GbsNative.close(handle)
+        }
+        if (ended && gen == generation) {
+            if (_state.value.repeat == RepeatMode.ONE) { _state.value = _state.value.copy(positionSec = 0); startTrack() }
+            else next(auto = true)
+        }
+    }
+
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) pause()
+    }
+
+    private fun requestFocus() {
+        val ctx = appCtx ?: return
+        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setOnAudioFocusChangeListener(focusListener)
+            .build()
+        focusRequest = req
+        am.requestAudioFocus(req)
+    }
+
+    private fun abandonFocus() {
+        val ctx = appCtx ?: return
+        val req = focusRequest ?: return
+        (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(req)
+        focusRequest = null
+    }
+}

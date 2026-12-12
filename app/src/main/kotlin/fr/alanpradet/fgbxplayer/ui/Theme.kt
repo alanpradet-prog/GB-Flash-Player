@@ -49,7 +49,15 @@ private val BlueScheme = lightColorScheme(
 @Composable
 fun GbFlashPlayerTheme(theme: AppTheme = AppTheme.ORANGE, content: @Composable () -> Unit) =
     MaterialTheme(
-        colorScheme = if (theme == AppTheme.BLUE) BlueScheme else OrangeScheme
+        colorScheme = if (theme == AppTheme.BLUE) BlueScheme else OrangeScheme,
+        // [GB Flash Player] Arrondis divisés par 2 (fenêtres, menus, cartes Material), comme le reste de l'appli
+        shapes = androidx.compose.material3.Shapes(
+            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+            small = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
+            large = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+        )
     ) {
         // Material 3 agrandit chaque bouton à 48 dp de haut avec une zone tactile invisible (le bouton visible
         // fait 40 dp). Le contour de focus TV (tvFocusGlow) était dessiné autour de cette zone invisible :

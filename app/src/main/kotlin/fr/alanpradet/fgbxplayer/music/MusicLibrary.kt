@@ -1,0 +1,191 @@
+package fr.alanpradet.fgbxplayer.music
+
+import android.content.Context
+import fr.alanpradet.fgbxplayer.data.GameEntry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+
+/** Un morceau trouvé dans le jeu. [value] = numéro passé au moteur son du jeu. */
+data class MusicTrack(val number: Int, val value: Int, val jingle: Boolean, val seconds: Int, val name: String)
+
+/** Bande-son d'un jeu (résultat de la recherche, gardé sur l'appareil). */
+data class GameMusic(val key: String, val found: Boolean, val engine: IntArray, val tracks: List<MusicTrack>,
+                     val titlesTried: Boolean = false)
+
+/** État d'une recherche en cours. */
+data class ScanState(val phase: String, val percent: Int)
+
+/**
+ * [GB Flash Player] Recherche des morceaux d'un jeu (Game Boy / Game Boy Color) et mémoire des résultats
+ * (dossier musique/ de l'appli, un fichier par ROM : la recherche ne se fait qu'une fois par jeu).
+ * Noms des pistes : « Piste 01 »… renommables, enregistrés dans le même fichier.
+ */
+object MusicLibrary {
+    /** Version de l'algorithme : une nouvelle version relance la recherche des jeux déjà analysés. */
+    private const val ALGO = 3
+    /** Durée de chaque mesure pendant la liste des morceaux (secondes). */
+    private const val MEASURE_SECONDS = 16
+
+    /** Augmente à chaque changement enregistré (recherche finie, titres, réinitialisation) : l'écran se met à jour. */
+    private val _changes = MutableStateFlow(0)
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
+    private val _scans = MutableStateFlow<Map<String, ScanState>>(emptyMap())
+    val scans: StateFlow<Map<String, ScanState>> = _scans.asStateFlow()
+
+    @Volatile private var cancelKey: String? = null
+
+    fun supported(entry: GameEntry): Boolean = entry.rom.extension.lowercase() in setOf("gb", "gbc")
+
+    /** Clé d'un jeu : empreinte du contenu de la ROM (indépendante du nom du fichier). */
+    fun keyOf(rom: File): String {
+        val md = MessageDigest.getInstance("SHA-1")
+        rom.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) { val n = input.read(buf); if (n <= 0) break; md.update(buf, 0, n) }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Même clé, mémorisée (chemin + taille + date) : on ne relit pas la ROM à chaque affichage. */
+    private val keyCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun keyCached(rom: File): String =
+        keyCache.getOrPut(rom.absolutePath + "|" + rom.length() + "|" + rom.lastModified()) { keyOf(rom) }
+
+    private fun dir(ctx: Context) = File(ctx.filesDir, "musique").apply { mkdirs() }
+    private fun fileOf(ctx: Context, key: String) = File(dir(ctx), "$key.json")
+
+    /** Résultat déjà connu (null = jamais analysé, ou analysé par une ancienne version). */
+    fun load(ctx: Context, key: String): GameMusic? {
+        val f = fileOf(ctx, key)
+        if (!f.isFile) return null
+        return try {
+            val o = JSONObject(f.readText())
+            if (o.optInt("algo") != ALGO) return null
+            val eng = o.getJSONArray("engine").let { a -> IntArray(8) { if (it < a.length()) a.getInt(it) else 0 } }
+            val names = o.optJSONObject("names") ?: JSONObject()
+            val ta = o.getJSONArray("tracks")
+            val tracks = (0 until ta.length()).map { i ->
+                val t = ta.getJSONArray(i)
+                val v = t.getInt(0)
+                MusicTrack(i + 1, v, t.getInt(1) == 1, t.getInt(2), names.optString(v.toString(), "Piste %02d".format(i + 1)))
+            }
+            GameMusic(key, o.getBoolean("found"), eng, tracks, o.optBoolean("titlesTried", false))
+        } catch (_: Exception) { null }
+    }
+
+    private fun save(ctx: Context, m: GameMusic, names: JSONObject) {
+        val o = JSONObject()
+        o.put("algo", ALGO)
+        o.put("found", m.found)
+        o.put("engine", JSONArray(m.engine.toList()))
+        o.put("tracks", JSONArray(m.tracks.map { JSONArray(listOf(it.value, if (it.jingle) 1 else 0, it.seconds)) }))
+        o.put("names", names)
+        fileOf(ctx, m.key).writeText(o.toString())
+        _changes.value++
+    }
+
+    /** Renomme une piste (nom vide = « Piste NN »). */
+    fun rename(ctx: Context, key: String, value: Int, name: String) {
+        val f = fileOf(ctx, key)
+        val o = try { JSONObject(f.readText()) } catch (_: Exception) { return }
+        val names = o.optJSONObject("names") ?: JSONObject()
+        if (name.isBlank()) names.remove(value.toString()) else names.put(value.toString(), name.trim())
+        o.put("names", names)
+        f.writeText(o.toString())
+    }
+
+    /**
+     * Titres trouvés en ligne (voir [MusicTitles]) : appliqués aux pistes que la personne n'a pas renommées.
+     * [titles] = null : pas de titres pour ce jeu (on ne réessaie plus).
+     */
+    fun applyTitles(ctx: Context, key: String, titles: Map<Int, String>?) {
+        val f = fileOf(ctx, key)
+        val o = try { JSONObject(f.readText()) } catch (_: Exception) { return }
+        val names = o.optJSONObject("names") ?: JSONObject()
+        if (titles != null) {
+            val ta = o.getJSONArray("tracks")
+            for (i in 0 until ta.length()) {
+                val value = ta.getJSONArray(i).getInt(0).toString()
+                val t = titles[i + 1] ?: continue
+                if (!names.has(value)) names.put(value, t)
+            }
+            o.put("names", names)
+        }
+        o.put("titlesTried", true)
+        f.writeText(o.toString())
+    }
+
+    fun cancel(key: String) { cancelKey = key }
+
+    private fun setScan(key: String, s: ScanState?) {
+        _scans.value = if (s == null) _scans.value - key else _scans.value + (key to s)
+    }
+
+    /**
+     * Cherche les morceaux du jeu (une à quelques minutes selon le jeu et l'appareil). Retourne le résultat,
+     * enregistré ; null si annulé. Une seule recherche à la fois (verrou).
+     */
+    suspend fun scan(ctx: Context, key: String, rom: File): GameMusic? = withContext(Dispatchers.Default) {
+        synchronized(this@MusicLibrary) {
+            cancelKey = null
+            try {
+                setScan(key, ScanState("Recherche du moteur son…", 0))
+                val bytes = rom.readBytes()
+                val engine = IntArray(8)
+                val r = GbsNative.discover(bytes, engine) { step, total ->
+                    setScan(key, ScanState("Recherche du moteur son…", (step * 30 / maxOf(1, total)).coerceAtMost(30)))
+                    cancelKey == key
+                }
+                if (r < 0) return@synchronized null
+                if (r == 0) {
+                    val m = GameMusic(key, false, engine, emptyList())
+                    save(ctx, m, JSONObject())
+                    return@synchronized m
+                }
+                val out = IntArray(3 * 256)
+                // Jeu connu de la base GB2MID avec un moteur qu'on sait lire : liste EXACTE des musiques
+                val db = MusicDb.lookup(ctx, rom)
+                var n = 0
+                var known = false
+                if (db != null && db.engine == "Game_Freak" && db.banks.isNotEmpty()) {
+                    val values = IntArray(256)
+                    val k = GbsNative.gameFreak1Songs(bytes, engine, db.banks.toIntArray(), values)
+                    if (k > 0) {
+                        known = true
+                        n = GbsNative.listValues(bytes, engine, values.copyOf(k), MEASURE_SECONDS, out) { step, total ->
+                            setScan(key, ScanState("Lecture de la liste des musiques…", 30 + step * 70 / maxOf(1, total)))
+                            cancelKey == key
+                        }
+                    }
+                }
+                if (!known) n = GbsNative.listTracks(bytes, engine, MEASURE_SECONDS, out) { step, _ ->
+                    // la liste s'arrête d'elle-même après le dernier morceau (souvent bien avant 256)
+                    setScan(key, ScanState("Recherche des morceaux…", 30 + (step * 70 / 128).coerceAtMost(69)))
+                    cancelKey == key
+                }
+                if (n < 0) return@synchronized null
+                val tracks = (0 until n).map { i ->
+                    MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], "Piste %02d".format(i + 1))
+                }
+                val m = GameMusic(key, tracks.isNotEmpty(), engine, tracks)
+                save(ctx, m, JSONObject())
+                m
+            } catch (e: Throwable) {
+                null
+            } finally {
+                setScan(key, null)
+            }
+        }
+    }
+
+    /** Oublie le résultat (pour relancer la recherche). */
+    fun forget(ctx: Context, key: String) { fileOf(ctx, key).delete(); _changes.value++ }
+}

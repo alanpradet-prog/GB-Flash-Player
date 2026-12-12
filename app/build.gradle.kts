@@ -32,6 +32,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // [GB Flash Player] Moteur de musique des jeux (gbsplay modifié + recherche automatique), en C (onglet Musique)
+    externalNativeBuild {
+        cmake {
+            version = "3.22.1"
+            path = file("src/main/cpp/musique/CMakeLists.txt")
+        }
+    }
     packaging {
         jniLibs { useLegacyPackaging = true }       // LibretroDroid charge les cœurs depuis nativeLibraryDir
     }
