@@ -3,6 +3,13 @@
 Ce fichier est la **référence commune pour tout agent IA** (Claude, Codex, Copilot…) ou développeur qui reprend
 le projet. Lis-le en entier avant de modifier quoi que ce soit, puis lis `CHANGELOG.md` et `docs/`.
 
+## ⚡ Reprendre le travail (nouvelle IA ou nouvelle conversation)
+1. Lis ce fichier en entier, puis **`docs/JOURNAL.md` (dernières entrées)**, `CHANGELOG.md` et `docs/LECTEURS.md`.
+2. Vérifie l'état réel : `git status`, `git log --oneline -10`, version dans `app/build.gradle.kts`.
+3. Résume au propriétaire en 3–5 lignes « où on en est » et **demande ce qu'il veut faire** avant de coder.
+4. En fin de session : ajoute une entrée dans `docs/JOURNAL.md` (date, ce qui a été fait, ce qui reste, retours testeurs).
+5. Ne publie rien sans accord : la publication se fait par **`publier_sur_github.bat`** (double-clic, voir plus bas).
+
 ## Le projet en bref
 - **GB Flash Player** : appli Android **téléphone + Android TV** (Kotlin, Jetpack Compose).
 - Lit / écrit les cartouches **Game Boy, Game Boy Color, Game Boy Advance** via 4 lecteurs USB-OTG :
@@ -27,6 +34,18 @@ le projet. Lis-le en entier avant de modifier quoi que ce soit, puis lis `CHANGE
 8. Textes de l'interface **en français**, clairs pour un non-technicien.
 9. Le propriétaire compile lui-même dans Android Studio : livrer du code qui compile (imports, noms exacts).
 
+## Façon de travailler avec le propriétaire (AlanPradet)
+- Il **parle français**, écrit souvent en dictée vocale (mots approximatifs : « GPO opérateur » = GB Operator,
+  « mode gris » = mode liste…). En cas de doute sur le sens, **demander**.
+- Réponses **courtes et claires**, sans jargon inutile ; il est attentif au coût d'usage : pas de travail superflu.
+- Il **compile lui-même** dans Android Studio et teste avec les testeurs Discord. S'il colle une erreur, corriger
+  précisément le fichier et la ligne indiqués (lignes `e: file:///…:ligne:colonne`).
+- Les modifications se font **directement dans ce dépôt** (plus de zips). Toujours livrer des fichiers complets et cohérents
+  entre eux (un ancien fichier non remplacé a déjà cassé la compilation).
+- Messages Discord pour les testeurs : **< 2000 caractères**, emojis sobres, sections « Nouveautés / Corrections / À tester ».
+- Les testeurs envoient leur **journal** via le bouton « Partager » de l'appli ; Mister Chocos teste sur Mi Box 4
+  (Android 9, 32 bits, un seul port USB → hub : attention aux soucis d'alimentation).
+
 ## Arborescence
 ```
 app/src/main/kotlin/fr/alanpradet/fgbxplayer/
@@ -47,10 +66,23 @@ libretrodroid/             LibretroDroid 0.13.0 modifié (audio : rééchantillo
 docs/                      protocoles, état des lecteurs, tests, feuille de route, publication
 ```
 
+## Garde-fous techniques (ne pas casser ce qui marche)
+- **Audio** (`libretrodroid/src/main/cpp/audio.cpp`, `gbflashplayer_sinc_resampler.h`) : réglé finement avec les testeurs
+  (rééchantillonneur sinc, limiteur, -6 dB SGB, filtre désactivé en GBA). Ne pas toucher sans demande explicite.
+- **Cœurs libretro** (`app/src/main/jniLibs/`) : arm64-v8a ET armeabi-v7a obligatoires (box TV 32 bits). `useLegacyPackaging = true`.
+- **Signature** : release signé avec la clé debug (`signingConfig = signingConfigs.getByName("debug")`) → mises à jour
+  sans désinstaller. Ne jamais committer de clé (`.gitignore`). GitHub signe via le secret `DEBUG_KEYSTORE_BASE64`.
+- **Préférences** : nouveaux choix de liste (ex. shaders) toujours **ajoutés à la fin** (index enregistrés).
+- **minSdk 26** : pas d'API plus récente sans vérification de version.
+- **GB Operator** : n'utiliser que les commandes de `docs/PROTOCOLE_GB_OPERATOR.md`.
+
 ## Compiler / publier
 - Ouvrir le dossier dans **Android Studio**, variante **release**, *Build → Build APK(s)* →
   `app/build/outputs/apk/release/app-release.apk` (signé avec la clé debug locale, voir `docs/PUBLIER_UNE_VERSION.md`).
-- GitHub Actions (`.github/workflows/android.yml`) compile à chaque push et publie l'APK sur une **Release** pour chaque tag `v*`.
+- **Publier** : augmenter `versionCode`/`versionName`, ajouter l'entrée `CHANGELOG.md`, puis double-clic sur
+  **`publier_sur_github.bat`** (commit + push + étiquette `vX.Y.Z`). GitHub Actions (`.github/workflows/android.yml`)
+  compile alors l'APK et crée la **Release** ; les testeurs (collaborateurs du dépôt privé) la téléchargent.
+- Une seule branche : **`main`**. Une étiquette par version publiée.
 
 ## Où en est-on
 Voir `docs/LECTEURS.md` (état par lecteur), `docs/FEUILLE_DE_ROUTE.md` (à faire) et `docs/TESTS.md`.

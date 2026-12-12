@@ -23,3 +23,6 @@ gbo_lecture_suspecte.bin
 *.jks
 *.keystore
 keystore.properties
+
+# Script de nettoyage ponctuel (ne pas publier)
+nettoyage_github_une_fois.bat

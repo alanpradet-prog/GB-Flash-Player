@@ -56,13 +56,13 @@ if not errorlevel 1 goto :etiquette
 echo.
 echo [!] GitHub a refuse l'envoi : sa version est differente de celle de ce PC
 echo     (par exemple la toute premiere version mise en ligne par Codex).
-choice /c ON /m "Remplacer la version de GitHub par celle de ce PC ? L'ancienne sera gardee dans une branche de sauvegarde (O/N)"
+choice /c ON /m "Remplacer la version de GitHub par celle de ce PC ? L'ancienne sera gardee sur ce PC (O/N)"
 if errorlevel 2 goto :annule
 for /f "usebackq delims=" %%d in (`powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmm"`) do set "STAMP=%%d"
 git fetch origin
-git push origin "origin/main:refs/heads/sauvegarde-%STAMP%"
-if errorlevel 1 goto :echec
-echo     Ancienne version gardee dans la branche : sauvegarde-%STAMP%
+rem Copie de securite gardee SUR CE PC uniquement (rien de plus sur GitHub, qui reste propre)
+git branch "sauvegarde-%STAMP%" origin/main
+echo     Ancienne version gardee sur ce PC (branche locale sauvegarde-%STAMP%).
 git push --force -u origin main
 if errorlevel 1 goto :echec
 
