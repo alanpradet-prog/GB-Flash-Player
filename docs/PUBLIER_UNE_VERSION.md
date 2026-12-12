@@ -1,5 +1,11 @@
 # Publier une version
 
+**Le plus simple : double-clic sur `publier_sur_github.bat`** (à la racine du projet). Il enregistre les
+modifications, les envoie sur GitHub et crée l'étiquette de version (→ APK + Release automatiques).
+Il suffit d'avoir augmenté `versionCode` / `versionName` avant.
+
+À la main :
+
 1. Mettre à jour `versionCode` (+1) et `versionName` dans `app/build.gradle.kts`, et ajouter l'entrée dans `CHANGELOG.md`.
 2. Android Studio : *Git → Commit* (message « Version 0.x.y : … »), puis *Git → Push*.
 3. Créer l'étiquette : *Git → New Tag…* `v0.x.y`, puis *Git → Push* en cochant **Push Tags**.
