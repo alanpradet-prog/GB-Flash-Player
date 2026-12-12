@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
@@ -72,6 +73,7 @@ import fr.alanpradet.fgbxplayer.hw.CartInfo
 import fr.alanpradet.fgbxplayer.hw.CartMode
 import fr.alanpradet.fgbxplayer.hw.GbaSave
 import java.io.File
+import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String) { PANEL("Accueil"), LIBRARY("Bibliothèque"), MUSIC("Musique"), SETTINGS("Paramètres") }
 
@@ -245,13 +247,25 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
     val barHeight = when { tv -> 46.dp; landscape -> 42.dp; else -> 64.dp }
     val barIcon = when { tv -> 20.dp; landscape -> 22.dp; else -> 24.dp }
 
+    // [GB Flash Player] Fond du jeu : écran titre (Libretro Thumbnails) de la cartouche identifiée, flouté ;
+    // change avec la cartouche, revient au fond de base sans cartouche / à la déconnexion.
+    val bgCtx = LocalContext.current
+    val cartSha = s.cart?.headerSha1.orEmpty()
+    val cartIsGba = s.cart?.mode == CartMode.AGB
+    var gameBackdrop by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(cartSha) {
+        gameBackdrop = if (cartSha.isBlank()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            fr.alanpradet.fgbxplayer.data.TitleArt.getOrFetchBySha1(bgCtx, cartSha, cartIsGba)?.let { loadBlurredBackdrop(it) }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
-    AppBackground()
+    AppBackground(gameBackdrop = gameBackdrop)
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // Paysage + Bibliothèque : pas de titre d'appli (la bibliothèque a son propre en-tête)
-            if (!(landscape && tab == Tab.LIBRARY)) TopAppBar(
+            if (tab != Tab.PANEL && !landscape) TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         androidx.compose.foundation.Image(
@@ -361,10 +375,10 @@ private val MusicNoteIcon: ImageVector by lazy {
 private fun TabIcon(t: Tab, fg: Color, size: androidx.compose.ui.unit.Dp) {
     val m = Modifier.size(size)
     when (t) {
-        Tab.PANEL -> Icon(GameBoyIcon, contentDescription = t.label, tint = Color.Unspecified, modifier = m)
-        Tab.LIBRARY -> Icon(CartridgeIcon, contentDescription = t.label, tint = Color.Unspecified, modifier = m)
-        Tab.MUSIC -> Icon(MusicNoteIcon, contentDescription = t.label, tint = fg, modifier = m)
-        Tab.SETTINGS -> Icon(Icons.Filled.Settings, contentDescription = t.label, tint = fg, modifier = m)
+        Tab.PANEL -> Icon(TabHomeIcon, contentDescription = t.label, tint = fg, modifier = m)
+        Tab.LIBRARY -> Icon(TabLibraryIcon, contentDescription = t.label, tint = fg, modifier = m)
+        Tab.MUSIC -> Icon(TabMusicIcon, contentDescription = t.label, tint = fg, modifier = m)
+        Tab.SETTINGS -> Icon(TabSettingsIcon, contentDescription = t.label, tint = fg, modifier = m)
     }
 }
 
@@ -383,7 +397,7 @@ private fun MusicScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(MusicNoteIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+            Icon(TabMusicIcon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
             Text("Musique", fontFamily = PixelFont, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
             Text(
                 "Bientôt : écoute les musiques de tes jeux copiés depuis tes cartouches et crée tes playlists.",
@@ -391,6 +405,294 @@ private fun MusicScreen() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+// ============================================================ Refonte V1 : icônes et tuiles d'actions
+/** Icône au trait (style de la maquette V1) à partir de tracés SVG 24×24. */
+private fun strokeIcon(name: String, vararg paths: String): ImageVector {
+    val b = ImageVector.Builder(
+        name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+    )
+    paths.forEach {
+        b.addPath(
+            pathData = androidx.compose.ui.graphics.vector.addPathNodes(it),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.8f,
+            strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round,
+            strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round
+        )
+    }
+    return b.build()
+}
+
+private val IconBackupRom by lazy { strokeIcon("BackupRom", "M12 3v12", "M7 10l5 5 5-5", "M4 20h16") }
+private val IconBackupSave by lazy { strokeIcon("BackupSave", "M5 3h11l3 3v15H5z", "M8 3v5h7V3", "M8 21v-7h8v7") }
+private val IconFlashSave by lazy { strokeIcon("FlashSave", "M12 21V9", "M7 14l5-5 5 5", "M4 4h16") }
+private val IconFlashRom by lazy {
+    strokeIcon(
+        "FlashRom",
+        "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z",
+        "M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"
+    )
+}
+private val IconMemTest by lazy { strokeIcon("MemTest", "M3 12h4l3-7 4 14 3-7h4") }
+private val IconRegion by lazy {
+    strokeIcon("Region", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M3 12h18", "M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z")
+}
+private val IconCheck by lazy { strokeIcon("Check", "M5 12l5 5 9-10") }
+private val IconWarning by lazy {
+    strokeIcon("Warning", "M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z", "M12 9v4", "M12 17h0.01")
+}
+private val IconEject by lazy { strokeIcon("Eject", "M12 5l7 8H5z", "M5 18h14") }
+private val IconPlug by lazy { strokeIcon("Plug", "M9 2v6M15 2v6", "M6 8h12v4a6 6 0 0 1-12 0z", "M12 18v4") }
+// Icônes de la barre du bas (maquette V1)
+private val TabHomeIcon by lazy {
+    strokeIcon(
+        "TabHome",
+        "M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z",
+        "M9 5h6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+        "M9 15v3M7.5 16.5h3", "M15.5 15h0.01", "M14 17.5h0.01"
+    )
+}
+private val TabLibraryIcon by lazy {
+    strokeIcon(
+        "TabLibrary", "M5 3h11l3 3v15H5z",
+        "M9 9h6a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z", "M8 3v3M11 3v3M14 3v3"
+    )
+}
+private val TabMusicIcon by lazy {
+    strokeIcon("TabMusic", "M9 18V5l11-2v13", "M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z")
+}
+private val TabSettingsIcon by lazy {
+    strokeIcon(
+        "TabSettings", "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12",
+        "M16 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M10 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
+    )
+}
+
+/** Pastille d'information avec icône (carte de la cartouche). */
+@Composable
+private fun IconChip(icon: ImageVector, text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(color.copy(alpha = 0.10f))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(12.dp))
+        Text(text, fontSize = 11.sp, color = color, maxLines = 1)
+    }
+}
+
+/** Tuile d'action « verre » (maquette V1) : icône dans une pastille orange, titre, explication sur 2 lignes. */
+@Composable
+private fun ActionTile(
+    icon: ImageVector,
+    title: String,
+    hint: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    horizontal: Boolean = false,
+    hintLines: Int = 2,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val a = if (enabled) 1f else 0.45f
+    val base = modifier
+        .tvFocusGlow(18.dp)
+        .clip(shape)
+        .background(glassColor())
+        .border(glassBorder(), shape)
+        .clickable(enabled = enabled, onClick = onClick)
+    val badge: @Composable () -> Unit = {
+        Box(
+            Modifier.size(if (horizontal) 40.dp else 36.dp).clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f * a)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary.copy(alpha = a), modifier = Modifier.size(20.dp))
+        }
+    }
+    val texts: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = a)
+            )
+            Text(
+                hint, fontSize = 12.sp, maxLines = 2, minLines = hintLines, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = a)
+            )
+        }
+    }
+    if (horizontal) {
+        // Paysage / télé / tuile large : texte à droite de l'icône (maquette télé)
+        Row(
+            base.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) { badge(); texts() }
+    } else {
+        Column(base.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { badge(); texts() }
+    }
+}
+
+/**
+ * En-tête de l'accueil (maquette) : logo + nom de l'appli + pastille du lecteur.
+ * Sans lecteur : point rouge « Connecter un lecteur » (prise) = connecter. Avec lecteur : nom, firmware en petit, ⏏ = déconnecter.
+ */
+@Composable
+private fun PanelHeader(connected: Boolean, deviceLabel: String, busy: Boolean, onEject: () -> Unit, onConnect: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(fr.alanpradet.fgbxplayer.R.drawable.logo_appli),
+            contentDescription = null,
+            modifier = Modifier.size(34.dp)
+        )
+        Text(
+            "GB Flash Player", fontFamily = PixelFont, fontSize = 16.sp, maxLines = 1,
+            color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f)
+        )
+        val shape = RoundedCornerShape(14.dp)
+        val name = if (connected) deviceLabel.substringBefore(" —") else "Connecter un lecteur"
+        val detail = if (connected && deviceLabel.contains(" — ")) deviceLabel.substringAfter(" — ") else ""
+        Row(
+            Modifier
+                .widthIn(max = 280.dp)
+                .tvFocusGlow(14.dp)
+                .clip(shape)
+                .background(glassColor())
+                .border(glassBorder(), shape)
+                .clickable(enabled = !busy, onClick = if (connected) onEject else onConnect)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                Modifier.size(8.dp).clip(CircleShape)
+                    .background(if (connected) Color(0xFF7BD88F) else MaterialTheme.colorScheme.error)
+            )
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(
+                    name, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (detail.isNotBlank()) Text(
+                    detail, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                if (connected) IconEject else IconPlug,
+                contentDescription = if (connected) "Déconnecter le lecteur" else "Connecter un lecteur",
+                tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+/** Petit badge d'information (ex. « Cartouche officielle »). */
+@Composable
+private fun InfoChip(text: String, color: Color) {
+    Text(
+        text,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        color = color,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(color.copy(alpha = 0.16f))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    )
+}
+
+// ============================================================ Refonte V1 : bibliothèque
+private val IconSearch by lazy { strokeIcon("Search", "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z", "M20 20l-4-4") }
+private val IconGrid by lazy {
+    strokeIcon("Grid", "M5 4h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z",
+        "M14 4h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z",
+        "M5 13h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z",
+        "M14 13h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z")
+}
+private val IconList by lazy { strokeIcon("List", "M9 6h11M9 12h11M9 18h11", "M4 6h0.01M4 12h0.01M4 18h0.01") }
+private val IconMore by lazy { strokeIcon("More", "M12 5h0.01", "M12 12h0.01", "M12 19h0.01") }
+
+/** Filtre de la bibliothèque (Tous / GB / GBC / GBA). */
+@Composable
+private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier
+            .height(34.dp)
+            .tvFocusGlow(16.dp)
+            .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primary else glassColor())
+            .border(if (selected) androidx.compose.foundation.BorderStroke(0.dp, Color.Transparent) else glassBorder(), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+/** Badge de console sur la jaquette (GB / GBC / GBA). */
+@Composable
+private fun ConsoleBadge(ext: String, modifier: Modifier = Modifier) {
+    val (label, color) = when (ext.lowercase()) {
+        "gba" -> "GBA" to Color(0xFF7FB3FF)
+        "gbc" -> "GBC" to Color(0xFFC792EA)
+        else -> "GB" to Color(0xFFD0CCDC)
+    }
+    Text(
+        label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color,
+        modifier = modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xB30B0B0E)).padding(horizontal = 6.dp, vertical = 2.dp)
+    )
+}
+
+/**
+ * Menu ⋮ d'un jeu — le même en grille et en liste : sauvegardes (choisir, importer, exporter, partager),
+ * exporter / partager la ROM, personnaliser (jeux hors base), supprimer.
+ */
+@Composable
+private fun GameMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    unofficial: Boolean,
+    onOpenSaves: () -> Unit,
+    onExportRom: () -> Unit,
+    onShareRom: () -> Unit,
+    onCustomize: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(text = { Text("Sauvegardes (choisir, importer, exporter, partager)") }, onClick = { onDismiss(); onOpenSaves() })
+        DropdownMenuItem(text = { Text("Exporter la ROM") }, onClick = { onDismiss(); onExportRom() })
+        DropdownMenuItem(text = { Text("Partager la ROM") }, onClick = { onDismiss(); onShareRom() })
+        if (unofficial) DropdownMenuItem(text = { Text("Personnaliser (nom, jaquette)") }, onClick = { onDismiss(); onCustomize() })
+        DropdownMenuItem(
+            text = { Text("Supprimer", color = MaterialTheme.colorScheme.error) },
+            onClick = { onDismiss(); onDelete() }
+        )
+    }
+}
+
+/** Bouton ⋮ (ouvre [GameMenu]). */
+@Composable
+private fun MoreButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier.size(36.dp).tvFocusGlow(12.dp).clip(shape).background(glassColor()).border(glassBorder(), shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(IconMore, contentDescription = "Plus d'options", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -434,47 +736,38 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
 
 
     // --- Blocs de l'écran (réutilisés par la disposition verticale et la disposition paysage)
+    // Refonte V1 : sans lecteur -> carte « Connecter votre flasher » ; avec lecteur -> simple rappel
+    // (la déconnexion et le firmware sont dans l'en-tête, en haut à droite : bouton ⏏).
+    // Refonte V1 : la connexion et la déconnexion se font avec la pastille en haut à droite (prise / ⏏).
     val connection: @Composable () -> Unit = {
-        Card(colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(12.dp).background(
-                            if (s.connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                            RoundedCornerShape(50)
-                        )
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(s.deviceLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                }
-                Text(
-                    "⚠ Déconnecte le lecteur avant d'insérer ou de retirer une cartouche. GBA = 3,3 V.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (s.connected) OutlinedButton(onClick = vm::disconnect, enabled = !s.busy, modifier = Modifier.tvFocusPill()) { Text("Déconnecter") }
-                else Button(onClick = vm::requestConnect, modifier = Modifier.tvFocusPill()) {
-                    // [GB Flash Player] Libellé générique : plusieurs lecteurs sont compatibles
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Connecter votre flasher")
-                        Text(
-                            "(GBxCart RW, Joey Jr, Epilogue GB Operator, ChisFlash Burner)",
-                            style = MaterialTheme.typography.labelSmall,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
-                    }
-                }
-            }
-        }
+        Text(
+            if (!s.connected)
+                "Branche ton lecteur (GBxCart RW, Joey Jr, Epilogue GB Operator, ChisFlash Burner), puis « Connecter un lecteur » " +
+                    "en haut à droite. ⚠ Lecteur déconnecté pour insérer ou retirer une cartouche. GBA = 3,3 V."
+            else
+                "⚠ Pour changer de cartouche ou de type : ⏏ (en haut à droite), change la cartouche, puis reconnecte. GBA = 3,3 V.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
     }
 
     val playButton: @Composable () -> Unit = {
+        // Refonte V1 : gros bouton orange, comme la maquette
         Button(
             onClick = vm::playFromCartridge,
             enabled = ready,
-            modifier = Modifier.fillMaxWidth().tvFocusPill(),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-        ) { Text("▶  Jouer depuis la cartouche") }
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).tvFocusGlow(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary
+            )
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Jouer depuis la cartouche", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        }
     }
 
     val cartInfo: @Composable () -> Unit = {
@@ -484,95 +777,96 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
             busy = s.busy,
             busyLabel = s.busyLabel,
             progress = s.progress,
-            onCancel = vm::cancel
+            onCancel = vm::cancel,
+            origin = s.cartOrigin
         )
     }
 
     val actions: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = vm::dumpRom, enabled = ready, modifier = Modifier.tvFocusPill().weight(1f)) {
-                    Text(if (landscape) "Backup ROM" else "Backup de la ROM", fontSize = 12.sp)
-                }
-                FilledTonalButton(onClick = vm::backupSave, enabled = ready, modifier = Modifier.tvFocusPill().weight(1f)) {
-                    Text(if (landscape) "Backup save" else "Backup de la save", fontSize = 12.sp)
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Actions", fontFamily = PixelFont, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp))
+            // Mêmes actions et mêmes conditions qu'avant, en tuiles 2 × 2
+            val romFlashable = s.cartOrigin != CartOrigin.OFFICIAL && s.cartOrigin != CartOrigin.MAYBE_OFFICIAL
+            val romHint = when {
+                s.isGbOperator -> "Pas encore dispo avec le GB Operator"
+                s.cartOrigin == CartOrigin.OFFICIAL -> "Cartouche officielle : non réinscriptible"
+                s.cartOrigin == CartOrigin.MAYBE_OFFICIAL -> "Cartouche non réinscriptible"
+                else -> "Cartouches réinscriptibles"
             }
-            // [GB Flash Player] GB Operator : écriture pas encore disponible -> boutons grisés et expliqués
-            val gboNoWrite = false   // écriture de save GB/GBC disponible avec le GB Operator (0.9.2)
-            FilledTonalButton(onClick = { vm.restoreSave() }, enabled = ready && !gboNoWrite, modifier = Modifier.tvFocusPill().fillMaxWidth()) {
-                Text(if (gboNoWrite) "Flasher la save — pas encore dispo (GB Operator)" else "Flasher la save sur la cartouche",
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionTile(IconBackupRom, "Backup ROM", "Copier le jeu dans la bibliothèque", ready, vm::dumpRom, Modifier.weight(1f).fillMaxHeight(), landscape)
+                ActionTile(IconBackupSave, "Backup save", "Copier la sauvegarde", ready, vm::backupSave, Modifier.weight(1f).fillMaxHeight(), landscape)
             }
-            if (s.advancedTools) {
-                FilledTonalButton(onClick = { askMemTest = true }, enabled = ready && !gboNoWrite, modifier = Modifier.tvFocusPill().fillMaxWidth()) {
-                    Text(if (gboNoWrite) "Test mémoire — pas encore dispo (GB Operator)" else "Tester la mémoire de sauvegarde",
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
-            when (s.cartOrigin) {
-                CartOrigin.OFFICIAL -> {
-                    // Non réinscriptible + en-tête Nintendo conforme : encart informatif, non cliquable
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 40.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), CircleShape)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "Cartouche officielle",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-                // Non réinscriptible mais en-tête non conforme : bouton grisé
-                CartOrigin.MAYBE_OFFICIAL -> FilledTonalButton(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Cartouche peut-être officielle") }
-                else -> FilledTonalButton(onClick = { showRomPicker = true }, enabled = ready && !s.isGbOperator, modifier = Modifier.tvFocusPill().fillMaxWidth()) {
-                    Text(if (s.isGbOperator) "Flasher la ROM — pas encore dispo (GB Operator)" else "Flasher la ROM sur la cartouche",
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                }
-            }
-            // Type de cartouche : simple affichage (choisi à la connexion, verrouillé tant que le lecteur est connecté)
-            Text("Type de cartouche", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 40.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), CircleShape)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    if (s.connected) s.mode.label + (if (s.mode == CartMode.AGB) "  (3,3 V)" else "")
-                    else "Choisi à la connexion du lecteur",
-                    fontSize = 13.sp,
-                    fontWeight = if (s.connected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (s.connected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionTile(IconFlashSave, "Flasher la save", "Écrire une save sur la cartouche", ready, { vm.restoreSave() }, Modifier.weight(1f).fillMaxHeight(), landscape)
+                ActionTile(
+                    IconFlashRom, "Flasher la ROM", romHint,
+                    ready && romFlashable && !s.isGbOperator, { showRomPicker = true }, Modifier.weight(1f).fillMaxHeight(), landscape
                 )
             }
-            if (s.connected) Text(
-                "Pour changer de type : Déconnecter, change la cartouche, puis reconnecte.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (s.advancedTools) {
+                ActionTile(
+                    IconMemTest, "Tester la mémoire de sauvegarde", "SRAM / FRAM : ta save est copiée puis remise en place",
+                    ready, { askMemTest = true }, Modifier.fillMaxWidth(), horizontal = true, hintLines = 1
+                )
+            }
         }
     }
 
+    // Refonte V1 : journal en une ligne (dernier message) ; le journal complet s'ouvre dans une fenêtre.
+    // La ligne est toujours sélectionnable à la télécommande, même quand les tuiles sont grisées.
+    var showJournal by remember { mutableStateOf(false) }
     val journal: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Journal", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                if (s.log.isNotEmpty()) {
+        val shape = RoundedCornerShape(16.dp)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .tvFocusGlow(16.dp)
+                .clip(shape)
+                .background(glassColor())
+                .border(glassBorder(), shape)
+                .clickable { showJournal = true }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier.size(8.dp).clip(CircleShape).background(
+                    if (s.log.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF7BD88F)
+                )
+            )
+            Text(
+                s.log.lastOrNull() ?: "Journal vide",
+                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Text("Journal", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+    if (showJournal) {
+        val closeFocus = remember { FocusRequester() }
+        AlertDialog(
+            onDismissRequest = { showJournal = false },
+            title = { Text("Journal") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 360.dp)
+                        .verticalScroll(rememberScrollState(), reverseScrolling = true)
+                ) {
+                    if (s.log.isEmpty()) Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    s.log.forEach { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showJournal = false },
+                    modifier = Modifier.focusRequester(closeFocus).tvFocusPill()
+                ) { Text("Fermer") }
+            },
+            dismissButton = {
+                if (s.log.isNotEmpty()) Row {
                     TextButton(onClick = {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("GB Flash Player Journal", s.log.joinToString("\n")))
@@ -582,34 +876,33 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
                     TextButton(onClick = vm::clearLog, modifier = Modifier.tvFocusPill()) { Text("Effacer") }
                 }
             }
-            Card(colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp)) {
-                Column(
-                    Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 280.dp)
-                        .verticalScroll(rememberScrollState(), reverseScrolling = true).padding(12.dp)
-                ) {
-                    if (s.log.isEmpty()) Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    s.log.forEach { Text(it, fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
-                }
-            }
-        }
+        )
+        LaunchedEffect(Unit) { try { closeFocus.requestFocus() } catch (_: Exception) {} }
     }
 
     if (landscape) {
-        // Paysage : deux colonnes. Gauche = lecteur / jouer / infos ; droite = backup, flash, type, journal.
+        // Paysage : deux colonnes. Gauche = lecteur / jouer / infos ; droite = en-tête, actions, journal.
+        // Télécommande : quand la sélection revient à gauche, la colonne de droite remonte tout en haut.
+        val rightScroll = rememberScrollState()
+        val scope = rememberCoroutineScope()
         Row(
             Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(
-                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxHeight()
+                    .onFocusChanged { if (it.hasFocus) scope.launch { rightScroll.animateScrollTo(0) } }
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                connection(); playButton(); cartInfo()
+                // Sans lecteur : « Connecter » d'abord ; avec lecteur : la cartouche d'abord (maquette)
+                cartInfo(); playButton(); connection()
             }
             Column(
-                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rightScroll),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                PanelHeader(s.connected, s.deviceLabel, s.busy, vm::disconnect, vm::requestConnect)
                 actions(); journal()
             }
         }
@@ -618,7 +911,9 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            connection(); playButton(); cartInfo(); actions(); journal()
+            PanelHeader(s.connected, s.deviceLabel, s.busy, vm::disconnect, vm::requestConnect)
+            cartInfo(); playButton(); connection()
+            actions(); journal()
         }
     }
 
@@ -839,6 +1134,7 @@ private fun BusyDialog(busy: Boolean, label: String, progress: Float, onCancel: 
     )
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun CartridgeCard(
     cart: CartInfo?,
@@ -846,7 +1142,8 @@ private fun CartridgeCard(
     busy: Boolean = false,
     busyLabel: String = "",
     progress: Float = 0f,
-    onCancel: () -> Unit = {}
+    onCancel: () -> Unit = {},
+    origin: CartOrigin = CartOrigin.UNKNOWN,
 ) {
     val ctx = LocalContext.current
     val sha1 = cart?.headerSha1.orEmpty()
@@ -888,29 +1185,27 @@ private fun CartridgeCard(
         }
     }
 
+    // Refonte V1 (maquette) : jaquette, « Cartouche insérée », titre, type · mapper, puis pastilles avec icônes
+    // (ROM, save, région, officielle / non officielle).
     Card(
-        colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = glassColor(), contentColor = MaterialTheme.colorScheme.onSurface), border = glassBorder(), shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "Informations de la cartouche",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (cart == null) {
+                Text("Cartouche", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                 Text("Aucune cartouche identifiée.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Elle apparaîtra ici (jaquette, titre, ROM, save) dès que le lecteur sera connecté.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             } else {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
+                val wide = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+                    android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                val coverBox: @Composable (Modifier) -> Unit = { m ->
                     Box(
-                        Modifier
-                            .size(96.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        m.clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
                         contentAlignment = Alignment.Center
                     ) {
                         val file = cover
@@ -918,6 +1213,7 @@ private fun CartridgeCard(
                             AsyncImage(
                                 model = ImageRequest.Builder(ctx).data(file).crossfade(true).build(),
                                 contentDescription = niceName,
+                                // Jaquette entière (pas rognée) quand elle est grande
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -925,11 +1221,20 @@ private fun CartridgeCard(
                             CartPlaceholder(Modifier.fillMaxSize())
                         }
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                }
+                val typeLabel = when {
+                    cart.mode == CartMode.AGB -> "Game Boy Advance"
+                    cart.cgb -> "Game Boy Color"
+                    else -> "Game Boy"
+                }
+                val titleBlock: @Composable () -> Unit = {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Cartouche insérée", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                         Text(
                             niceName,
-                            style = MaterialTheme.typography.titleMedium,
+                            fontSize = 21.sp,
                             fontWeight = FontWeight.Bold,
+                            lineHeight = 24.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = if (unofficial) Modifier.clickable {
@@ -938,34 +1243,54 @@ private fun CartridgeCard(
                                 showEdit = true
                             } else Modifier
                         )
-                        val shownRegion = region ?: custom?.region?.takeIf { it.isNotBlank() }
-                        if (shownRegion != null) {
-                            Text("Région : $shownRegion", style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text("Mapper : ${cart.mapperName}", style = MaterialTheme.typography.bodySmall)
-                        val saveLabel = when {
-                            cart.mode == CartMode.AGB && cart.gbaSave != GbaSave.NONE -> cart.gbaSave.label
-                            cart.saveSize > 0 -> "${cart.saveSize / 1024} Ko"
-                            else -> "—"
-                        }
-                        val cartRomMo = cart.romSize / (1024.0 * 1024.0)
-                        val cartRomLabel = when {
-                            cartRomMo < 0.1 -> "${cart.romSize / 1024} Ko"
-                            kotlin.math.abs(cartRomMo - cartRomMo.toInt()) < 0.05 -> "${cartRomMo.toInt()} Mo"
-                            else -> String.format("%.1f Mo", cartRomMo).replace('.', ',')
-                        }
-                        Text("ROM : $cartRomLabel", style = MaterialTheme.typography.bodySmall)
-                        Text("Save : $saveLabel", style = MaterialTheme.typography.bodySmall)
                         Text(
-                            if (cart.headerOk) "Header valide ✓" else "Header invalide ✗",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (cart.headerOk) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.error
+                            "$typeLabel · ${cart.mapperName}",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+                // Jaquette CARRÉE (les jaquettes Game Boy sont au format 1:1) : grande en télé / paysage
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    coverBox(Modifier.size(if (wide) 176.dp else 110.dp))
+                    Box(Modifier.weight(1f)) { titleBlock() }
+                }
+                val saveLabel = when {
+                    cart.mode == CartMode.AGB && cart.gbaSave != GbaSave.NONE -> cart.gbaSave.label
+                    cart.saveSize >= 1024 -> "${cart.saveSize / 1024} Ko"
+                    cart.saveSize > 0 -> "${cart.saveSize} o"
+                    else -> "Pas de save"
+                }
+                val cartRomMo = cart.romSize / (1024.0 * 1024.0)
+                val cartRomLabel = when {
+                    cart.romSize <= 0 -> "?"
+                    cartRomMo < 0.1 -> "${cart.romSize / 1024} Ko"
+                    kotlin.math.abs(cartRomMo - cartRomMo.toInt()) < 0.05 -> "${cartRomMo.toInt()} Mo"
+                    else -> String.format("%.1f Mo", cartRomMo).replace('.', ',')
+                }
+                val shownRegion = region ?: custom?.region?.takeIf { it.isNotBlank() }
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    IconChip(IconFlashRom, "ROM $cartRomLabel")
+                    IconChip(IconBackupSave, if (saveLabel == "Pas de save") saveLabel else "Save $saveLabel")
+                    if (shownRegion != null) IconChip(IconRegion, shownRegion)
+                    when (origin) {
+                        CartOrigin.OFFICIAL -> IconChip(IconCheck, "Officielle", Color(0xFF9BE3AB))
+                        CartOrigin.MAYBE_OFFICIAL -> IconChip(IconCheck, "Peut-être officielle", MaterialTheme.colorScheme.onSurfaceVariant)
+                        CartOrigin.FLASH -> IconChip(IconWarning, "Non officielle", MaterialTheme.colorScheme.primary)
+                        CartOrigin.UNKNOWN -> {}
+                    }
+                    if (!cart.headerOk) IconChip(IconWarning, "En-tête invalide", MaterialTheme.colorScheme.error)
+                }
             }
-            // Progression des opérations : affichée dans la fenêtre BusyDialog (au premier plan, tous onglets)
         }
     }
     if (showEdit && sha1.isNotBlank()) {
@@ -1050,62 +1375,124 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
     var listMode by remember { mutableStateOf(viewPrefs.getBoolean("list", false)) }
     fun toggleView() { listMode = !listMode; viewPrefs.edit().putBoolean("list", listMode).apply() }
 
+    // Refonte V1 (maquette) : recherche + filtres par console ; mêmes fonctions qu'avant (Importer, grille / liste)
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("Tous") }
+    val names = remember(games) { games.associate { it.name to BoxArt.displayName(ctx, it.rom, it.name) } }
+    val shown = games.filter { g ->
+        val ext = g.rom.extension.lowercase()
+        val okFilter = when (filter) { "GB" -> ext == "gb"; "GBC" -> ext == "gbc"; "GBA" -> ext == "gba"; else -> true }
+        okFilter && (query.isBlank() || (names[g.name] ?: g.name).contains(query, ignoreCase = true) ||
+            g.name.contains(query, ignoreCase = true))
+    }
     val isLandscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val searchField: @Composable (Modifier) -> Unit = { m ->
+        val shape = RoundedCornerShape(14.dp)
+        Row(
+            m.height(42.dp).tvFocusGlow(14.dp).clip(shape).background(glassColor()).border(glassBorder(), shape)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(IconSearch, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Box(Modifier.weight(1f)) {
+                if (query.isEmpty()) Text("Rechercher un jeu", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.text.BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (query.isNotEmpty()) Text(
+                "✕", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clip(CircleShape).clickable { query = "" }.padding(4.dp)
+            )
+        }
+    }
+    val filters: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("Tous", "GB", "GBC", "GBA").forEach { f -> FilterPill(f, filter == f) { filter = f } }
+        }
+    }
+    val viewButton: @Composable () -> Unit = {
+        val shape = RoundedCornerShape(12.dp)
+        Box(
+            Modifier.size(42.dp).tvFocusGlow(12.dp).clip(shape).background(glassColor()).border(glassBorder(), shape)
+                .clickable { toggleView() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(if (listMode) IconGrid else IconList, contentDescription = if (listMode) "Affichage en grille" else "Affichage en liste",
+                tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+        }
+    }
+    val importButton: @Composable () -> Unit = {
+        Button(
+            onClick = { importer.launch(arrayOf("*/*")) },
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+            modifier = Modifier.height(42.dp).tvFocusGlow(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
+        ) { Text("+ Importer", fontWeight = FontWeight.SemiBold) }
+    }
+
     Column(
         // Pas de marge en bas : la liste défile jusqu'à la barre du bas (sinon une bande noire masque le dernier jeu)
         Modifier.fillMaxSize().padding(
             start = 12.dp, end = 12.dp,
-            top = if (isLandscape) 6.dp else 12.dp
+            top = if (isLandscape) 8.dp else 12.dp
         )
     ) {
         val landscape = isLandscape
         if (landscape) {
-            // Paysage : barre du haut à la même hauteur que la barre du bas (36 dp),
-            // titre centré, bouton Importer réduit à droite
-            Box(Modifier.fillMaxWidth().height(36.dp)) {
-                Text(
-                    "Bibliothèque",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-                OutlinedButton(
-                    onClick = { toggleView() },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.align(Alignment.CenterStart).height(32.dp).tvFocusPill()
-                ) { Text(if (listMode) "Affichage : liste" else "Affichage : grille", fontSize = 13.sp) }
-                OutlinedButton(
-                    onClick = { importer.launch(arrayOf("*/*")) },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier.align(Alignment.CenterEnd).height(32.dp).tvFocusPill()
-                ) { Text("Importer", fontSize = 13.sp) }
+            // Paysage / télé : tout sur une ligne (titre, recherche, filtres, affichage, importer)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column {
+                    Text("${games.size} jeux", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("Bibliothèque", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                searchField(Modifier.weight(1f))
+                filters()
+                viewButton()
+                importButton()
             }
-        } else Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Bibliothèque", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { toggleView() }, modifier = Modifier.tvFocusPill()) { Text(if (listMode) "Liste" else "Grille") }
-                OutlinedButton(onClick = { importer.launch(arrayOf("*/*")) }, modifier = Modifier.tvFocusPill()) { Text("Importer") }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("${games.size} jeux", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("Bibliothèque", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+                viewButton()
+                importButton()
             }
+            Spacer(Modifier.height(10.dp))
+            searchField(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState())) { filters() }
         }
-        Spacer(Modifier.height(if (landscape) 6.dp else 10.dp))
+        Spacer(Modifier.height(10.dp))
         if (games.isEmpty()) {
             Text(
                 "Aucune ROM. Importe un fichier ou dump une cartouche.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        } else if (shown.isEmpty()) {
+            Text("Aucun jeu ne correspond à ta recherche.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (listMode) {
             androidx.compose.foundation.lazy.LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(bottom = 12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(games.size, key = { games[it].name }) { i ->
-                    val g = games[i]
+                items(shown.size, key = { shown[it].name }) { i ->
+                    val g = shown[i]
                     GameListRow(
                         entry = g,
                         onPlay = { onPlay(g.rom) },
@@ -1130,7 +1517,7 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                 contentPadding = PaddingValues(bottom = 12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(games, key = { it.name }) { g ->
+                items(shown, key = { it.name }) { g ->
                     GameCard(
                         entry = g,
                         compact = landscape,
@@ -1423,8 +1810,8 @@ private fun GameCard(
         .focusable()
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp),
-        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = glassColor(), contentColor = MaterialTheme.colorScheme.onSurface), border = glassBorder(),
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth().then(cardNav)
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1455,6 +1842,7 @@ private fun GameCard(
                 } else {
                     CartPlaceholder(Modifier.fillMaxSize())
                 }
+                ConsoleBadge(entry.rom.extension, Modifier.align(Alignment.TopStart).padding(6.dp))
                 // [GB Flash Player] Petit crayon discret dans le coin (jeux hors base uniquement) : personnaliser
                 // le nom et la jaquette. Le reste de la jaquette lance toujours le jeu.
                 if (unofficial) {
@@ -1531,53 +1919,17 @@ private fun GameCard(
                     kotlin.math.abs(romMo - romMo.toInt()) < 0.05 -> "${romMo.toInt()} Mo"
                     else -> String.format("%.1f Mo", romMo).replace('.', ',')
                 }
-                // « Save … Ko » est un bouton : ouvre les sauvegardes du jeu (plusieurs possibles).
-                // ROM à gauche, Save à droite, chacun sur une seule ligne (plus de retour à la ligne).
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    var romMenu by remember { mutableStateOf(false) }
-                    Box(Modifier.weight(1f)) {
-                        Text(
-                            "ROM $romLabel ▾",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = inner
-                                .tvFocusGlow(6.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { romMenu = true }
-                                .padding(horizontal = 4.dp, vertical = 6.dp)
-                        )
-                        DropdownMenu(expanded = romMenu, onDismissRequest = { romMenu = false }) {
-                            DropdownMenuItem(text = { Text("Exporter la ROM") }, onClick = {
-                                romMenu = false; onExportRom()
-                            })
-                            DropdownMenuItem(text = { Text("Partager la ROM") }, onClick = {
-                                romMenu = false; onShareRom()
-                            })
-                        }
-                    }
-                    Text(
-                        "Save $saveKo ▾",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = inner
-                            .tvFocusGlow(6.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onOpenSaves)
-                            .padding(horizontal = 4.dp, vertical = 6.dp)
-                    )
-                }
-
+                // Tailles en petit (les actions sont dans le menu ⋮ : sauvegardes, exporter, partager, supprimer)
+                Text(
+                    "ROM $romLabel · Save $saveKo",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
 
-            // Actions : Jouer élargi + corbeille (plus de bouton Save export)
+            // Actions : Jouer + menu ⋮ (sauvegardes, exporter, partager, personnaliser, supprimer) — aussi en paysage
+            var menu by remember { mutableStateOf(false) }
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 // Fiche étroite : le bouton ne garde que le triangle ▶ (le texte « Jouer » disparaîtrait)
                 val narrow = maxWidth < 135.dp
@@ -1588,8 +1940,10 @@ private fun GameCard(
                 ) {
                     Button(
                         onClick = onPlay,
+                        shape = RoundedCornerShape(12.dp),
                         contentPadding = if (narrow) PaddingValues(0.dp) else PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                        modifier = Modifier.weight(1f).height(36.dp).tvFocusPill().then(inner)
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                        modifier = Modifier.weight(1f).height(36.dp).tvFocusGlow(12.dp).then(inner)
                     ) {
                         Icon(
                             Icons.Filled.PlayArrow,
@@ -1601,12 +1955,17 @@ private fun GameCard(
                             Text("Jouer", fontSize = 13.sp)
                         }
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(if (narrow) 32.dp else 36.dp).tvFocusPill().then(inner)) {
-                        Icon(
-                            Icons.Filled.Delete,
-                            contentDescription = "Supprimer",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(20.dp)
+                    Box {
+                        MoreButton(inner) { menu = true }
+                        GameMenu(
+                            expanded = menu, onDismiss = { menu = false }, unofficial = unofficial,
+                            onOpenSaves = onOpenSaves, onExportRom = onExportRom, onShareRom = onShareRom,
+                            onCustomize = {
+                                editName = title
+                                editRegion = custom?.region.orEmpty()
+                                showEdit = true
+                            },
+                            onDelete = onDelete
                         )
                     }
                 }
@@ -1701,82 +2060,99 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
         }.start()
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text("Sauvegarde de l'application", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(
-            "Exporte ou restaure ROM, sauvegardes, jaquettes et noms personnalisés (fichier ZIP). Utile pour changer de téléphone.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Button(
-            onClick = {
-                val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.US)
-                    .format(java.util.Date())
-                exportLauncher.launch("GBFlashPlayer_backup_$stamp.zip")
-            },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().tvFocusPill()
-        ) { Text("Exporter la sauvegarde (ZIP)") }
-        OutlinedButton(
-            onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().tvFocusPill()
-        ) { Text("Récupérer une sauvegarde (ZIP)") }
-        status?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-        }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Text("Thème", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(
-            "Choisis l'apparence de l'application.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            AppTheme.entries.forEachIndexed { i, t ->
-                val segShape = SegmentedButtonDefaults.itemShape(i, AppTheme.entries.size)
-                SegmentedButton(
-                    selected = theme == t,
-                    onClick = { vm.setTheme(t) },
-                    shape = segShape,
-                    modifier = Modifier.tvFocusGlow(segShape)
-                ) { Text(t.label, fontSize = 13.sp) }
+    // Refonte V1 : sections en cartes « verre » ; paysage / télé = 2 colonnes (réglages | à propos)
+    val landscapeSettings = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val adv by vm.ui.collectAsStateWithLifecycle()
+    val backupSection: @Composable () -> Unit = {
+        SettingsCard("Sauvegarde de l'application") {
+            Text(
+                "Exporte ou restaure ROM, sauvegardes, jaquettes et noms personnalisés (fichier ZIP). Utile pour changer d'appareil.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = {
+                        val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.US)
+                            .format(java.util.Date())
+                        exportLauncher.launch("GBFlashPlayer_backup_$stamp.zip")
+                    },
+                    enabled = !busy,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp).tvFocusGlow(14.dp)
+                ) { Text("Exporter (ZIP)", textAlign = TextAlign.Center) }
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                    enabled = !busy,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 46.dp).tvFocusGlow(14.dp)
+                ) { Text("Récupérer (ZIP)", textAlign = TextAlign.Center) }
+            }
+            status?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
         }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+    }
+    val themeSection: @Composable () -> Unit = {
+        SettingsCard("Thème") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppTheme.entries.forEach { t ->
+                    val sel = theme == t
+                    val shape = RoundedCornerShape(14.dp)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 46.dp)
+                            .tvFocusGlow(14.dp)
+                            .clip(shape)
+                            .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent)
+                            .border(
+                                androidx.compose.foundation.BorderStroke(
+                                    if (sel) 2.dp else 1.dp,
+                                    if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                ), shape
+                            )
+                            .clickable { vm.setTheme(t) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            (if (sel) "✓ " else "") + t.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
+    val advancedSection: @Composable () -> Unit = {
         // [GB Flash Player] Outils avancés (suggestion testeur) : le test mémoire n'encombre pas l'écran principal
-        val adv by vm.ui.collectAsStateWithLifecycle()
-        Text("Outils avancés", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .tvFocusGlow(RoundedCornerShape(12.dp))
-                .clip(RoundedCornerShape(12.dp))
-                .clickable { vm.setAdvancedTools(!adv.advancedTools) }
-                .padding(vertical = 6.dp, horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Afficher les outils avancés")
-                Text(
-                    "Ajoute « Tester la mémoire de sauvegarde » dans l'onglet de la cartouche.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        SettingsCard("Outils avancés") {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .tvFocusGlow(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { vm.setAdvancedTools(!adv.advancedTools) }
+                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Afficher les outils avancés", fontWeight = FontWeight.Medium)
+                    Text(
+                        "Ajoute « Tester la mémoire de sauvegarde » dans l'accueil.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = adv.advancedTools, onCheckedChange = null)
             }
-            Switch(checked = adv.advancedTools, onCheckedChange = null)
         }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Text("À propos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+    val aboutSection: @Composable () -> Unit = {
+        SettingsCard("À propos") {
         // Version lue dans l'APK (versionName de app/build.gradle.kts) : jamais désynchronisée
         val ctxAbout = LocalContext.current
         val appVersion = remember {
@@ -1801,8 +2177,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                     "• GBxCart RW : protocole porté de FlashGBX © Lesserkuma (GPL v3), y compris les définitions de " +
                     "cartouches flash (flashcarts).\n" +
                     "• ChisFlash Burner : protocole beggar_socket © tautcony.\n" +
-                    "• Epilogue GB Operator : rétro-ingénierie publique de jaames (gb-operator-reverse-engineering), " +
-                    "gbopyrator (N0ciple) et wii-gb-operator (contributeurs, MIT).\n" +
+                    "• Epilogue GB Operator : documentation officielle d'Epilogue (epilogue.co/developers : SDK et " +
+                    "protocole USB), captures USB du logiciel Playback faites par Mister Chocos, et gbopyrator (N0ciple) " +
+                    "pour l'ancien firmware 9.x.\n" +
                     "• USB série : usb-serial-for-android © mik3y (MIT).\n\n" +
                     "Émulation\n" +
                     "• LibretroDroid © Filippo Scognamiglio / Swordfish90 (GPL v3) — version modifiée pour " +
@@ -1812,7 +2189,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                     "• Oboe © Google (Apache 2.0) et libretro-common © équipe RetroArch / libretro (MIT).\n\n" +
                     "Bases de données et images\n" +
                     "• Jeux : projet No-Intro (no-intro.org), intégré via les bases FlashGBX.\n" +
-                    "• Jaquettes : Libretro Thumbnails (thumbnails.libretro.com / libretro-thumbnails).\n\n" +
+                    "• Jaquettes et écrans titre (fond du jeu) : Libretro Thumbnails (thumbnails.libretro.com / libretro-thumbnails).\n\n" +
                     "Interface\n" +
                     "• Jetpack Compose / AndroidX © Google et Kotlin © JetBrains (Apache 2.0).\n" +
                     "• Coil © Coil Contributors (Apache 2.0).\n" +
@@ -1837,6 +2214,46 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(8.dp)).focusable()
         )
+        }
+    }
+
+    if (landscapeSettings) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Paramètres", fontFamily = PixelFont, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
+                backupSection(); themeSection(); advancedSection()
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) { aboutSection() }
+        }
+    } else {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            backupSection(); themeSection(); advancedSection(); aboutSection()
+        }
+    }
+}
+
+/** Section des paramètres : carte « verre » avec un petit titre en police pixel. */
+@Composable
+private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(glassColor()).border(glassBorder(), shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(title, fontFamily = PixelFont, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+        content()
     }
 }
 
@@ -1900,36 +2317,22 @@ private fun GameListRow(
     val buttons: @Composable () -> Unit = {
         Button(
             onClick = onPlay,
+            shape = RoundedCornerShape(12.dp),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-            modifier = Modifier.height(36.dp).tvFocusPill()
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
+            modifier = Modifier.height(36.dp).tvFocusGlow(12.dp)
         ) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
             Text("Jouer")
         }
-        OutlinedButton(
-            onClick = onOpenSaves,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-            modifier = Modifier.height(36.dp).tvFocusPill()
-        ) { Text("Saves") }
         Box {
-            OutlinedButton(
-                onClick = { menu = true },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                modifier = Modifier.height(36.dp).tvFocusPill()
-            ) { Text("⋯") }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (unofficial) DropdownMenuItem(
-                    text = { Text("Personnaliser (nom, jaquette)") },
-                    onClick = { menu = false; showEdit = true }
-                )
-                DropdownMenuItem(text = { Text("Exporter la ROM") }, onClick = { menu = false; onExportRom() })
-                DropdownMenuItem(text = { Text("Partager la ROM") }, onClick = { menu = false; onShareRom() })
-                DropdownMenuItem(
-                    text = { Text("Supprimer", color = MaterialTheme.colorScheme.error) },
-                    onClick = { menu = false; onDelete() }
-                )
-            }
+            MoreButton { menu = true }
+            GameMenu(
+                expanded = menu, onDismiss = { menu = false }, unofficial = unofficial,
+                onOpenSaves = onOpenSaves, onExportRom = onExportRom, onShareRom = onShareRom,
+                onCustomize = { showEdit = true }, onDelete = onDelete
+            )
         }
     }
     val texts: @Composable () -> Unit = {
@@ -1939,14 +2342,14 @@ private fun GameListRow(
             fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-    Card(colors = CardDefaults.cardColors(containerColor = glassColor()), border = glassBorder(), shape = RoundedCornerShape(20.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = glassColor(), contentColor = MaterialTheme.colorScheme.onSurface), border = glassBorder(), shape = RoundedCornerShape(20.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
-                Modifier.size(if (narrow) 56.dp else 48.dp).clip(RoundedCornerShape(6.dp))
+                Modifier.size(if (narrow) 56.dp else 48.dp).clip(RoundedCornerShape(10.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {

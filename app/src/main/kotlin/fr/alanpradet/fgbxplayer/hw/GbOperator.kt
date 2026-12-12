@@ -7,13 +7,13 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbManager
 
 /**
- * Epilogue GB Operator — ÉTAPE 1 : détection + lecture des informations de la cartouche (lecture seule).
+ * Epilogue GB Operator : lecture / écriture des cartouches GB, GBC et GBA.
  *
- * Sources (rétro-ingénierie publique, recoupées) :
- *  - gbopyrator (N0ciple) : identifiants USB, format des commandes, CRC32-MPEG2, réponse « infos cartouche » ;
- *  - wii-gb-operator (licence MIT) : protocole du firmware 10.x reconstruit depuis des captures USB d'Epilogue
- *    Playback (blocs marqueurs « C0 DE » autour de chaque réponse) ;
- *  - jaames/gb-operator-reverse-engineering : liste des commandes.
+ * Sources :
+ *  - documentation officielle d'Epilogue (epilogue.co/developers : SDK, protocole USB, signature de cartouche) ;
+ *  - captures USB du logiciel officiel Playback faites par Mister Chocos (firmware 10.x : blocs « C0 DE »,
+ *    lecture / écriture des saves GB, GBC et GBA) ;
+ *  - gbopyrator (N0ciple) : ancien firmware 9.x seulement (accusés de réception), toujours utilisé pour ce firmware.
  *
  * Identifiants USB : firmware 9.0 et plus récent = 0x16D0:0x123D ; ancien firmware = 0x1D50:0x6018.
  * Commande = 64 octets : 60 octets de contenu (octet 0 = type) + CRC32-MPEG2 sur ces 60 octets (petit-boutiste).

@@ -1,5 +1,36 @@
 # Historique des versions — GB Flash Player (Android)
 
+## 0.9.5 — décembre 2026 (refonte, suite)
+- Accueil comme la maquette : gros bouton orange « Jouer depuis la cartouche », actions en **tuiles 2 × 2**
+  (Backup ROM, Backup save, Flasher la save, Flasher la ROM) avec une explication sous chaque titre,
+  badge « Cartouche officielle / réinscriptible », titres de sections en police pixel. Mêmes actions, mêmes conditions.
+- Télé / paysage : logo + nom de l'appli + état du lecteur au-dessus des Actions (comme la maquette), tuiles avec le
+  texte à droite de l'icône ; sans lecteur, « Connecter votre flasher » en premier et pastille « Aucun lecteur ».
+- Tuiles toutes de la même taille ; « Connecter votre flasher » a la même forme que « Jouer ».
+- **Journal en une ligne** (dernier message) ; « Journal » ouvre le journal complet (Copier / Partager / Effacer).
+- **Carte de la cartouche** comme la maquette : grande jaquette, « Cartouche insérée », titre, type · mapper
+  (ex. « Game Boy Color · MBC5+RAM+PILE »), pastilles avec icônes : ROM, save, région, **Officielle / Non officielle**.
+  Le bloc « Type de cartouche » disparaît (le type est dans la carte).
+- **Lecteur en haut à droite** : nom + firmware en petit ; un clic sur la pastille (icône ⏏) **déconnecte**.
+  La grande carte « Déconnecter » disparaît ; sans lecteur, la carte « Connecter votre flasher » reste.
+- Télé / paysage : **grande jaquette en premier**, puis « Cartouche insérée » ; pastilles ROM / save / région / origine
+  plus discrètes (même style que « Game Boy · MBC »).
+- **Connexion** aussi par la pastille en haut à droite (« Connecter un lecteur », icône prise), comme la déconnexion (⏏).
+- **Fond du jeu** : quand une cartouche est identifiée, son écran titre (Libretro Thumbnails, « Named_Titles »)
+  s'affiche flouté par-dessus le fond de base ; il change avec la cartouche et disparaît à la déconnexion.
+- À propos : GB Operator — **documentation officielle d'Epilogue** (epilogue.co/developers), captures de Mister Chocos,
+  gbopyrator (ancien firmware 9.x). Sources non officielles qui ne servent plus retirées (jaames, wii-gb-operator).
+- Jaquette **carrée** (format 1:1 des jaquettes), grande en télé / paysage ; fond du jeu moins flou et le logo
+  de base s'efface quand l'écran titre du jeu arrive.
+- **Bibliothèque** comme la maquette : recherche, filtres Tous / GB / GBC / GBA, badge de console sur la jaquette,
+  bouton Jouer arrondi et **menu ⋮ complet, en grille ET en liste** : Sauvegardes (choisir, importer, exporter,
+  partager), Exporter la ROM, Partager la ROM, Personnaliser (jeux hors base), Supprimer. En télé / paysage la grille
+  n'avait plus accès aux saves : corrigé.
+- **Paramètres** en cartes « verre », boutons arrondis, 2 colonnes en télé / paysage (réglages | à propos).
+- Nouvelles icônes de la barre du bas (au trait, comme la maquette) ; en-tête avec logo aussi sur téléphone.
+- Télécommande : en revenant sur la colonne de gauche, celle de droite remonte tout en haut.
+- Mode sombre : plus aucun texte noir (ex. « Aucun lecteur connecté ») — couleur du texte fixée sur tout l'écran.
+
 ## 0.9.4 — décembre 2026 (refonte graphique, préparation de la V1)
 - **Nouveau fond** : logo du Discord flouté (étoiles comprises), voile sombre pour la lisibilité.
 - **Panneaux « verre »** semi-transparents à coins arrondis ; titre avec le logo et une police pixel (Silkscreen).

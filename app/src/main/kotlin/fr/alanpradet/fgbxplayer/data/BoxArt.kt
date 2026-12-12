@@ -242,3 +242,68 @@ object BoxArt {
         return getOrFetchBySha1(ctx, sha, rom.extension.equals("gba", true))
     }
 }
+/**
+ * [GB Flash Player] Écran titre du jeu (Libretro Thumbnails, dossier « Named_Titles »), pour le fond flouté de
+ * l'appli quand une cartouche est identifiée. Même base, mêmes noms de fichiers et même cache que les jaquettes
+ * (dossier séparé « titres »). null si le jeu est hors base ou sans écran titre.
+ */
+object TitleArt {
+    private const val TIMEOUT_MS = 12_000
+    private const val MISS_RETRY_MS = 7L * 24 * 3600 * 1000
+    private val FORBIDDEN = Regex("""[&*/:`<>?\\|"]""")
+
+    private fun key(sha1: String): String =
+        java.security.MessageDigest.getInstance("SHA-1").digest(sha1.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }.take(20)
+
+    private fun enc(s: String): String = java.net.URLEncoder.encode(s, Charsets.UTF_8.name()).replace("+", "%20")
+
+    private fun download(urlStr: String): ByteArray? = try {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            connectTimeout = TIMEOUT_MS; readTimeout = TIMEOUT_MS
+            setRequestProperty("User-Agent", "GB-Flash-Player-Android")
+            instanceFollowRedirects = true
+        }
+        conn.connect()
+        val ok = conn.responseCode in 200..299
+        val data = if (ok) conn.inputStream.use { it.readBytes() } else null
+        conn.disconnect()
+        if (data != null && data.size > 200 && data[0] == 0x89.toByte()) data else null
+    } catch (_: Exception) { null }
+
+    suspend fun getOrFetchBySha1(ctx: Context, sha1: String, gba: Boolean): File? = withContext(Dispatchers.IO) {
+        if (sha1.isBlank()) return@withContext null
+        val dir = File(ctx.filesDir, "titres").apply { mkdirs() }
+        val k = key(sha1)
+        val png = File(dir, "$k.png")
+        if (png.isFile && png.length() > 200) return@withContext png
+        val miss = File(dir, "$k.miss")
+        if (miss.isFile && System.currentTimeMillis() - miss.lastModified() < MISS_RETRY_MS) return@withContext null
+        val entry = BoxArt.lookupBySha1(ctx, sha1, gba) ?: return@withContext null
+        if (entry.gn.isBlank()) return@withContext null
+        val fname = enc(FORBIDDEN.replace(entry.fullName, "_") + ".png")
+        val systems = when {
+            gba -> listOf("Nintendo - Game Boy Advance")
+            "CGB" in entry.ne.uppercase() -> listOf("Nintendo - Game Boy Color", "Nintendo - Game Boy")
+            else -> listOf("Nintendo - Game Boy", "Nintendo - Game Boy Color")
+        }
+        var reached = false
+        for (system in systems) {
+            for (url in listOf(
+                "https://thumbnails.libretro.com/${enc(system)}/Named_Titles/$fname",
+                "https://raw.githubusercontent.com/libretro-thumbnails/${system.replace(" ", "_")}/master/Named_Titles/$fname"
+            )) {
+                val data = download(url)
+                if (data != null) {
+                    val tmp = File(dir, "$k.png.part")
+                    tmp.writeBytes(data)
+                    tmp.renameTo(png)
+                    return@withContext png
+                }
+                reached = true
+            }
+        }
+        if (reached) try { miss.writeText(entry.fullName) } catch (_: Exception) {}
+        null
+    }
+}
