@@ -7,8 +7,20 @@ Super Mario Land 3, Wario Land, Pokémon Émeraude (GBA), Pokémon Argent.
 ## Identifiants USB
 - Firmware 9.0+ : `16D0:123D` — ancien firmware : `1D50:6018`. Interface vendeur, endpoints BULK `0x01` (OUT) / `0x81` (IN).
 
+## Documentation officielle (décembre 2026)
+Epilogue publie un **SDK officiel** : https://www.epilogue.co/developers (protocole : `/developers/wire-protocol`).
+Il ajoute des commandes `0xA0`–`0xBF` (sessions, `SAVE_WRITE 0xB2` avec feu vert « PROCEED », horloge `0xB4/0xB5`,
+statut dans chaque fin de réponse). Seulement sur firmware avec SDK : sinon le lecteur répond « commande inconnue ».
+La 0.9.3 **détecte** le SDK (`GET_INFO 0xA1`, lecture seule, résultat dans le journal) sans encore s'en servir.
+Licence du SDK : pas de paiement exigé pour les fonctions Operator ; GPL et ré-implémentation non abordées.
+
 ## Commandes (hôte → lecteur)
 Paquet de **64 octets** : `[0]` = commande, `[1..59]` = paramètres, `[60..63]` = **CRC32-MPEG2** (petit-boutiste) des 60 premiers octets.
+
+**Paramètres des commandes 00 / 02 / 03** (confirmés par la capture GBA ET la doc officielle) :
+`[1]` = code du type de save (GB : `00` ; GBA : `01` EEPROM, `02` SRAM, `03` Flash), `[2..5]` = **taille du jeu**,
+`[6..9]` = taille de la save (petit-boutiste). ⚠ Avant la 0.9.3, on croyait que `[4]` était la taille de la save en Ko :
+c'était la taille du jeu (SML3 512 Ko → `08`, Pokémon Argent 2 Mo → `20`, coïncidence avec 8 Ko / 32 Ko de save).
 
 | Cmd | Rôle | Paramètres relevés (firmware 10.x) |
 |---|---|---|
@@ -47,6 +59,21 @@ octets est suivi d'un accusé de 64 octets à lire.
   l'appli le détecte (en-tête incohérent) et redemande (`readRomStart`).
 - Hub USB non alimenté / cartouche à vibreur / GBA : chutes d'alimentation → le lecteur se débranche ou « perd » la cartouche.
 
-## Manque encore (captures à demander)
-- **Upload Save GBA** (aucune capture) et les autres types de save GBA (SRAM, Flash 64, EEPROM) pour connaître le code `type`.
-- Écriture de ROM sur cartouche flashable.
+## GBA (capture « session 2 » de Mister Chocos, 10/12/2026, firmware 10.x, 13 jeux)
+- **Infos (`04`)** = signature de la doc officielle : `[2]` plateforme `0x30` (+ drapeaux en bits bas : `0x0B` flashcart,
+  `0x04` contrefaçon), `[3]` en-tête valide, `[5]` taille jeu 2^n (souvent **0** : prendre la base No-Intro),
+  `[6]` taille save 2^n, `[7]` type détaillé (`0x10` EEPROM 512 o, `0x12` EEPROM 8 Ko, `0x22` SRAM 32 Ko, `0x30` Flash 64 Ko),
+  `[13]` 1re lettre du titre, `[14..16]` code jeu, `[19]` somme d'en-tête (= ROM `0xBD`).
+- Type détaillé → code commande : `0x1x`→`01`, `0x2x`→`02`, `0x3x`→`03`, `0x40`→`40`, `0x41`→`02`, `0x42`→`01`, `0x43`→`03`.
+- Lecture ROM : `00 00 <jeu> <save>` ; save : `02 <code> <jeu> <save>` ; écriture : `03 <code> <jeu> <save>`, même
+  séquence que le GB (bloc `C0 DE 00 03`, save brute par 64 octets, bloc `C0 DE 01 03`). Relue identique pour les 11 jeux.
+- Exemples : Mario Kart SC `03 03 00 00 40 00 00 00 01 00` ; Rayman 10th `03 01 00 00 00 01 00 20 00 00` ;
+  Yoshi U.G. `03 01 00 00 80 00 00 02 00 00` ; Metroid Fusion `03 02 00 00 80 00 00 80 00 00`.
+- Commande `15` (avant chaque lecture) : réponse `38 00 00 01…`, rôle inconnu, **non utilisée** par l'appli.
+- Pendant la session le lecteur s'est **déconnecté 3 fois** (ré-énumération USB) : alimentation.
+- Les commandes des 11 jeux avec save ont été recalculées par le code de l'appli : **identiques** à celles de Playback.
+
+## Manque encore
+- Flash 128 Ko GBA : type détaillé supposé `0x31` (Pokémon Émeraude a été vu avec le code `03`) — à confirmer.
+- Écriture de ROM sur cartouche flashable (capture à faire).
+- Bascule des écritures et de l'horloge sur le SDK officiel (quand un testeur aura un firmware avec SDK).

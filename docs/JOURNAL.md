@@ -3,6 +3,21 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 12/12/2026 — 0.9.3 : GBA sur le GB Operator (Claude)
+- Doc officielle trouvée par le propriétaire : **SDK Epilogue** (epilogue.co/developers) — protocole complet, sessions,
+  écriture de save sécurisée, horloge. Résumée dans `docs/PROTOCOLE_GB_OPERATOR.md`.
+- Analyse de la capture GBA de Mister Chocos (`session 2.pcapng`, 13 jeux, lecture + « Upload Save ») : codes des saves
+  GBA (EEPROM / SRAM / Flash) et signature de la cartouche. **Découverte** : l'octet que l'on croyait « taille de save
+  en Ko » est la **taille du jeu** → écriture de save GB/GBC corrigée.
+- Code : `hw/GbOperator.kt` (signature, ROM/save GBA, écriture GBA, paramètres corrects, détection SDK en lecture
+  seule) et `AppViewModel.kt` (identification, backup ROM/save, flasher la save, jouer + retour de save, test mémoire
+  en GBA). Vérifié : `GbOperator.kt` compile (kotlinc + remplaçants USB) et les commandes recalculées pour les 11 jeux
+  avec save sont **identiques octet pour octet** à celles de Playback. `AppViewModel.kt` non compilé ici (Android Studio).
+- Version **0.9.3 Beta** (versionCode 93), CHANGELOG, LECTEURS, TESTS, FEUILLE_DE_ROUTE à jour. **Pas encore publié.**
+- Réponse au propriétaire : Playback copie d'abord la ROM puis joue (même principe que « Jouer depuis la cartouche »).
+- **Reste** : compiler + tester la 0.9.3 (GBA et écriture GB corrigée) ; savoir quel firmware a le SDK ; puis passer
+  écritures/horloge sur le SDK ; **lecteur de musique** des jeux copiés (à étudier) ; **refonte graphique**.
+
 ## 12/12/2026 — Mise en place du dépôt GitHub (Claude)
 - Dépôt privé `alanpradet-prog/GB-Flash-Player` : code 0.9.2 complet, `.gitignore` propre, `AGENTS.md`, `CLAUDE.md`,
   `CHANGELOG.md`, `docs/` (protocole GB Operator, lecteurs, tests, feuille de route, publication), GitHub Actions

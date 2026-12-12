@@ -11,8 +11,8 @@ android {
         applicationId = "fr.alanpradet.fgbxplayer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 92
-        versionName = "0.9.2 Beta"
+        versionCode = 93
+        versionName = "0.9.3 Beta"
         // arm64 (téléphones, Retroid…) + armeabi-v7a (Android TV 32 bits, ex. TCL). Les cœurs libretro doivent exister
         // dans jniLibs/<abi>/ pour CHAQUE architecture listée (voir CORES_32BITS.md).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

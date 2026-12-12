@@ -1,5 +1,15 @@
 # Historique des versions — GB Flash Player (Android)
 
+## 0.9.3 — décembre 2026
+- **GB Operator : cartouches GBA** (firmware récent) — identification (titre, code, jaquette), backup de la ROM,
+  backup / écriture de la save (**EEPROM 512 o et 8 Ko, SRAM 32 Ko, Flash 64 / 128 Ko**), jouer depuis la cartouche
+  avec retour de la save, test mémoire (SRAM). Protocole relevé sur la capture USB de Mister Chocos (13 jeux) et recoupé
+  avec la doc officielle d'Epilogue. Copie de sécurité avant chaque écriture, relecture + comparaison après.
+- **GB Operator : correction** de la commande d'écriture de save GB/GBC : la taille du **jeu** est maintenant envoyée
+  (comme Playback) ; avant, la taille de la save était envoyée à sa place (juste par hasard pour SML3 / Pokémon Argent).
+- GB Operator : détection du **SDK officiel Epilogue** (lecture seule, affichée dans le journal) pour préparer la suite.
+- Cartouches réinscriptibles / contrefaçons signalées par le GB Operator : simple information, jamais de blocage.
+
 ## 0.9.2 — décembre 2026
 - **GB Operator : écriture de save GB/GBC** (protocole relevé sur captures USB de Playback) : « Flasher la save »,
   retour automatique de la save après une partie, test mémoire. Copie de sécurité avant, relecture + comparaison après.

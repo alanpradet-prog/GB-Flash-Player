@@ -1,8 +1,11 @@
 # Feuille de route
 
 ## Prochaines étapes
-1. **GB Operator — GBA** : lecture ROM + save, puis écriture. Besoin d'une capture USB « Upload Save » GBA et de jeux
-   avec d'autres types de save (SRAM, Flash 64 Ko, EEPROM).
+1. **GB Operator — SDK officiel** : passer les écritures et l'horloge sur le protocole officiel quand un testeur a un
+   firmware avec SDK (la 0.9.3 l'affiche dans le journal). GBA fait en 0.9.3.
+1b. **Lecteur de musique** des jeux copiés (style Epilogue « Music ») : à étudier (jouer depuis la ROM de l'utilisateur,
+   petite base de pistes par jeu, rien de copyrighté livré avec l'appli).
+1c. **Refonte graphique** (transparences, effets modernes) en gardant la même architecture.
 2. **GBxCart / Joey Jr — écriture des saves GBA EEPROM** (reprendre FlashGBX).
 3. **Horloge MBC3** (Pokémon Or/Argent/Cristal) : lecture/écriture, synchro avec l'émulateur.
 4. **GB Operator — flash de ROM** (capture à faire).

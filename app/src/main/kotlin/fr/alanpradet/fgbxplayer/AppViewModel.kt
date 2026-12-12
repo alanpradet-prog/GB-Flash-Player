@@ -330,11 +330,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _ui.update { it.copy(connected = true, isGbOperator = true, deviceLabel = "GB Operator — ${g.firmwareFamily}") }
                 try {
                     val info = identifyCartGbo(g)
-                    if (_ui.value.mode != CartMode.DMG)
-                        log("⚠ Le type choisi (${_ui.value.mode.label}) ne correspond pas : la cartouche est une Game Boy / Color.")
-                    _ui.update { it.copy(mode = CartMode.DMG, cart = info) }
+                    if (_ui.value.mode != info.mode)
+                        log("⚠ Le type choisi (${_ui.value.mode.label}) ne correspond pas : la cartouche est une " +
+                            (if (info.mode == CartMode.AGB) "Game Boy Advance." else "Game Boy / Color."))
+                    _ui.update { it.copy(mode = info.mode, cart = info) }
                 } catch (e: Exception) {
                     log("Identification auto : ${e.message}")
+                }
+                // [GB Flash Player] 0.9.3 : SDK officiel d'Epilogue présent ? (lecture seule, pour la suite)
+                try {
+                    val sdk = g.probeSdk()
+                    if (sdk != null) log("SDK officiel Epilogue : présent (protocole ${sdk.protocol}, firmware ${sdk.appFw} / système ${sdk.sysFw}, capacités %08X).".format(sdk.caps))
+                    else if (!g.legacyProtocol) log("SDK officiel Epilogue : absent de ce firmware (rien à faire, l'appli fonctionne sans).")
+                } catch (e: Exception) {
+                    log("SDK officiel Epilogue : détection impossible (${e.message}).")
                 }
             } catch (e: Exception) {
                 log("GB Operator : ${e.message}")
@@ -413,7 +422,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** GB Operator : infos de la cartouche (3 essais : le lecteur répond parfois « vide »). GB/GBC seulement. */
+    /** GB Operator : infos de la cartouche (3 essais : le lecteur répond parfois « vide »). GB/GBC et GBA (0.9.3). */
     private fun identifyCartGbo(g: GbOperator): CartInfo {
         var info: GbOperator.Info? = null
         for (attempt in 1..3) {
@@ -426,7 +435,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             "Aucune cartouche détectée dans le GB Operator. Si une cartouche est bien insérée : contacts sales, " +
                 "ou alimentation insuffisante (hub non alimenté, cartouche à vibreur)."
         )
-        if (i.gba) throw GbOperator.GboException("Cartouche GBA détectée : pas encore prise en charge avec le GB Operator (prochaine étape).")
+        if (i.gba) return identifyCartGboGba(g, i)
         val basic = g.toCartInfo(i) ?: throw GbOperator.GboException("Réponse du GB Operator illisible (${GbOperator.hex(i.raw, 0, 20)}).")
         // Le lecteur ne renvoie que la 1re lettre du titre : on lit le début de la ROM pour le vrai en-tête.
         // Il n'est utilisé que s'il correspond à la cartouche (même somme globale annoncée), sinon on garde les infos de base.
@@ -447,6 +456,114 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return ci
     }
 
+    // ------------------------------------------------------------------ GB Operator : GBA (0.9.3)
+
+    /** Taille du jeu à envoyer au GB Operator : celle de la cartouche, sinon celle de la ROM déjà copiée. */
+    private fun gboGameSize(info: CartInfo): Int {
+        if (info.romSize > 0) return info.romSize
+        val f = findRomByChecksum(info)
+        if (f != null && f.length() in 1..0x4000000L) return f.length().toInt()
+        throw GbOperator.GboException("Taille du jeu inconnue : fais d'abord « Backup de la ROM ».")
+    }
+
+    /** Lecture de la save via le GB Operator (GB/GBC ou GBA). */
+    private fun gboReadSave(g: GbOperator, info: CartInfo): ByteArray =
+        if (info.mode == CartMode.AGB) g.readSaveGba(g.reqCodeFor(info.gbaSave), gboGameSize(info), info.saveSize)
+        else g.readSaveDmg(info.saveSize)
+
+    /** Écriture brute de la save via le GB Operator (GB/GBC ou GBA) — passer par [writeSaveGboVerified]. */
+    private fun gboWriteSave(g: GbOperator, info: CartInfo, data: ByteArray) =
+        if (info.mode == CartMode.AGB) g.writeSaveGba(data, g.reqCodeFor(info.gbaSave), gboGameSize(info))
+        else g.writeSaveDmg(data, info.romSize)
+
+    /**
+     * Cartouche GBA dans le GB Operator : signature du lecteur (taille du jeu, type et taille de save), puis début
+     * de la ROM pour le titre et le code complets. Taille du jeu absente de la signature (fréquent) : base No-Intro.
+     */
+    private fun identifyCartGboGba(g: GbOperator, i: GbOperator.Info): CartInfo {
+        if (g.legacyProtocol) throw GbOperator.GboException(GbOperator.GBA_OLD_FW)
+        val sig = g.signatureOf(i)
+        val basic = g.toGbaCartInfo(i) ?: throw GbOperator.GboException("Réponse du GB Operator illisible (${GbOperator.hex(i.raw, 0, 20)}).")
+        if (sig.flashcart) log("ℹ Le GB Operator signale une cartouche réinscriptible (flashcart / repro).")
+        if (sig.counterfeit) log("ℹ Le GB Operator signale une possible contrefaçon (information seulement).")
+        if (sig.saveType != 0 && basic.gbaSave == GbaSave.NONE)
+            log("⚠ Type de save inconnu de l'appli (code %02X) : la save ne sera ni lue ni écrite.".format(sig.saveType))
+        var ci = try {
+            val start = g.readRomStartGba()
+            val hdr = CartHeaders.parseGba(start.copyOf(0x180), basic.romSize)
+            if (hdr.romChecksum == basic.romChecksum) hdr.copy(saveSize = basic.saveSize, gbaSave = basic.gbaSave)
+            else {
+                log("⚠ En-tête lu (%04X) ≠ cartouche (%04X) : titre non retenu.".format(hdr.romChecksum, basic.romChecksum))
+                basic
+            }
+        } catch (e: Exception) {
+            log("Titre complet non lu (${e.message}) : infos de base conservées.")
+            basic
+        }
+        if (ci.romSize <= 0) {
+            val ref = BoxArt.referenceFor(ctx, ci.headerSha1, true)
+            if (ref != null && ref.second > 0) ci = ci.copy(romSize = ref.second)
+        }
+        _ui.update { it.copy(cart = ci, cartOrigin = CartOrigin.UNKNOWN, gbaSave = ci.gbaSave) }
+        val save = if (ci.gbaSave == GbaSave.NONE) "pas de save"
+            else "save ${ci.gbaSave.label.substringBefore(' ')} " + if (ci.saveSize >= 1024) "${ci.saveSize / 1024} Ko" else "${ci.saveSize} o"
+        val rom = if (ci.romSize > 0) "ROM ${ci.romSize / 1024} Ko" else "taille de ROM inconnue (détectée à la copie)"
+        log("Cartouche GBA : « ${ci.title.ifBlank { "?" }} » (${ci.code.ifBlank { "?" }}) — $rom, $save.")
+        return ci
+    }
+
+    /**
+     * ROM GBA de taille inconnue (homebrew, jeu hors base) : 32 Mo sont lus, puis on garde la plus petite taille
+     * (puissance de 2, ≥ 1 Mo) après laquelle la cartouche se répète ou renvoie le « bus ouvert » (adresse / 2).
+     */
+    private fun trimGbaRom(rom: ByteArray): ByteArray {
+        var p = 0x100000
+        while (p < rom.size) {
+            val mirror = (0 until 0xC0).all { rom[p + it] == rom[it] }
+            val openBus = (0 until 16).all { k ->
+                val a = p + 2 * k
+                val v = (a ushr 1) and 0xFFFF
+                (rom[a].toInt() and 0xFF) == (v and 0xFF) && (rom[a + 1].toInt() and 0xFF) == (v ushr 8)
+            }
+            if (mirror || openBus) {
+                log("Taille de la ROM détectée : ${p / 1024} Ko.")
+                return rom.copyOf(p)
+            }
+            p *= 2
+        }
+        log("Taille de la ROM : 32 Mo (aucune répétition détectée).")
+        return rom
+    }
+
+    /** Copie d'une ROM GBA via le GB Operator, vérifiée comme pour les autres lecteurs, sans bloquer les homebrews. */
+    private fun dumpRomGbaToGbo(g: GbOperator, info: CartInfo): GameEntry {
+        val known = info.romSize > 0
+        val size = if (known) info.romSize else 0x2000000
+        var rom = g.dumpRomGba(size, info.saveSize)
+        if (!known) rom = trimGbaRom(rom)
+        val announced = if (rom.size >= 0xC0) ((rom[0xBD].toInt() and 0xFF) shl 8) or (rom[0xAC].toInt() and 0xFF) else -1
+        if (announced != info.romChecksum) {
+            File(library.romsDir.parentFile, "gbo_lecture_suspecte.bin").writeBytes(rom)
+            throw GbOperator.GboException(
+                "Copie REFUSÉE : l'en-tête copié (%04X) ne correspond pas à la cartouche (%04X) — lecture décalée ? ".format(announced, info.romChecksum) +
+                    "Copie brute gardée à part (gbo_lecture_suspecte.bin) pour analyse."
+            )
+        }
+        val len = rom.size
+        verifyDump(rom, true) { g.dumpRomGba(size, info.saveSize).let { if (it.size > len) it.copyOf(len) else it } }
+        val header = CartHeaders.parseGba(rom.copyOf(0x180), rom.size)
+        if (!header.headerOk) log("⚠ En-tête non standard : la ROM est gardée quand même.")
+        val t = CartHeaders.detectGbaSave(rom)
+        if (t != GbaSave.NONE && t != info.gbaSave)
+            log("ℹ La ROM annonce « ${t.label} », le GB Operator « ${info.gbaSave.label} » : c'est le lecteur qui est suivi.")
+        val file = File(library.romsDir, "${header.fileBase}.gba")
+        file.writeBytes(rom)
+        val ci = header.copy(saveSize = info.saveSize, gbaSave = info.gbaSave)
+        _ui.update { it.copy(cart = ci, gbaSave = ci.gbaSave) }
+        log("ROM enregistrée : ${file.name}")
+        return GameEntry(file.nameWithoutExtension, file, library.saveFile(file))
+    }
+
     /**
      * Copie de la ROM via le GB Operator, VÉRIFIÉE, sans bloquer les homebrews :
      *  1) l'en-tête copié doit porter la même somme globale « annoncée » que celle lue par le lecteur
@@ -456,6 +573,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      *     2e fois et doit être identique octet pour octet — sinon rien n'est ajouté à la bibliothèque.
      */
     private fun dumpRomToGbo(g: GbOperator, info: CartInfo): GameEntry {
+        if (info.mode == CartMode.AGB) return dumpRomGbaToGbo(g, info)
         val rom = g.dumpRom(info.romSize)
         val announced = ((rom[0x14E].toInt() and 0xFF) shl 8) or (rom[0x14F].toInt() and 0xFF)
         val header = CartHeaders.parseDmg(rom.copyOf(0x180))
@@ -475,16 +593,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return GameEntry(file.nameWithoutExtension, file, library.saveFile(file))
     }
 
-    /** Sauvegarde via le GB Operator (GB/GBC). Rattachée à la ROM de la bibliothèque si elle y est déjà. */
+    /** Sauvegarde via le GB Operator (GB/GBC/GBA). Rattachée à la ROM de la bibliothèque si elle y est déjà. */
     private fun backupSaveGbo(g: GbOperator, info: CartInfo) {
         if (info.saveSize <= 0) throw GbOperator.GboException("Cette cartouche n'a pas de sauvegarde.")
-        val data = g.readSaveDmg(info.saveSize)
-        val rom = library.list().firstOrNull { e ->
-            e.rom.extension.lowercase() in setOf("gb", "gbc") && e.rom.length() == info.romSize.toLong() && run {
-                val b = e.rom.readBytes()
-                b.size > 0x14F && (((b[0x14E].toInt() and 0xFF) shl 8) or (b[0x14F].toInt() and 0xFF)) == info.romChecksum
-            }
-        }?.rom
+        val data = gboReadSave(g, info)
+        val rom = findRomByChecksum(info)
         val target = rom?.let { library.saveFile(it) } ?: File(library.savesDir, "GBOperator_%04X.srm".format(info.romChecksum))
         library.backupSave(target)
         target.writeBytes(data)
@@ -496,7 +609,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (readerKind) {
             ReaderKind.GBX -> runGbx(label, block)
             ReaderKind.CHIS -> log("Cette action GBxCart seule n'est pas routée — utilise les wrappers Chis.")
-            ReaderKind.GBO -> log("Pas encore disponible avec le GB Operator (lecture ROM / save GB-GBC uniquement pour l'instant).")
+            ReaderKind.GBO -> log("Pas encore disponible avec le GB Operator.")
             ReaderKind.NONE -> log("Connecte d'abord le lecteur.")
         }
     }
@@ -707,6 +820,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** True seulement si on peut réellement lire la save (pas EEPROM). */
     private fun hasSave(info: CartInfo): Boolean {
+        if (readerKind == ReaderKind.GBO) return info.saveSize > 0   // GB Operator : EEPROM GBA lue aussi (0.9.3)
         if (info.mode == CartMode.AGB) {
             val st = saveTypeFor(info)
             return st.readable && st != GbaSave.NONE
@@ -716,6 +830,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** True si on peut écrire la save (pas EEPROM). */
     private fun canWriteSave(info: CartInfo): Boolean {
+        if (readerKind == ReaderKind.GBO) return info.saveSize > 0
         if (info.mode == CartMode.AGB) {
             val st = saveTypeFor(info)
             return st.writable && st != GbaSave.NONE
@@ -723,14 +838,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return info.saveSize > 0
     }
 
-    /** ROM GB/GBC de la bibliothèque ayant la même taille et la même somme globale (fiable même sans titre). */
-    private fun findRomByChecksum(info: CartInfo): File? =
-        library.romsDir.listFiles()?.firstOrNull { f ->
+    /**
+     * ROM de la bibliothèque correspondant à la cartouche (fiable même sans titre) :
+     * GB/GBC = même taille + même somme globale ; GBA = même somme d'en-tête + même code jeu (+ même taille si connue).
+     */
+    private fun findRomByChecksum(info: CartInfo): File? {
+        if (info.mode == CartMode.AGB) return library.romsDir.listFiles()?.firstOrNull { f ->
+            f.isFile && f.extension.equals("gba", true) && f.length() >= 0xC0 &&
+                (info.romSize <= 0 || f.length() == info.romSize.toLong()) && run {
+                val b = ByteArray(0xC0)
+                f.inputStream().use { input -> var n = 0; while (n < b.size) { val r = input.read(b, n, b.size - n); if (r <= 0) break; n += r } }
+                val code = String(b, 0xAC, 4, Charsets.US_ASCII)
+                ((((b[0xBD].toInt() and 0xFF) shl 8) or (b[0xAC].toInt() and 0xFF)) == info.romChecksum) &&
+                    info.code.isNotEmpty() && code.startsWith(info.code)
+            }
+        }
+        return library.romsDir.listFiles()?.firstOrNull { f ->
             f.isFile && f.extension.lowercase() in setOf("gb", "gbc") && f.length() == info.romSize.toLong() && run {
                 val b = f.readBytes()
                 b.size > 0x14F && (((b[0x14E].toInt() and 0xFF) shl 8) or (b[0x14F].toInt() and 0xFF)) == info.romChecksum
             }
         }
+    }
 
     /** Cherche une ROM déjà présente (même fileBase, ou même titre + extension). */
     private fun findRomInLibrary(info: CartInfo): File? {
@@ -797,7 +926,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     log("Nouvelle détection impossible : ${e.message}")
                 }
             }
-            ReaderKind.GBO -> log("Pas encore disponible avec le GB Operator (lecture ROM / save GB-GBC uniquement pour l'instant).")
+            ReaderKind.GBO -> log("Pas encore disponible avec le GB Operator.")
             ReaderKind.NONE -> log("Connecte d'abord le lecteur.")
         }
     }
@@ -911,14 +1040,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
         val payload = data.copyOf(info.saveSize)   // .srm d'émulateur parfois plus long (horloge en fin de fichier)
         try {
-            val current = g.readSaveDmg(info.saveSize)
+            val current = gboReadSave(g, info)
             File(library.savesDir, "anciennes").mkdirs()
             File(library.savesDir, "anciennes/cartouche_${info.fileBase}_${System.currentTimeMillis()}.srm").writeBytes(current)
         } catch (e: Exception) {
             throw GbOperator.GboException("Lecture de la save actuelle impossible (${e.message}) : écriture annulée par sécurité.")
         }
-        g.writeSaveDmg(payload)
-        val back = g.readSaveDmg(info.saveSize)
+        gboWriteSave(g, info, payload)
+        val back = gboReadSave(g, info)
         if (!back.contentEquals(payload)) throw GbOperator.GboException(
             "Vérification ÉCHOUÉE : la save relue ne correspond pas à celle écrite. L'ancienne save est conservée dans saves/anciennes."
         )
@@ -955,7 +1084,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ReaderKind.GBO -> runGbo("Test de la mémoire de sauvegarde…") { g ->
                 val info = identifyCartGbo(g)
                 g.onProgress = null
-                runMemTest(info, { g.readSaveDmg(info.saveSize) }, { g.writeSaveDmg(it) })
+                runMemTest(info, { gboReadSave(g, info) }, { gboWriteSave(g, info, it) })
             }
             ReaderKind.NONE -> log("Connecte d'abord le lecteur.")
         }
@@ -1086,7 +1215,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     log("ROM absente de la bibliothèque — lecture complète…")
                     romFile = dumpRomToGbo(g, info).rom
                 }
-                handlePlay(info, romFile) { g.readSaveDmg(info.saveSize) }
+                handlePlay(info, romFile) { gboReadSave(g, info) }
             }
             ReaderKind.NONE -> log("Connecte d'abord le lecteur.")
         }
@@ -1273,8 +1402,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     gbo = g; readerKind = ReaderKind.GBO
                     val info = identifyCartGbo(g)
                     val b = rom.readBytes()
-                    val romSum = if (b.size > 0x14F) ((b[0x14E].toInt() and 0xFF) shl 8) or (b[0x14F].toInt() and 0xFF) else -1
-                    if (romSum != info.romChecksum) {
+                    val same = if (info.mode == CartMode.AGB) {
+                        b.size >= 0xC0 && (((b[0xBD].toInt() and 0xFF) shl 8) or (b[0xAC].toInt() and 0xFF)) == info.romChecksum &&
+                            info.code.isNotEmpty() && String(b, 0xAC, 4, Charsets.US_ASCII).startsWith(info.code)
+                    } else {
+                        b.size > 0x14F && (((b[0x14E].toInt() and 0xFF) shl 8) or (b[0x14F].toInt() and 0xFF)) == info.romChecksum
+                    }
+                    if (!same) {
                         log("⚠ Cartouche différente de « ${rom.nameWithoutExtension} » : écriture ANNULÉE (partie gardée dans l'appli).")
                         return@launch
                     }

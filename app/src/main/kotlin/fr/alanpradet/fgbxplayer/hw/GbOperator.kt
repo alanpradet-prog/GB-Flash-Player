@@ -43,6 +43,7 @@ class GbOperator(private val usb: UsbManager, private val device: UsbDevice) {
         const val PAYLOAD = 60
 
         const val CMD_READ_SIGNATURE = 0x04
+        const val GBA_OLD_FW = "GBA avec le GB Operator : firmware récent nécessaire (mets-le à jour avec Epilogue Playback)."
         // 0x05 = DFU : volontairement non défini ici.
 
         fun matches(d: UsbDevice): Boolean =
@@ -86,6 +87,82 @@ class GbOperator(private val usb: UsbManager, private val device: UsbDevice) {
             hasBattery = CartHeaders.hasBatteryType(type) && ram > 0,
             headerOk = true, romChecksum = (b(18) shl 8) or b(19)
         )
+    }
+
+    /**
+     * [GB Flash Player] Signature de la cartouche renvoyée par la commande 0x04 — mêmes positions que la
+     * « cartridge signature » de la documentation officielle d'Epilogue (epilogue.co/developers/wire-protocol),
+     * vérifiées sur la capture GBA de Mister Chocos (13 jeux, 10/12/2026) :
+     * [2] plateforme (4 bits hauts : 0x20 GB, 0x30 GBA) + drapeaux (4 bits bas), [3] en-tête valide,
+     * [5] taille du jeu (2^n), [6] taille de la save (2^n), [7] type détaillé de save, [10] taille codée,
+     * [13] 1re lettre du titre, [14..16] code jeu (GBA), [19] somme de contrôle de l'en-tête.
+     */
+    data class Signature(val platform: Int, val flags: Int, val gameSize: Int, val saveSize: Int, val saveType: Int) {
+        /** Code « type de save » à mettre dans les commandes (table de la doc officielle). GBA : 1 EEPROM, 2 SRAM, 3 Flash. */
+        val reqCode: Int get() = when (saveType) {
+            in 0x10..0x1F -> 1
+            in 0x20..0x2F -> 2
+            in 0x30..0x3F -> 3
+            0x40 -> 0x40
+            0x41 -> 2
+            0x42 -> 1
+            0x43 -> 3
+            else -> 0
+        }
+        /** Câblage réinscriptible signalé par le lecteur (flashcart / repro) : information, jamais un blocage. */
+        val flashcart: Boolean get() = (flags and 0x0B) != 0
+        /** Somme de contrôle « contrefaçon » reconnue par le lecteur : information, jamais un blocage. */
+        val counterfeit: Boolean get() = (flags and 0x04) != 0
+    }
+
+    fun signatureOf(i: Info): Signature {
+        val r = i.raw
+        fun b(k: Int) = r[k].toInt() and 0xFF
+        fun pow(e: Int): Long = if (e in 1..31) 1L shl e else 0L
+        var game = pow(b(5))
+        val enc = b(0x0A)
+        if (enc != 0 && (enc shr 2) < 29) {
+            val coded = (2L * (enc and 3) + 1) * (1L shl (enc shr 2))
+            game = if (game > 0) minOf(game, coded) else coded
+        }
+        if (game > 0x4000000L) game = 0           // > 64 Mo : valeur incohérente, ignorée
+        val save = when {
+            b(7) == 0 -> 0L
+            b(7) == 0x24 -> 98304L
+            else -> pow(b(6))
+        }
+        return Signature(b(2) and 0xF0, b(2) and 0x0F, game.toInt(), if (save > 0x100000L) 0 else save.toInt(), b(7))
+    }
+
+    /** Infos de base d'une cartouche GBA (titre complet et code complet : lus ensuite dans l'en-tête de la ROM). */
+    fun toGbaCartInfo(i: Info): CartInfo? {
+        if (!i.present || !i.gba) return null
+        val r = i.raw
+        fun b(k: Int) = r[k].toInt() and 0xFF
+        val s = signatureOf(i)
+        val code = (14..16).map { b(it) }.filter { it in 0x20..0x7E }.joinToString("") { it.toChar().toString() }
+        val title = if (b(13) in 0x20..0x7E) b(13).toChar().toString() else ""
+        val gs = when (s.reqCode) {
+            1 -> GbaSave.EEPROM
+            2 -> if (s.saveSize > 0x8000) GbaSave.SRAM64 else GbaSave.SRAM
+            3 -> if (s.saveSize > 0x10000) GbaSave.FLASH128 else GbaSave.FLASH64
+            else -> GbaSave.NONE
+        }
+        return CartInfo(
+            mode = CartMode.AGB, title = title, code = code,
+            mapperName = "GBA", mbc = Mbc.NONE,
+            romSize = s.gameSize, saveSize = if (gs == GbaSave.NONE) 0 else s.saveSize,
+            hasBattery = false, headerOk = b(3) != 0, gbaSave = gs,
+            romChecksum = (b(19) shl 8) or b(14)
+        )
+    }
+
+    /** Code « type de save » GBA pour les commandes, d'après le type retenu. */
+    fun reqCodeFor(t: GbaSave): Int = when (t) {
+        GbaSave.EEPROM -> 1
+        GbaSave.SRAM, GbaSave.SRAM64 -> 2
+        GbaSave.FLASH64, GbaSave.FLASH128 -> 3
+        GbaSave.NONE -> 0
     }
 
     private var conn: UsbDeviceConnection? = null
@@ -185,7 +262,7 @@ class GbOperator(private val usb: UsbManager, private val device: UsbDevice) {
             .takeWhile { it != 0 }
             .filter { it in 0x20..0x7E }
             .joinToString("") { it.toChar().toString() }
-        return Info(present, type == 0x30, label, newFw, resp)
+        return Info(present, (type and 0xF0) == 0x30, label, newFw, resp)
     }
 
     // ------------------------------------------------------------------ ÉTAPE 2 : lecture ROM / save (GB, GBC)
@@ -456,60 +533,105 @@ class GbOperator(private val usb: UsbManager, private val device: UsbDevice) {
     }
 
     /**
-     * [GB Flash Player] ÉCRITURE de la sauvegarde d'une cartouche GB/GBC.
+     * [GB Flash Player] Paramètres communs aux commandes 00 / 02 / 03 — relevés sur les captures USB de Playback
+     * (GB 08/12/2026 et GBA 10/12/2026, Mister Chocos) ET décrits dans la doc officielle d'Epilogue :
+     *   octet 1 = code du type de save (GB : 0 ; GBA : 1 EEPROM, 2 SRAM, 3 Flash),
+     *   octets 2-5 = taille du JEU (ROM), octets 6-9 = taille de la save (petit-boutiste).
+     * (Jusqu'à la 0.9.2, l'octet 4 était rempli avec la taille de la save en Ko : juste par hasard pour
+     * Super Mario Land 3 et Pokémon Argent, faux pour les autres jeux.)
+     */
+    private fun cmdParams(reqCode: Int, gameSize: Int, saveSize: Int): ByteArray {
+        val p = ByteArray(9)
+        p[0] = reqCode.toByte()
+        for (k in 0 until 4) {
+            p[1 + k] = (gameSize ushr (8 * k)).toByte()
+            p[5 + k] = (saveSize ushr (8 * k)).toByte()
+        }
+        return p
+    }
+
+    private fun sizeLabel(n: Int) = if (n >= 1024) "${n / 1024} Ko" else "$n o"
+
+    /**
+     * [GB Flash Player] ÉCRITURE de la sauvegarde d'une cartouche GB/GBC. [romSize] = taille du jeu.
      *
-     * Firmware 10.x — relevé sur une capture USB du logiciel officiel (Epilogue Playback, « Upload Save »,
-     * Super Mario Land 3 et Pokémon Argent) :
-     *   1. commande 03 00 00 00 <taille en Ko> 00 <taille, 3 octets petit-boutiste> (+ CRC) ;
+     * Firmware 10.x — relevé sur les captures USB du logiciel officiel (Epilogue Playback, « Upload Save ») :
+     *   1. commande 03 + paramètres (voir [cmdParams]) ;
      *   2. le lecteur répond par le bloc d'en-tête « C0 DE 00 03 FC » ;
      *   3. la save est envoyée BRUTE, en paquets de 64 octets (sans CRC) ;
      *   4. le lecteur confirme par le bloc de fin « C0 DE 01 03 FC ».
      * Firmware 9.x — d'après gbopyrator : 03 00 00 00 00 + taille, un accusé, puis chaque paquet de 64 octets
      * suivi d'un accusé de 64 octets.
      */
-    fun writeSaveDmg(data: ByteArray) {
-        val c = conn ?: throw GboException("GB Operator non ouvert.")
-        val out = epOut ?: throw GboException("Endpoint OUT absent.")
+    fun writeSaveDmg(data: ByteArray, romSize: Int) {
         val size = data.size
         if (size <= 0) throw GboException("Sauvegarde vide.")
         if (size % 1024 != 0) throw GboException(
             "Écriture d'une save de $size octets (MBC2…) pas encore prise en charge avec le GB Operator."
         )
         onLog?.invoke("Écriture de la sauvegarde via le GB Operator : ${size / 1024} Ko…")
+        if (legacyProtocol) { writeSaveLegacy(data); return }
+        writeSaveStream(cmdParams(0, romSize, size), data)
+    }
+
+    /**
+     * [GB Flash Player] ÉCRITURE de la sauvegarde d'une cartouche GBA (firmware 10.x seulement).
+     * Même séquence que pour le GB, relevée sur la capture de Mister Chocos (10/12/2026) pour les 3 types :
+     * EEPROM 512 o / 8 Ko (code 1), SRAM 32 Ko (code 2), Flash 64 Ko (code 3) — à chaque fois la save
+     * relue par Playback était identique à celle envoyée.
+     */
+    fun writeSaveGba(data: ByteArray, reqCode: Int, romSize: Int) {
+        if (legacyProtocol) throw GboException(GBA_OLD_FW)
+        if (reqCode !in 1..3) throw GboException("Type de save GBA non géré par l'appli avec le GB Operator : écriture annulée.")
+        if (romSize <= 0) throw GboException("Taille du jeu inconnue : fais d'abord « Backup de la ROM ».")
+        val size = data.size
+        if (size <= 0 || size % 512 != 0) throw GboException("Taille de save GBA inattendue ($size octets) : écriture annulée.")
+        onLog?.invoke("Écriture de la sauvegarde GBA via le GB Operator : ${sizeLabel(size)}…")
+        writeSaveStream(cmdParams(reqCode, romSize, size), data)
+    }
+
+    private fun writeSaveLegacy(data: ByteArray) {
+        val c = conn ?: throw GboException("GB Operator non ouvert.")
+        val out = epOut ?: throw GboException("Endpoint OUT absent.")
+        val size = data.size
         flushIn()
         val chunk = ByteArray(PACKET)
-        if (legacyProtocol) {
-            val q = ByteArray(7)
-            for (k in 0 until 3) q[4 + k] = (size ushr (8 * k)).toByte()
-            sendCommand(0x03, q)
+        val q = ByteArray(7)
+        for (k in 0 until 3) q[4 + k] = (size ushr (8 * k)).toByte()
+        sendCommand(0x03, q)
+        burn(PACKET)
+        var off = 0
+        while (off < size) {
+            java.util.Arrays.fill(chunk, 0)
+            val n = minOf(PACKET, size - off)
+            System.arraycopy(data, off, chunk, 0, n)
+            if (c.bulkTransfer(out, chunk, PACKET, 3000) != PACKET) throw GboException("Envoi interrompu à $off / $size octets.")
             burn(PACKET)
-            var off = 0
-            while (off < size) {
-                java.util.Arrays.fill(chunk, 0)
-                val n = minOf(PACKET, size - off)
-                System.arraycopy(data, off, chunk, 0, n)
-                if (c.bulkTransfer(out, chunk, PACKET, 3000) != PACKET) throw GboException("Envoi interrompu à $off / $size octets.")
-                burn(PACKET)
-                off += n
-                onProgress?.invoke(off.toLong(), size.toLong())
-            }
-            return
+            off += n
+            onProgress?.invoke(off.toLong(), size.toLong())
         }
-        val p = ByteArray(8)
-        p[3] = (size / 1024).coerceAtMost(255).toByte()
-        for (k in 0 until 3) p[5 + k] = (size ushr (8 * k)).toByte()
-        sendCommand(0x03, p)
+    }
+
+    /** Firmware 10.x : commande, bloc d'en-tête, save brute en paquets de 64 octets, bloc de fin. Jamais renvoyée. */
+    private fun writeSaveStream(params: ByteArray, data: ByteArray) {
+        val c = conn ?: throw GboException("GB Operator non ouvert.")
+        val out = epOut ?: throw GboException("Endpoint OUT absent.")
+        val size = data.size
+        flushIn()
+        val chunk = ByteArray(PACKET)
+        sendCommand(0x03, params)
         if (!waitMarker(0x00, 0x03, 3000)) throw GboException("Le GB Operator n'a pas accepté l'écriture (pas de bloc d'en-tête). Rien n'a été écrit.")
         var off = 0
         while (off < size) {
             val n = minOf(PACKET, size - off)
-            java.util.Arrays.fill(chunk, 0)
+            java.util.Arrays.fill(chunk, 0xFF.toByte())   // remplissage 0xFF (doc Epilogue) ; inutile si taille multiple de 64
             System.arraycopy(data, off, chunk, 0, n)
             if (c.bulkTransfer(out, chunk, PACKET, 3000) != PACKET) throw GboException("Envoi interrompu à $off / $size octets.")
             off += n
             if (off % 1024 == 0 || off == size) onProgress?.invoke(off.toLong(), size.toLong())
         }
-        if (!waitMarker(0x01, 0x03, 5000)) throw GboException("Pas de confirmation de fin d'écriture du GB Operator.")
+        // Doc Epilogue : une écriture peut durer jusqu'à 120 s (effacement des saves Flash). On n'en renvoie JAMAIS une.
+        if (!waitMarker(0x01, 0x03, 120_000)) throw GboException("Pas de confirmation de fin d'écriture du GB Operator.")
         onLog?.invoke("  écriture confirmée par le GB Operator.")
     }
 
@@ -530,6 +652,98 @@ class GbOperator(private val usb: UsbManager, private val device: UsbDevice) {
             }
         }
         return false
+    }
+
+    // ------------------------------------------------------------------ GBA (firmware 10.x) — 0.9.3
+
+    /** Début de la ROM GBA (32 Ko) pour lire le vrai en-tête : titre, code jeu complet, empreinte de la base. */
+    fun readRomStartGba(): ByteArray {
+        if (legacyProtocol) throw GboException(GBA_OLD_FW)
+        val size = 0x8000
+        var last: ByteArray? = null
+        for (attempt in 1..3) {
+            val data = try {
+                streamRead(0x00, cmdParams(0, size, 0), size, minAccept = 0xC0)
+            } catch (e: GboException) {
+                if (attempt == 3) throw e
+                null
+            }
+            if (data != null) {
+                if (looksLikeGbaHeader(data)) return data
+                last = data
+            }
+            if (attempt < 3) {
+                onLog?.invoke("  (réponse du GB Operator qui n'est pas le début de la ROM GBA : nouvelle demande $attempt/2)")
+                try { Thread.sleep(300) } catch (_: InterruptedException) {}
+                flushIn()
+            }
+        }
+        return last ?: throw GboException("Lecture du début de la ROM impossible.")
+    }
+
+    /** Octet fixe 0x96 ou somme de contrôle de l'en-tête correcte : vrai début de ROM GBA. */
+    private fun looksLikeGbaHeader(d: ByteArray): Boolean {
+        if (d.size < 0xC0) return false
+        var sum = 0
+        for (a in 0xA0..0xBC) sum -= (d[a].toInt() and 0xFF)
+        sum = (sum - 0x19) and 0xFF
+        return (d[0xB2].toInt() and 0xFF) == 0x96 || sum == (d[0xBD].toInt() and 0xFF)
+    }
+
+    /** ROM GBA complète — paramètres exactement comme Playback : 00 00 <taille jeu> <taille save>. */
+    fun dumpRomGba(size: Int, saveSize: Int): ByteArray {
+        if (legacyProtocol) throw GboException(GBA_OLD_FW)
+        onLog?.invoke("Lecture de la ROM GBA via le GB Operator : ${size / 1024} Ko…")
+        return streamRead(0x00, cmdParams(0, size, saveSize), size)
+    }
+
+    /** Save GBA — paramètres exactement comme Playback : 02 <code type> <taille jeu> <taille save>. */
+    fun readSaveGba(reqCode: Int, romSize: Int, saveSize: Int): ByteArray {
+        if (legacyProtocol) throw GboException(GBA_OLD_FW)
+        if (reqCode !in 1..3) throw GboException("Type de save GBA non géré par l'appli avec le GB Operator.")
+        if (romSize <= 0) throw GboException("Taille du jeu inconnue : fais d'abord « Backup de la ROM ».")
+        onLog?.invoke("Lecture de la sauvegarde GBA via le GB Operator : ${sizeLabel(saveSize)}…")
+        return streamRead(0x02, cmdParams(reqCode, romSize, saveSize), saveSize)
+    }
+
+    // ------------------------------------------------------------------ SDK officiel Epilogue (détection seule)
+
+    /** Réponse à SDK_GET_INFO (0xA1), doc officielle : « OPSD », version, firmwares, capacités, n° de série. */
+    data class SdkInfo(val protocol: Int, val appFw: String, val sysFw: String, val caps: Long, val serial: String) {
+        /** Le firmware connaît la commande [op] (0xA0..0xBF). La cartouche peut quand même répondre « non pris en charge ». */
+        fun has(op: Int): Boolean = op in 0xA0..0xBF && ((caps ushr (op - 0xA0)) and 1L) == 1L
+    }
+
+    var sdk: SdkInfo? = null
+        private set
+
+    /**
+     * [GB Flash Player] Détecte le SDK officiel d'Epilogue : commande de LECTURE SEULE 0xA1 (GET_INFO).
+     * Doc officielle : un firmware sans SDK répond simplement « commande inconnue » (statut 0, requête 0).
+     * Envoyée uniquement au firmware récent (16D0:123D, protocole 10.x). Rien n'est écrit.
+     */
+    fun probeSdk(): SdkInfo? {
+        sdk = null
+        if (legacyProtocol || device.vendorId != VID) return null
+        flushIn()
+        val p = ByteArray(PAYLOAD - 1)
+        p[PAYLOAD - 2] = 1          // identifiant de requête : octet 0x3B du paquet
+        sendCommand(0xA1, p)
+        val data = readAll(firstTimeoutMs = 1500, quietMs = 300, maxBytes = 8192)
+        flushIn()
+        var o = -1
+        for (i in 0..data.size - 0x22) {
+            if (data[i] == 'O'.code.toByte() && data[i + 1] == 'P'.code.toByte() &&
+                data[i + 2] == 'S'.code.toByte() && data[i + 3] == 'D'.code.toByte()) { o = i; break }
+        }
+        if (o < 0) return null
+        fun u(k: Int) = data[o + k].toInt() and 0xFF
+        val caps = (0 until 4).fold(0L) { acc, k -> acc or (u(0x0E + k).toLong() shl (8 * k)) }
+        val serial = (0 until 16).map { u(0x12 + it) }.takeWhile { it != 0 }
+            .filter { it in 0x20..0x7E }.joinToString("") { it.toChar().toString() }
+        val s = SdkInfo(u(4) or (u(5) shl 8), "${u(8)}.${u(9)}.${u(10)}", "${u(11)}.${u(12)}.${u(13)}", caps, serial)
+        sdk = s
+        return s
     }
 
     fun close() {
