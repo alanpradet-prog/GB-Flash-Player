@@ -104,6 +104,13 @@ typedef struct {
 
 static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 	hj_ctx *c = priv;
+	/* moteur à plusieurs banques : le jeu continue et change lui-même la banque de sons (ex. Pokémon Bleu passe à
+	 * l'écran titre au bout de ~10 s) ; on la remet sur celle du morceau, sinon il joue n'importe quoi. */
+	if (c->fired && c->e->bank_var && c->value > 0xFF) {
+		uint8_t b = (uint8_t)(c->value >> 8);
+		if (gbs_peek(c->g, c->e->bank_var) != b) gbs_poke(c->g, c->e->bank_var, b);
+		if (gbs_peek(c->g, c->e->bank_var + 1) != b) gbs_poke(c->g, c->e->bank_var + 1, b);
+	}
 	/* essai : routine ignorée à partir d'une image (recherche de la mise à jour du son) */
 	if (c->skip_target && target == c->skip_target && c->frame >= c->skip_from) return 1;
 	/* mode « moteur seul » dès l'image qui suit le lancement du morceau */

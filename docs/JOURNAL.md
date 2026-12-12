@@ -229,3 +229,11 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   **Appui long sur une jaquette dans Musique** (grille, liste, bande, et la jaquette en haut de la bande-son) :
   « Réinitialiser la bande-son » efface pistes, titres et noms ; la recherche recommence (tout de suite depuis la
   bande-son). Crédit GB2MID ajouté dans À propos.
+- 22 h 40 (retour test Pokémon Bleu) : **la musique dérapait après ~15 s** — le jeu continue de tourner et, en
+  arrivant à l'écran titre (~10 s), il réécrit lui-même la banque de sons (0x1F) : les notes étaient lues dans la
+  mauvaise banque. Correctif : tant que le morceau joue, la banque est remise sur celle du morceau. Vérifié sur
+  120 s (4 morceaux, 3 banques) : la musique boucle (Bourg Palette : boucle de ~32 s). **Titres** : la fiche Zophar
+  « Pokemon Blue » a 51 pistes dans un autre ordre, la correspondance automatique ne pouvait pas marcher ; titres
+  intégrés pour Pokémon Rouge / Bleu (numéros de pret/pokered, titres de la bande originale), appliqués seulement si
+  les 45 musiques sont exactement celles-là. ALGO 4 (nouvelle recherche automatique). **Mini lecteur télé** : le nom
+  du jeu sous la piste était rogné (hauteur de ligne 24 par défaut dans 40 de haut) → hauteurs de ligne fixées.

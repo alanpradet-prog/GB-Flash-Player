@@ -45,3 +45,35 @@ object MusicDb {
 
     fun lookup(ctx: Context, rom: File): Entry? = try { load(ctx)[crc32Of(rom)] } catch (_: Exception) { null }
 }
+
+/**
+ * [GB Flash Player] Titres des musiques de Pokémon Rouge / Bleu (toutes langues : mêmes numéros de musique).
+ * Numéro = (banque << 8) | n° du son, d'après le désassemblage pret/pokered (constants/music_constants.asm) ; titres
+ * de la bande originale (ceux de la fiche Zophar « Pokemon Blue ») ; le lieu où joue chaque musique vient de
+ * pokered data/maps/songs.asm. Appliqués SEULEMENT si les 45 musiques trouvées sont exactement celles-ci.
+ */
+object Gen1Titles {
+    private val RB = linkedMapOf(
+        0x2BA to "Pallet Town's Theme", 0x2BD to "Pokemon Center", 0x2C0 to "Pokemon Gym",
+        0x2C3 to "Pewter City's Theme", 0x2C7 to "Cerulean City's Theme", 0x2CA to "Celadon City's Theme",
+        0x2CD to "Cinnabar Island's Theme", 0x2D0 to "Vermilion City's Theme", 0x2D4 to "Lavender Town's Theme",
+        0x2D8 to "St. Anne", 0x2DB to "Professor Oak", 0x2DE to "Rival Appears", 0x2E1 to "Guide",
+        0x2E5 to "Safari Zone", 0x2E8 to "Pokemon Recovery",
+        0x2EB to "The Road to Viridian City ~ from Pallet", 0x2EF to "To Bill's Origin ~ From Cerulean",
+        0x2F3 to "The Road to Cerulean ~ from Mt. Moon", 0x2F7 to "The Road to Lavender Town ~ from Vermilion",
+        0x2FB to "The Last Road",
+        0x8EA to "Battle (VS Gym Leader)", 0x8ED to "Battle (VS Trainer)", 0x8F0 to "Battle (VS Wild Pokemon)",
+        0x8F3 to "Last Battle (VS Rival)", 0x8F6 to "Victory (VS Trainer)", 0x8F9 to "Victory (VS Wild Pokemon)",
+        0x8FC to "Victory (VS Gym Leader)",
+        0x1FC3 to "Opening (part 2)", 0x1FC7 to "Ending", 0x1FCA to "Into the Hall", 0x1FCD to "Oak Research Lab",
+        0x1FD0 to "Jigglypuff's Song", 0x1FD2 to "Cycling", 0x1FD6 to "Ocean", 0x1FD9 to "Casino",
+        0x1FDC to "Opening (part 1)", 0x1FE0 to "Team Rocket Hideout", 0x1FE4 to "Viridian Forest",
+        0x1FE8 to "Mt. Moon Cave", 0x1FEC to "Pokemon Mansion", 0x1FF0 to "Pokemon Tower", 0x1FF3 to "Sylph Company",
+        0x1FF6 to "Trainer Appears (Bad Guy Version)", 0x1FF9 to "Trainer Appears (Girl Version)",
+        0x1FFC to "Trainer Appears (Boy Version)",
+    )
+
+    /** Titres par numéro de musique, ou null si ce n'est pas exactement Pokémon Rouge / Bleu. */
+    fun forValues(values: List<Int>): Map<Int, String>? =
+        if (values.toSet() == RB.keys) RB else null
+}

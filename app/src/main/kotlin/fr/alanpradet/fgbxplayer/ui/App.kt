@@ -1389,9 +1389,10 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(5.dp))) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
+            // Hauteurs de ligne fixées : par défaut (24) les 2 lignes ne tenaient pas dans les 40 de haut (titre du jeu rogné)
             Column(Modifier.width(170.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(t.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(p.gameTitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.name, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p.gameTitle, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             iconBtn(IconShuffle, "Aléatoire", 34.dp, 34.dp, 17.dp, if (p.shuffle) MaterialTheme.colorScheme.primary else dim) { MP.toggleShuffle() }
             iconBtn(IconPrev, "Précédent", 34.dp, 34.dp, 18.dp, on) { MP.previous() }

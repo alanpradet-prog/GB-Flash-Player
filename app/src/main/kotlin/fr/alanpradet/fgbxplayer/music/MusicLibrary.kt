@@ -29,7 +29,7 @@ data class ScanState(val phase: String, val percent: Int)
  */
 object MusicLibrary {
     /** Version de l'algorithme : une nouvelle version relance la recherche des jeux déjà analysés. */
-    private const val ALGO = 3
+    private const val ALGO = 4
     /** Durée de chaque mesure pendant la liste des morceaux (secondes). */
     private const val MEASURE_SECONDS = 16
 
@@ -81,13 +81,14 @@ object MusicLibrary {
         } catch (_: Exception) { null }
     }
 
-    private fun save(ctx: Context, m: GameMusic, names: JSONObject) {
+    private fun save(ctx: Context, m: GameMusic, names: JSONObject, titlesTried: Boolean = false) {
         val o = JSONObject()
         o.put("algo", ALGO)
         o.put("found", m.found)
         o.put("engine", JSONArray(m.engine.toList()))
         o.put("tracks", JSONArray(m.tracks.map { JSONArray(listOf(it.value, if (it.jingle) 1 else 0, it.seconds)) }))
         o.put("names", names)
+        if (titlesTried) o.put("titlesTried", true)
         fileOf(ctx, m.key).writeText(o.toString())
         _changes.value++
     }
@@ -174,6 +175,16 @@ object MusicLibrary {
                 if (n < 0) return@synchronized null
                 val tracks = (0 until n).map { i ->
                     MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], "Piste %02d".format(i + 1))
+                }
+                // Titres connus d'avance (Pokémon Rouge / Bleu) : pas besoin d'aller les chercher en ligne
+                val builtIn = if (known) Gen1Titles.forValues(tracks.map { it.value }) else null
+                if (builtIn != null) {
+                    val names = JSONObject()
+                    builtIn.forEach { (v, t) -> names.put(v.toString(), t) }
+                    val named = tracks.map { t -> builtIn[t.value]?.let { t.copy(name = it) } ?: t }
+                    val m = GameMusic(key, true, engine, named, true)
+                    save(ctx, m, names, titlesTried = true)
+                    return@synchronized m
                 }
                 val m = GameMusic(key, tracks.isNotEmpty(), engine, tracks)
                 save(ctx, m, JSONObject())
