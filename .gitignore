@@ -1,0 +1,25 @@
+# --- Android Studio / Gradle ---
+.gradle/
+.kotlin/
+build/
+*/build/
+.cxx/
+*/.cxx/
+captures/
+.externalNativeBuild/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# --- Fichiers produits / livraisons (jamais dans le dépôt) ---
+*.apk
+*.aab
+*.zip
+*.pcapng
+gbo_lecture_suspecte.bin
+
+# --- Clés de signature : JAMAIS dans le dépôt (voir docs/PUBLIER_UNE_VERSION.md) ---
+*.jks
+*.keystore
+keystore.properties

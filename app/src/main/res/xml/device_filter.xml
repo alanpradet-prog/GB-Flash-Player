@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <usb-device vendor-id="6790" product-id="29987" />
+    <!-- Epilogue GB Operator : firmware 9.0+ (0x16D0:0x123D) et ancien firmware (0x1D50:0x6018) -->
+    <usb-device vendor-id="5840" product-id="4669" />
+    <usb-device vendor-id="7504" product-id="24600" />
+    <!-- ChisFlash Burner (0x0483:0x0721) -->
+    <usb-device vendor-id="1155" product-id="1825" />
+    <!-- BennVenn Joey Jr avec firmware FlashGBX (0x0483:0x5740) -->
+    <usb-device vendor-id="1155" product-id="22336" />
+</resources>

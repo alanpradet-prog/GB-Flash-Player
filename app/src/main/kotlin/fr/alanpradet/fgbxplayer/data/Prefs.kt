@@ -1,0 +1,110 @@
+package fr.alanpradet.fgbxplayer.data
+
+import android.content.Context
+
+enum class AppTheme(val label: String) {
+    ORANGE("Noir et orange"),
+    BLUE("Blanc et bleu")
+}
+
+/** Préférences de l'application : thème, position des boutons de l'émulateur, réglage manette. */
+class Prefs(ctx: Context) {
+    private val appCtx = ctx.applicationContext
+    private val sp = ctx.applicationContext.getSharedPreferences("fgbx_prefs", Context.MODE_PRIVATE)
+
+    var theme: AppTheme
+        get() = runCatching { AppTheme.valueOf(sp.getString("theme", null) ?: "") }.getOrDefault(AppTheme.ORANGE)
+        set(v) { sp.edit().putString("theme", v.name).apply() }
+
+    /** Manette Bluetooth : inverse les rôles A / B. */
+    var swapAB: Boolean
+        get() = sp.getBoolean("swap_ab", false)
+        set(v) { sp.edit().putBoolean("swap_ab", v).apply() }
+
+    /** Affiche le bouton TURBO à l'écran dans l'émulateur. */
+    var showTurbo: Boolean
+        get() = sp.getBoolean("show_turbo", true)
+        set(v) { sp.edit().putBoolean("show_turbo", v).apply() }
+
+    /** Bouton de manette (KeyEvent.KEYCODE_*) qui bascule le turbo ; 0 = aucun. */
+    var turboPadKey: Int
+        get() = sp.getInt("turbo_pad_key", 0)
+        set(v) { sp.edit().putInt("turbo_pad_key", v).apply() }
+
+    /** Dernier shader choisi : 0 = net, 1 = LCD, 2 = lissé, 3 = CRT. */
+    var shaderMode: Int
+        get() = sp.getInt("shader_mode", 0)
+        set(v) { sp.edit().putInt("shader_mode", v).apply() }
+
+    /**
+     * Affichage des jeux Game Boy (cœur Gambatte) : 0 = gris d'origine, 1 = couleurs GBC (auto),
+      * 2 = DMG teinté vert, 3 = Pocket, 4 = Light, 5 = noir et blanc pur, 6 = palettes SGB.
+     */
+    var gbPalette: Int
+        get() = sp.getInt("gb_palette", 0)
+        set(v) { sp.edit().putInt("gb_palette", v).apply() }
+
+    /** Jeux GB / GBC : mode Super Game Boy (cœur mGBA, cadre SGB). */
+    var sgbMode: Boolean
+        get() = sp.getBoolean("sgb_mode", false)
+        set(v) { sp.edit().putBoolean("sgb_mode", v).apply() }
+
+    /** Super Game Boy : true = avec le cadre SGB (256×224), false = plein écran (jeu seul, couleurs SGB). */
+    var sgbBorder: Boolean
+        get() = sp.getBoolean("sgb_border", true)
+        set(v) { sp.edit().putBoolean("sgb_border", v).apply() }
+
+    /** Outils avancés (test mémoire de la save…) visibles. Activé par défaut pendant la bêta. */
+    var advancedTools: Boolean
+        get() = sp.getBoolean("advanced_tools", true)
+        set(v) { sp.edit().putBoolean("advanced_tools", v).apply() }
+
+    /** Mode console portable (Retroid Pocket…) : 0 = auto, 1 = forcé, 2 = désactivé. */
+    var handheldMode: Int
+        get() = sp.getInt("handheld_mode", 0)
+        set(v) { sp.edit().putInt("handheld_mode", v).apply() }
+
+    /** true = plein écran sans boutons tactiles (manette intégrée). */
+    fun handheld(): Boolean = when (handheldMode) {
+        1 -> true
+        2 -> false
+        else -> isRetroidDevice() || isTelevision(appCtx)
+    }
+
+    /** Décalages (en pixels) des boutons de l'émulateur, par orientation ("port" / "land"). */
+    fun loadLayout(orient: String): Map<String, Pair<Float, Float>> {
+        val raw = sp.getString("layout_$orient", "") ?: ""
+        val out = HashMap<String, Pair<Float, Float>>()
+        raw.split(';').forEach { part ->
+            val p = part.split(':')
+            if (p.size == 3) {
+                val x = p[1].toFloatOrNull()
+                val y = p[2].toFloatOrNull()
+                if (x != null && y != null) out[p[0]] = x to y
+            }
+        }
+        return out
+    }
+
+    fun saveLayout(orient: String, offsets: Map<String, Pair<Float, Float>>) {
+        val raw = offsets.entries.joinToString(";") { "${it.key}:${it.value.first}:${it.value.second}" }
+        sp.edit().putString("layout_$orient", raw).apply()
+    }
+
+    companion object {
+        /** Android TV / Google TV : pas d'écran tactile -> même mode que la console portable. */
+        fun isTelevision(ctx: Context): Boolean = try {
+            val ui = ctx.getSystemService(Context.UI_MODE_SERVICE) as android.app.UiModeManager
+            ui.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+        } catch (_: Exception) { false }
+
+        /** Détecte une console portable Retroid (Retroid Pocket 3+/4/5/Flip/Mini/Classic…). */
+        fun isRetroidDevice(): Boolean {
+            val id = listOf(
+                android.os.Build.MANUFACTURER, android.os.Build.BRAND, android.os.Build.MODEL,
+                android.os.Build.DEVICE, android.os.Build.PRODUCT
+            ).joinToString("|").lowercase()
+            return id.contains("retroid") || Regex("(^|\\|)rp\\d").containsMatchIn(id)
+        }
+    }
+}

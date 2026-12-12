@@ -1,0 +1,1445 @@
+package fr.alanpradet.fgbxplayer.emu
+
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.hardware.input.InputManager
+import android.os.Build
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.util.Log
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.GLRetroViewData
+import com.swordfish.libretrodroid.LibretroDroid
+import com.swordfish.libretrodroid.ShaderConfig
+import com.swordfish.libretrodroid.Variable
+import fr.alanpradet.fgbxplayer.AppViewModel
+import fr.alanpradet.fgbxplayer.data.Library
+import fr.alanpradet.fgbxplayer.data.Prefs
+import fr.alanpradet.fgbxplayer.ui.GbFlashPlayerTheme
+import kotlinx.coroutines.*
+import java.io.File
+import java.security.MessageDigest
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * Émulateur : intro libre façon boot SameBoy, couleurs adoucies,
+ * MENU sous l'écran, SELECT/START en bas avec les pads.
+ */
+class EmulatorActivity : ComponentActivity() {
+
+    private var retro: GLRetroView? = null
+    private var isGba = false
+    private lateinit var saveFile: File
+    private var lastLoadOk = false
+    private lateinit var romFile: File
+    private lateinit var lib: Library
+    private var shuttingDown = false
+    private var lastSramHash: String? = null
+    private var fastForward by mutableStateOf(false)
+    private var muted = false
+    private var shaderMode by mutableStateOf(0)          // index dans SHADERS (mémorisé)
+    private var gbPalette by mutableStateOf(0)           // index dans GB_PALETTES (mémorisé)
+    private var useSgb = false                           // GB / GBC : Super Game Boy (mGBA + cadre SGB)
+    private var sgbBorder = true                         // SGB : cadre affiché (false = plein écran, couleurs SGB)
+    private var turboHeld = false
+    private lateinit var prefs: Prefs
+    private var showMenu by mutableStateOf(false)
+    private var swapAB by mutableStateOf(false)
+    private var showTurboBtn by mutableStateOf(true)
+    private var turboPadKey by mutableStateOf(0)
+    private var mappingTurbo by mutableStateOf(false)
+    private var inputManager: InputManager? = null
+    /** Console portable (Retroid…) : plein écran, boutons tactiles masqués, manette intégrée. */
+    private var handheld by mutableStateOf(false)
+    /** TV ou appareil sans écran tactile : la touche Retour ouvre toujours le menu. */
+    private val noTouch by lazy {
+        Prefs.isTelevision(this) || !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+    }
+    private var selectDown = false
+    private var startDown = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = Prefs(this)
+        swapAB = prefs.swapAB
+        showTurboBtn = prefs.showTurbo
+        turboPadKey = prefs.turboPadKey
+        handheld = prefs.handheld()
+        applyHandheldWindow()
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Évite le ×1,5 sur écrans 90 Hz : un frame émulateur par vsync à 90 Hz = 150 % vitesse
+        lockRefreshRate60()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        val romPath = intent.getStringExtra(EXTRA_ROM) ?: run {
+            Toast.makeText(this, "Aucune ROM fournie.", Toast.LENGTH_LONG).show()
+            finish(); return
+        }
+        romFile = File(romPath)
+        if (!romFile.isFile || romFile.length() == 0L) {
+            Toast.makeText(this, "ROM introuvable.", Toast.LENGTH_LONG).show()
+            finish(); return
+        }
+        lib = Library(this)
+        isGba = romFile.extension.equals("gba", true)
+        saveFile = lib.saveFile(romFile)
+        shaderMode = prefs.shaderMode.coerceIn(0, SHADERS.size - 1)
+        gbPalette = prefs.gbPalette.coerceIn(0, GB_PALETTES.size - 1)
+        // Super Game Boy (expérimental) : mGBA, uniquement si l'option est cochée et le cœur présent
+        useSgb = !isGba && prefs.sgbMode && resolveCore(true) != null
+        sgbBorder = prefs.sgbBorder
+
+        val corePath = resolveCore(isGba || useSgb)
+        if (corePath == null) {
+            Toast.makeText(
+                this,
+                "Cœur libretro introuvable pour ce processeur (${Build.SUPPORTED_ABIS.joinToString()}). " +
+                    "Réinstalle l'APK officiel (signé) de GB Flash Player.",
+                Toast.LENGTH_LONG
+            ).show()
+            // Remonté dans le journal de l'appli (onglet cartouche)
+            setResult(RESULT_CANCELED, android.content.Intent().putExtra(
+                EXTRA_ERROR,
+                "Émulateur : cœur ${if (isGba || useSgb) "mGBA" else "Gambatte"} introuvable pour ce processeur " +
+                    "(${Build.SUPPORTED_ABIS.joinToString()}). APK incomplet ou mal signé : réinstalle l'APK officiel."
+            ))
+            finish(); return
+        }
+
+        val saveBytes: ByteArray? = if (saveFile.isFile && saveFile.length() > 0) {
+            val b = saveFile.readBytes()
+            Log.i(TAG, "Save chargée : ${saveFile.name} (${b.size} o)")
+            b
+        } else null
+
+        val data = GLRetroViewData(this).apply {
+            coreFilePath = corePath
+            gameFilePath = romFile.absolutePath
+            systemDirectory = lib.systemDir.absolutePath
+            savesDirectory = lib.savesDir.absolutePath
+            saveRAMState = saveBytes
+            // Réglage de base : scanlines LCD uniquement (aucune colorimétrie forcée)
+            shader = shaderFor(shaderMode)
+            rumbleEventsEnabled = false
+            preferLowLatencyAudio = false
+            skipDuplicateFrames = false
+            // Super Game Boy : mGBA avec le modèle SGB et ses cadres
+            variables = when {
+                useSgb -> arrayOf(
+                    Variable("mgba_gb_model", "Super Game Boy"),
+                    // Cadre SGB, ou plein écran : mGBA garde les couleurs SGB mais sort l'image 160×144 seule
+                    Variable("mgba_sgb_borders", if (sgbBorder) "ON" else "OFF"),
+                    // mGBA sort le son GB/SGB à 131072 Hz : petit filtre passe-bas (~10 kHz) pour adoucir
+                    // les aigus avant la conversion en 48 kHz de LibretroDroid.
+                    Variable("mgba_audio_low_pass_filter", "enabled"),
+                    Variable("mgba_audio_low_pass_range", "60")
+                )
+                // Game Boy / Color via Gambatte : palette choisie dans le menu (gris, GBC, DMG…)
+                !isGba -> paletteVariables(gbPalette)
+                else -> emptyArray()
+            }
+        }
+
+        // Son : filtre 11 kHz + limiteur doux pour Game Boy / Color (le SGB l'a toujours) ; pas pour la GBA,
+        // dont le son est déjà propre et serait étouffé.
+        try { LibretroDroid.gbFlashPlayerSetSoundFilter(!isGba) } catch (_: Throwable) {}
+        val view = GLRetroView(this, data)
+        retro = view
+        lifecycle.addObserver(view)
+        watchSramAndSync()
+        setupGamepadNotifications()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (mappingTurbo) mappingTurbo = false
+                // Console portable : pas de bouton MENU à l'écran -> Retour ouvre le menu (Quitter dedans).
+                // [GB Flash Player] TV / appareil sans écran tactile : TOUJOURS le menu, même en « mode tactile »
+                // (les boutons à l'écran ne se cliquent pas à la télécommande).
+                else if ((handheld || noTouch) && !showMenu) showMenu = true
+                else quitClean()
+            }
+        })
+
+        setContent {
+            var status by remember { mutableStateOf("") }
+            var showStates by remember { mutableStateOf(false) }
+            var stateTick by remember { mutableStateOf(0) }
+            var editing by remember { mutableStateOf(false) }
+            var showShaderDlg by remember { mutableStateOf(false) }
+            var showPaletteDlg by remember { mutableStateOf(false) }
+            // null = pas de message ; sinon = nouvel état du Super Game Boy (true = activé)
+            var sgbAsked by remember { mutableStateOf<Boolean?>(null) }
+            // null = pas de message ; sinon = nouvel affichage SGB (true = avec cadre, false = plein écran)
+            var sgbBorderAsked by remember { mutableStateOf<Boolean?>(null) }
+
+            GbFlashPlayerTheme(prefs.theme) {
+                // Mode console : toujours la mise en page paysage (même hiérarchie => la vue GL n'est jamais
+                // déplacée dans la composition, sinon écran noir) mais sans aucun bouton tactile.
+                val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                // Coque : gris (GB / GBC) ou violet (GBA)
+                val shell = if (isGba) GbaPurple else GbGray
+                val titleColor = if (isGba) GbaTitle else GbBlue
+                val gbaLand = isGba && landscape && !handheld
+                val orient = if (landscape) "land" else "port"
+                val ratio = if (isGba) 3f / 2f else if (useSgb && sgbBorder) 8f / 7f else 10f / 9f
+                val screen: @Composable (Modifier) -> Unit = { m ->
+                    AndroidView(
+                        factory = {
+                            // sécurité : jamais de double parent
+                            (view.parent as? ViewGroup)?.removeView(view)
+                            view
+                        },
+                        modifier = m
+                    )
+                }
+                // Positions personnalisées des boutons (une disposition par orientation)
+                val offsets = remember(orient) {
+                    mutableStateMapOf<String, Offset>().apply {
+                        prefs.loadLayout(orient).forEach { (k, v) -> put(k, Offset(v.first, v.second)) }
+                    }
+                }
+                val persist: () -> Unit = {
+                    prefs.saveLayout(orient, offsets.mapValues { it.value.x to it.value.y })
+                }
+                // Zone occupée par l'image du jeu (position finale, décalage compris) :
+                // les boutons déplacés au doigt ne peuvent pas y entrer.
+                var screenRect by remember { mutableStateOf<Rect?>(null) }
+
+                CompositionLocalProvider(LocalGameScreenRect provides { screenRect }) {
+                Box(Modifier.fillMaxSize().background(if (landscape) Color.Black else Color(0xFF0B0B0B))) {
+                    // UNE seule hiérarchie pour les deux orientations : la vue GL garde le même
+                    // emplacement dans la composition et ne change que de taille.
+                    Column(
+                        // Mode console : toute la fenêtre, fond noir, même orientation qu'en mode normal
+                        if (handheld) Modifier.fillMaxSize().background(Color.Black)
+                        // paysage : coque visible sur les côtés de l'écran ; portrait : coupe franche écran / façade
+                        else if (landscape) Modifier.fillMaxSize().background(shell)
+                        else Modifier.fillMaxSize().background(shell).statusBarsPadding().navigationBarsPadding()
+                    ) {
+                        BoxWithConstraints(
+                            if (handheld || landscape) Modifier.weight(1f).fillMaxWidth()
+                            // GB / GBC : écran sur toute la largeur, sans contour, coupe franche avec la façade
+                            else Modifier.fillMaxWidth().aspectRatio(ratio)
+                        ) {
+                            // Largeur libre de chaque côté de l'écran de jeu (écran = toute la hauteur)
+                            // GBA paysage : écran réduit + petit contour noir, pour que croix, A/B et L/R
+                            // tiennent à côté sans le recouvrir.
+                            val bez = 4.dp
+                            // Largeur = exactement celle de l'écran GB / GBC en paysage (hauteur × 10/9) ;
+                            // la GBA (3:2) est donc simplement moins haute.
+                            val gbW = minOf(maxHeight * (10f / 9f), maxWidth)
+                            val innerH = if (gbaLand) (gbW - bez * 2) / ratio else maxHeight
+                            val screenW = if (gbaLand) gbW else maxHeight * ratio
+                            // Écran remonté : il reprend la moitié de la marge située au-dessus de lui
+                            val gbaTopGap = if (gbaLand) ((maxHeight - innerH - bez * 2) / 4f).coerceAtLeast(0.dp) else 0.dp
+                            val sideW = ((maxWidth - screenW) / 2).coerceAtLeast(0.dp)
+                            // Décalage de l'écran : gauche/droite en paysage, haut/bas en portrait
+                            val dens = LocalDensity.current
+                            val sidePx = with(dens) { sideW.toPx() }
+                            val minY = -WindowInsets.statusBars.getTop(dens).toFloat()
+                            val maxY = with(dens) { 100.dp.toPx() }
+                            val so = if (handheld) Offset.Zero else (offsets["screen"] ?: Offset.Zero)
+                            val sx = if (landscape && !handheld) so.x.coerceIn(-sidePx, sidePx) else 0f
+                            val sy = if (!landscape && !handheld) so.y.coerceIn(minY, maxY) else 0f
+                            val screenMod = if (handheld) {
+                                // Plein écran : la plus grande image possible dans l'orientation actuelle
+                                if (maxWidth / maxHeight > ratio) Modifier.fillMaxHeight().aspectRatio(ratio).align(Alignment.Center)
+                                else Modifier.fillMaxWidth().aspectRatio(ratio).align(Alignment.Center)
+                            } else if (gbaLand) {
+                                Modifier.align(Alignment.TopCenter).padding(top = gbaTopGap)
+                                    .background(Color.Black, RoundedCornerShape(6.dp)).padding(bez)
+                                    .height(innerH).aspectRatio(ratio)
+                            } else if (landscape) Modifier.fillMaxHeight().aspectRatio(ratio).align(Alignment.Center)
+                            else Modifier.fillMaxSize()
+                            val doneNow by rememberUpdatedState(persist)
+                            screen(
+                                screenMod
+                                    .offset { IntOffset(sx.roundToInt(), sy.roundToInt()) }
+                                    .onGloballyPositioned { screenRect = it.boundsInRoot() }
+                            )
+                            // Coque grise peinte PAR-DESSUS, tout autour de l'écran de jeu. L'écran de jeu est une
+                            // surface vidéo qui « perce » l'interface ; sur certains appareils (ex. Freebox Player
+                            // Pop) ce trou déborde et effaçait le fond gris, mais pas ce qui est dessiné après.
+                            if (!handheld) {
+                                var boxOrigin by remember { mutableStateOf(Offset.Zero) }
+                                val bezPx = with(dens) { if (gbaLand) bez.toPx() else 0f }
+                                Canvas(Modifier.matchParentSize().onGloballyPositioned { boxOrigin = it.positionInRoot() }) {
+                                    val r = screenRect
+                                    if (r != null) {
+                                        clipRect(
+                                            r.left - boxOrigin.x - bezPx, r.top - boxOrigin.y - bezPx,
+                                            r.right - boxOrigin.x + bezPx, r.bottom - boxOrigin.y + bezPx,
+                                            ClipOp.Difference
+                                        ) { drawRect(shell) }
+                                    }
+                                }
+                            }
+                            if (editing) {
+                                // Calque de glisser sur l'écran (axe unique selon l'orientation)
+                                Box(
+                                    screenMod
+                                        .offset { IntOffset(sx.roundToInt(), sy.roundToInt()) }
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+                                        .border(2.dp, MaterialTheme.colorScheme.primary)
+                                        .pointerInput(orient, offsets, sidePx, minY, maxY) {
+                                            detectDragGestures(
+                                                onDragEnd = { doneNow() },
+                                                onDragCancel = { doneNow() }
+                                            ) { change, drag ->
+                                                change.consume()
+                                                val cur = offsets["screen"] ?: Offset.Zero
+                                                offsets["screen"] =
+                                                    if (landscape) Offset((cur.x + drag.x).coerceIn(-sidePx, sidePx), 0f)
+                                                    else Offset(0f, (cur.y + drag.y).coerceIn(minY, maxY))
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        if (landscape) "↔  ÉCRAN" else "↕  ÉCRAN",
+                                        color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            if (landscape && !handheld) {
+                                val lift = if (isGba) 36.dp else 0.dp   // GBA : croix et A/B un peu relevés
+                                Movable("pad", orient, editing, offsets, persist,
+                                    Modifier.align(Alignment.CenterStart).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + lift)) {
+                                    GbDpad(Modifier, ::press, 144.dp, isGba)
+                                }
+                                Movable("ab", orient, editing, offsets, persist,
+                                    Modifier.align(Alignment.CenterEnd).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + lift)) {
+                                    GbButtonsAB(Modifier, ::press, 48.dp, isGba)
+                                }
+                                if (isGba) {
+                                    // Gâchettes L / R en haut, dans les marges latérales
+                                    Movable("shoulderL", orient, editing, offsets, persist, Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                                        Hold("L", KeyEvent.KEYCODE_BUTTON_L1, 36.dp, ::press, false, 72.dp, GbaGray, Color(0xFF4A4A55))
+                                    }
+                                    Movable("shoulderR", orient, editing, offsets, persist, Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                                        Hold("R", KeyEvent.KEYCODE_BUTTON_R1, 36.dp, ::press, false, 72.dp, GbaGray, Color(0xFF4A4A55))
+                                    }
+                                }
+                                // MENU (+ TURBO) en bas à gauche, collés au bord de l'écran de jeu
+                                Box(
+                                    Modifier.align(Alignment.BottomStart).width(sideW).padding(8.dp),
+                                    contentAlignment = Alignment.BottomEnd
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (showTurboBtn) {
+                                            Movable("turbo", orient, editing, offsets, persist) {
+                                                TurboButton(fastForward, 80.dp, isGba) { onTurboTap() }
+                                            }
+                                        }
+                                        Movable("menu", orient, editing, offsets, persist) {
+                                            MenuButton(80.dp, isGba) { showMenu = true }
+                                        }
+                                    }
+                                }
+                                // SELECT / START en bas à droite, collés au bord de l'écran de jeu
+                                Box(
+                                    Modifier.align(Alignment.BottomEnd).width(sideW).padding(start = 8.dp, top = 8.dp, end = 8.dp, bottom = 18.dp),
+                                    contentAlignment = Alignment.BottomStart
+                                ) {
+                                    Movable("selstart", orient, editing, offsets, persist) {
+                                        if (isGba) GbaSelectStart(Modifier, ::press, 0.8f)
+                                        else GbSelectStart(Modifier, ::press, 0.8f)
+                                    }
+                                }
+                            }
+                        }
+                        if (!landscape && !handheld) {
+                            // ── Façade : MENU / titre / TURBO, (L / R en GBA), croix, A/B, SELECT/START ──
+                            Box(Modifier.fillMaxWidth().weight(1f)) {
+                                Row(
+                                    Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Movable("menu", orient, editing, offsets, persist) {
+                                        MenuButton(88.dp, isGba) { showMenu = true }
+                                    }
+                                    Text(
+                                        "GB Flash Player", color = titleColor, fontSize = 20.sp, fontWeight = FontWeight.Black,
+                                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                        maxLines = 1, softWrap = false,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (showTurboBtn) {
+                                        Movable("turbo", orient, editing, offsets, persist) {
+                                            TurboButton(fastForward, 88.dp, isGba) { onTurboTap() }
+                                        }
+                                    } else Spacer(Modifier.width(88.dp))
+                                }
+                                if (isGba) {
+                                    Movable("shoulders", orient, editing, offsets, persist,
+                                        Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 56.dp)) {
+                                        Shoulders(Modifier.fillMaxWidth(), ::press)
+                                    }
+                                }
+                                Movable("pad", orient, editing, offsets, persist, Modifier.align(Alignment.CenterStart).padding(start = 16.dp)) {
+                                    GbDpad(Modifier, ::press, 168.dp, isGba)
+                                }
+                                Movable("ab", orient, editing, offsets, persist, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) {
+                                    GbButtonsAB(Modifier, ::press, 56.dp, isGba)
+                                }
+                                Movable("selstart", orient, editing, offsets, persist, Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp)) {
+                                    if (isGba) GbaSelectStart(Modifier, ::press, 1f) else GbSelectStart(Modifier, ::press, 1f)
+                                }
+                            }
+                        }
+                    }
+
+                    // Bandeau du mode « déplacer les boutons »
+                    if (editing) {
+                        Column(
+                            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(8.dp)
+                                .background(Color(0xE6000000), RoundedCornerShape(12.dp)).padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                if (landscape) "Disposition HORIZONTALE : glisse les boutons (hors de l'écran de jeu) et l'écran (← →)"
+                                else "Disposition VERTICALE : glisse les boutons (hors de l'écran de jeu) et l'écran (↑ ↓)",
+                                color = Color.White, fontSize = 13.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { offsets.clear(); persist() }) { Text("Réinitialiser") }
+                                Button(onClick = { persist(); editing = false }) { Text("Terminé") }
+                            }
+                        }
+                    }
+
+                    // Capture du bouton de manette pour le TURBO (calque dans la fenêtre de l'activité,
+                    // pour que dispatchKeyEvent reçoive la touche)
+                    if (mappingTurbo) {
+                        Box(
+                            Modifier.fillMaxSize().background(Color(0xCC000000))
+                                .pointerInput(Unit) { detectTapGestures { } },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                Modifier.padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text("Appuie sur le bouton de la manette\nà utiliser pour le Turbo", color = Color.White,
+                                    fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text("Actuel : " + padKeyLabel(turboPadKey), color = Color.White, fontSize = 13.sp)
+                                Text("(ce bouton ne servira plus au jeu)", color = Color(0xB3FFFFFF), fontSize = 12.sp)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        turboPadKey = 0; prefs.turboPadKey = 0; mappingTurbo = false
+                                    }) { Text("Aucun") }
+                                    Button(onClick = { mappingTurbo = false }) { Text("Annuler") }
+                                }
+                            }
+                        }
+                    }
+
+                    if (showMenu && showStates) {
+                        StatesDialog(
+                            slots = Library.STATE_SLOTS,
+                            tick = stateTick,
+                            status = status,
+                            lastModified = { n -> stateSlot(n).let { if (it.isFile) it.lastModified() else 0L } },
+                            onSave = { n -> status = saveState(n); stateTick++ },
+                            onLoad = { n ->
+                                status = loadState(n); stateTick++
+                                if (lastLoadOk) { showStates = false; showMenu = false }
+                            },
+                            onClose = { showStates = false }
+                        )
+                    }
+                    if (showMenu && showShaderDlg) {
+                        ChoiceDialog(
+                            title = "Shader",
+                            hint = "L'effet s'applique tout de suite et le dernier choix est mémorisé.",
+                            options = SHADERS.map { it.label },
+                            selected = shaderMode,
+                            onSelect = { i ->
+                                shaderMode = i
+                                prefs.shaderMode = i
+                                try { retro?.shader = SHADERS[i].config } catch (_: Exception) {}
+                                status = "Shader : " + SHADERS[i].label
+                            },
+                            onClose = { showShaderDlg = false }
+                        )
+                    }
+                    if (showMenu && showPaletteDlg) {
+                        ChoiceDialog(
+                            title = "Affichage Game Boy",
+                            hint = "Pour les jeux Game Boy classiques (DMG). Les jeux Game Boy Color gardent leurs couleurs d'origine.",
+                            options = GB_PALETTES.map { it.label },
+                            selected = gbPalette,
+                            onSelect = { i ->
+                                gbPalette = i
+                                prefs.gbPalette = i
+                                try { retro?.updateVariables(*paletteVariables(i)) } catch (_: Exception) {}
+                                status = "Affichage : " + GB_PALETTES[i].label
+                            },
+                            onClose = { showPaletteDlg = false }
+                        )
+                    }
+                    sgbBorderAsked?.let { withBorder ->
+                        AlertDialog(
+                            onDismissRequest = { sgbBorderAsked = null },
+                            title = { Text("Affichage Super Game Boy", fontWeight = FontWeight.Bold) },
+                            text = {
+                                Text(
+                                    (if (withBorder) "Cadre Super Game Boy affiché."
+                                    else "Plein écran : le jeu seul, avec les couleurs Super Game Boy.") +
+                                        "\n\nPour valider le changement, veuillez redémarrer l'émulateur ou relancer votre partie. " +
+                                        "Ta progression est enregistrée avant le redémarrage."
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { sgbBorderAsked = null; restartEmulator() }) { Text("Redémarrer maintenant") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { sgbBorderAsked = null }) { Text("Plus tard") }
+                            }
+                        )
+                    }
+                    sgbAsked?.let { nowOn ->
+                        AlertDialog(
+                            onDismissRequest = { sgbAsked = null },
+                            title = { Text("Super Game Boy", fontWeight = FontWeight.Bold) },
+                            text = {
+                                Text(
+                                    (if (nowOn) "Super Game Boy activé." else "Super Game Boy désactivé.") +
+                                        "\n\nPour valider le changement, veuillez redémarrer l'émulateur ou relancer votre partie. " +
+                                        "Ta progression est enregistrée avant le redémarrage."
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { sgbAsked = null; restartEmulator() }) { Text("Redémarrer maintenant") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { sgbAsked = null }) { Text("Plus tard") }
+                            }
+                        )
+                    }
+                    if (showMenu) {
+                        // Rapport de test toujours affiché : un testeur n'a qu'à envoyer une capture d'écran du menu
+                        val audioStats = remember {
+                            try { LibretroDroid.gbFlashPlayerAudioStats() }
+                            catch (e: Throwable) { "Diagnostic indisponible (${e.javaClass.simpleName})" }
+                        }
+                        SameBoyStyleMenu(
+                            audioStats = audioStats,
+                            fastForward = fastForward,
+                            muted = muted,
+                            shaderLabel = shaderName(shaderMode),
+                            showSgb = !isGba,
+                            sgbOn = prefs.sgbMode,
+                            onToggleSgb = {
+                                prefs.sgbMode = !prefs.sgbMode
+                                status = if (prefs.sgbMode) "Super Game Boy activé (redémarrage nécessaire)"
+                                else "Super Game Boy désactivé (redémarrage nécessaire)"
+                                sgbAsked = prefs.sgbMode
+                            },
+                            sgbBorderOn = prefs.sgbBorder,
+                            onToggleSgbBorder = {
+                                prefs.sgbBorder = !prefs.sgbBorder
+                                status = if (prefs.sgbBorder) "Super Game Boy : avec cadre (redémarrage nécessaire)"
+                                else "Super Game Boy : plein écran (redémarrage nécessaire)"
+                                sgbBorderAsked = prefs.sgbBorder
+                            },
+                            showPalette = !isGba && !useSgb,
+                            paletteLabel = GB_PALETTES[gbPalette.coerceIn(0, GB_PALETTES.size - 1)].label,
+                            onPalette = { showPaletteDlg = true },
+                            swapAB = swapAB,
+                            status = status,
+                            onContinue = { showMenu = false },
+                            onStates = { showStates = true },
+                            onToggleFast = { status = toggleFast() },
+                            showTurboBtn = showTurboBtn,
+                            handheld = handheld,
+                            onToggleHandheld = {
+                                val next = !handheld
+                                prefs.handheldMode = if (next) 1 else 2
+                                handheld = next
+                                applyHandheldWindow()
+                                status = if (next) "Mode console : plein écran, sans boutons tactiles"
+                                else "Mode tactile : boutons à l'écran"
+                                showMenu = false
+                            },
+                            turboLabel = padKeyLabel(turboPadKey),
+                            onToggleTurboBtn = {
+                                showTurboBtn = !showTurboBtn
+                                prefs.showTurbo = showTurboBtn
+                                status = if (showTurboBtn) "Bouton Turbo affiché" else "Bouton Turbo masqué"
+                            },
+                            onMapTurbo = {
+                                showMenu = false
+                                mappingTurbo = true
+                            },
+                            onToggleMute = {
+                                muted = !muted
+                                try { retro?.audioEnabled = !muted } catch (_: Exception) {}
+                                status = if (muted) "Son coupé" else "Son activé"
+                            },
+                            onToggleShader = { showShaderDlg = true },
+                            onEditLayout = {
+                                editing = true
+                                showMenu = false
+                            },
+                            onToggleSwapAB = {
+                                swapAB = !swapAB
+                                prefs.swapAB = swapAB
+                                status = if (swapAB) "Manette : A et B inversés" else "Manette : A et B normaux"
+                            },
+                            onSaveCart = {
+                                flushSaveLocal()
+                                AppViewModel.instance?.writeSaveToCartIfConnected(romFile)
+                                status = "Save → téléphone + cartouche"
+                            },
+                            onReset = {
+                                try { retro?.reset() } catch (_: Exception) {}
+                                status = "Console reset"
+                                showMenu = false
+                            },
+                            onQuit = {
+                                showMenu = false
+                                quitClean()
+                            }
+                        )
+                    }
+                }
+                }
+            }
+        }
+    }
+
+    /** Plein écran immersif ; en mode console : zone d'encoche utilisée (orientation inchangée). */
+    private fun applyHandheldWindow() {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                val lp = window.attributes
+                lp.layoutInDisplayCutoutMode = if (handheld)
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                window.attributes = lp
+            }
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                hide(WindowInsetsCompat.Type.systemBars())
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "applyHandheldWindow: ${e.message}")
+        }
+    }
+
+    /** Bascule le turbo ×2 ; renvoie le message d'état. */
+    private fun toggleFast(): String {
+        if (turboBlocked()) return "Turbo indisponible en Super Game Boy sur cet appareil"
+        fastForward = !fastForward
+        try { retro?.frameSpeed = if (fastForward) 2 else 1 } catch (_: Exception) {}
+        return if (fastForward) "Turbo ×2" else "Vitesse normale"
+    }
+
+    /** Super Game Boy (mGBA) + processeur 32 bits (ex. TV TCL) : le turbo plante, on le neutralise. */
+    // Le plantage du turbo en SGB sur TV 32 bits venait d'un débordement de tampon dans LibretroDroid,
+    // corrigé dans libretrodroid/. Pour rebloquer si un testeur plante : useSgb && !android.os.Process.is64Bit()
+    private fun turboBlocked(): Boolean = false
+
+    private fun onTurboTap() {
+        val msg = toggleFast()
+        if (turboBlocked()) Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Turbo « appui continu » (bouton de manette) : ×2 pendant l'appui, retour à l'état précédent au relâchement. */
+    private fun setTurboHeld(on: Boolean) {
+        if (turboBlocked()) return
+        turboHeld = on
+        try { retro?.frameSpeed = if (on || fastForward) 2 else 1 } catch (_: Exception) {}
+    }
+
+    private fun shaderFor(mode: Int): ShaderConfig = SHADERS[mode.coerceIn(0, SHADERS.size - 1)].config
+
+    private fun shaderName(mode: Int): String = SHADERS[mode.coerceIn(0, SHADERS.size - 1)].label
+
+    /** Relance l'émulateur sur la même ROM (la save est écrite juste avant, puis rechargée au démarrage). */
+    private fun restartEmulator() {
+        if (shuttingDown) return
+        flushSaveLocal()
+        recreate()
+    }
+
+    private fun isMappableTurboKey(code: Int): Boolean =
+        KeyEvent.isGamepadButton(code) && code != KeyEvent.KEYCODE_BUTTON_MODE
+
+    private fun padKeyLabel(code: Int): String =
+        if (code == 0) "aucun"
+        else KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_BUTTON_").removePrefix("KEYCODE_")
+
+    /** Emplacement n (1..10) : saves/<jeu>/states/slotN.state — conservés d'une session à l'autre. */
+    private fun stateSlot(n: Int): File = lib.stateFile(romFile, n)
+
+    private fun saveState(slot: Int): String = try {
+        val r = retro ?: return "Émulateur indisponible"
+        val bytes = r.serializeState()
+        if (bytes.isEmpty()) return "État vide"
+        stateSlot(slot).writeBytes(bytes)
+        "État $slot sauvegardé (${bytes.size / 1024} Ko)"
+    } catch (e: Exception) {
+        "Échec save state : ${e.message}"
+    }
+
+    private fun loadState(slot: Int): String {
+        lastLoadOk = false
+        return try {
+            val f = stateSlot(slot)
+            if (!f.isFile) return "Emplacement $slot vide"
+            val r = retro ?: return "Émulateur indisponible"
+            if (r.unserializeState(f.readBytes())) { lastLoadOk = true; "État $slot chargé" } else "Échec chargement"
+        } catch (e: Exception) {
+            "Échec load state : ${e.message}"
+        }
+    }
+
+    private fun watchSramAndSync() {
+        lifecycleScope.launch {
+            delay(4000)
+            while (isActive && !shuttingDown) {
+                delay(6000)
+                if (shuttingDown) break
+                try {
+                    val r = retro ?: continue
+                    val data = try { r.serializeSRAM() } catch (_: Exception) { null } ?: continue
+                    if (data.isEmpty()) continue
+                    val hash = sha1(data)
+                    if (hash == lastSramHash) continue
+                    if (lastSramHash == null) {
+                        lastSramHash = hash
+                        continue
+                    }
+                    lastSramHash = hash
+                    try { saveFile.writeBytes(data) } catch (_: Exception) {}
+                    delay(2000)
+                    if (shuttingDown) break
+                    val data2 = try { r.serializeSRAM() } catch (_: Exception) { null }
+                    if (data2 != null && data2.isNotEmpty()) {
+                        lastSramHash = sha1(data2)
+                        try { saveFile.writeBytes(data2) } catch (_: Exception) {}
+                    }
+                    AppViewModel.instance?.writeSaveToCartIfConnected(romFile)
+                } catch (e: Exception) {
+                    Log.e(TAG, "watchSram: ${e.message}")
+                }
+            }
+        }
+    }
+
+    private fun sha1(data: ByteArray): String {
+        val d = MessageDigest.getInstance("SHA-1").digest(data)
+        return d.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun flushSaveLocal() {
+        if (shuttingDown) return
+        val r = retro ?: return
+        try {
+            val data = r.serializeSRAM()
+            if (data.isNotEmpty()) {
+                saveFile.writeBytes(data)
+                lastSramHash = sha1(data)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "flushSave: ${e.message}")
+        }
+    }
+
+    private fun quitClean() {
+        if (shuttingDown) return
+        shuttingDown = true
+        try { flushSaveLocal() } catch (_: Exception) {}
+        setResult(RESULT_OK, intent.putExtra(EXTRA_ROM, romFile.absolutePath))
+        finish()
+    }
+
+    override fun onPause() {
+        // Ne pas appeler serializeSRAM ici : l'UI volume / notifs
+        // peut déclencher onPause et provoquer saccades + accélération.
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        shuttingDown = true
+        try { inputManager?.unregisterInputDeviceListener(deviceListener) } catch (_: Exception) {}
+        retro = null
+        super.onDestroy()
+    }
+
+    private fun resolveCore(gba: Boolean): String? {
+        val nativeDir = File(applicationInfo.nativeLibraryDir)
+        val names = if (gba) listOf("libmgba_libretro_android.so", "mgba_libretro_android.so")
+        else listOf("libgambatte_libretro_android.so", "gambatte_libretro_android.so")
+        for (n in names) {
+            val f = File(nativeDir, n)
+            if (f.isFile && f.length() > 1000) return f.absolutePath
+        }
+        // [GB Flash Player] Secours : cœur non extrait par l'installateur (APK re-signé à la main, installation
+        // partielle…) -> on le copie nous-mêmes depuis l'APK (lib/<abi>/…) dans les fichiers de l'appli.
+        return extractCoreFromApk(names)
+    }
+
+    private fun extractCoreFromApk(names: List<String>): String? {
+        try {
+            java.util.zip.ZipFile(applicationInfo.sourceDir).use { zip ->
+                for (abi in Build.SUPPORTED_ABIS) {
+                    for (n in names) {
+                        val entry = zip.getEntry("lib/$abi/$n") ?: continue
+                        val dir = File(filesDir, "cores/$abi").apply { mkdirs() }
+                        val out = File(dir, n)
+                        if (!(out.isFile && out.length() == entry.size)) {
+                            zip.getInputStream(entry).use { input -> out.outputStream().use { input.copyTo(it) } }
+                        }
+                        android.util.Log.w("GBFlashPlayer", "Cœur absent du dossier natif : copié depuis l'APK ($abi/$n)")
+                        return out.absolutePath
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("GBFlashPlayer", "Copie du cœur depuis l'APK impossible", e)
+        }
+        return null   // cœur absent pour l'architecture de cet appareil
+    }
+
+    /**
+     * Force ~60 Hz pendant l'émulation.
+     * Sur les écrans 90/120 Hz, un frame émulateur par vsync accélère le jeu (×1,5 / ×2).
+     * On combine preferredDisplayModeId + preferredRefreshRate + setFrameRate (API 30+).
+     * Appelé au démarrage et à chaque reprise de focus.
+     */
+    private fun lockRefreshRate60() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        try {
+            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display
+            } else {
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay
+            } ?: return
+
+            val modes = display.supportedModes ?: return
+            val current = display.mode
+            // Modes proches de 60 Hz (certains constructeurs exposent 59.94)
+            val candidates = modes.filter { it.refreshRate in 58.5f..61.5f }
+            val best = candidates.minByOrNull {
+                kotlin.math.abs(it.physicalWidth - current.physicalWidth) +
+                        kotlin.math.abs(it.physicalHeight - current.physicalHeight) +
+                        kotlin.math.abs(it.refreshRate - 60f) * 10f
+            }
+
+            val lp = window.attributes
+            if (best != null) {
+                lp.preferredDisplayModeId = best.modeId
+                Log.i(TAG, "Display mode ~60 Hz: ${best.refreshRate} Hz (modeId=${best.modeId})")
+            } else {
+                // Fallback : demander explicitement 60 Hz même sans mode exact
+                @Suppress("DEPRECATION")
+                lp.preferredRefreshRate = 60f
+                Log.i(TAG, "Aucun mode 60 Hz trouvé — preferredRefreshRate=60")
+            }
+            window.attributes = lp
+
+
+        } catch (e: Exception) {
+            Log.w(TAG, "lockRefreshRate60: ${e.message}")
+        }
+    }
+
+    /**
+     * Notifs / volume : le vsync part en vrille et le jeu file.
+     * On pause le thread GL tant que la fenêtre n'a pas le focus.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && handheld) applyHandheldWindow()
+        if (hasFocus) {
+            // Re-forcer 60 Hz à chaque retour (notif, volume, etc. peuvent remettre le mode natif)
+            lockRefreshRate60()
+        }
+        val v = retro ?: return
+        try {
+            if (hasFocus) {
+                if (!shuttingDown) {
+                    // Reprendre aussi le son, seulement si c'est nous qui l'avions arrêté
+                    if (audioPausedByFocus) {
+                        audioPausedByFocus = false
+                        LibretroDroid.resume()
+                    }
+                    v.onResume()
+                    if (!fastForward) v.frameSpeed = 1
+                }
+            } else if (!shuttingDown) {
+                v.onPause()
+                // v.onPause() arrête seulement l'image : le son de LibretroDroid continuait de tourner à vide
+                // pendant le menu, vidait le tampon et dérégulait la vitesse audio -> clics au retour.
+                LibretroDroid.pause()
+                audioPausedByFocus = true
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "onWindowFocusChanged: ${e.message}")
+        }
+    }
+
+    /** Son arrêté par nous à la perte de focus (menu, notification…), à reprendre au retour. */
+    private var audioPausedByFocus = false
+
+    private fun press(keyCode: Int, down: Boolean) {
+        if (shuttingDown) return
+        retro?.sendKeyEvent(if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode)
+    }
+
+    // ------------------------------------------------------------------ manettes Bluetooth / USB
+    private val dirKeys = intArrayOf(
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN
+    )
+    private val dirDown = BooleanArray(4)
+
+    private val deviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) {
+            val d = InputDevice.getDevice(deviceId) ?: return
+            if (isGamepad(d)) Toast.makeText(this@EmulatorActivity, "Manette connectée : ${d.name}", Toast.LENGTH_SHORT).show()
+        }
+        override fun onInputDeviceRemoved(deviceId: Int) {
+            Toast.makeText(this@EmulatorActivity, "Périphérique de jeu déconnecté", Toast.LENGTH_SHORT).show()
+        }
+        override fun onInputDeviceChanged(deviceId: Int) {}
+    }
+
+    private fun isGamepad(d: InputDevice): Boolean =
+        (d.sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
+                (d.sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+
+    private fun setupGamepadNotifications() {
+        val im = getSystemService(Context.INPUT_SERVICE) as? InputManager ?: return
+        inputManager = im
+        im.registerInputDeviceListener(deviceListener, null)
+        val pad = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.firstOrNull { isGamepad(it) }
+        if (pad != null) Toast.makeText(this, "Manette détectée : ${pad.name}", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Boutons de manette → boutons de la console (A/B inversables, gâchettes L2/R2 = L/R). */
+    private fun mapPadKey(code: Int): Int = when (code) {
+        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_Y ->
+            if (swapAB) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
+        KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X ->
+            if (swapAB) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
+        KeyEvent.KEYCODE_BUTTON_L2 -> KeyEvent.KEYCODE_BUTTON_L1
+        KeyEvent.KEYCODE_BUTTON_R2 -> KeyEvent.KEYCODE_BUTTON_R1
+        else -> code
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> {
+                // Laisser le système gérer le volume ; forcer la vitesse normale
+                try { if (!fastForward) retro?.frameSpeed = 1 } catch (_: Exception) {}
+                return super.dispatchKeyEvent(event)
+            }
+            KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_CAMERA, KeyEvent.KEYCODE_HEADSETHOOK,
+            KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ->
+                return super.dispatchKeyEvent(event)
+            KeyEvent.KEYCODE_BACK -> return super.dispatchKeyEvent(event)
+            // Bouton central de la manette (Xbox / Home) : ouvre le menu
+            KeyEvent.KEYCODE_BUTTON_MODE -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !mappingTurbo) showMenu = true
+                return true
+            }
+        }
+        // Mode « assigner le bouton Turbo » : la première touche de manette valide est retenue
+        if (mappingTurbo) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && isMappableTurboKey(event.keyCode)) {
+                turboPadKey = event.keyCode
+                prefs.turboPadKey = event.keyCode
+                mappingTurbo = false
+                Toast.makeText(this, "Turbo : bouton " + padKeyLabel(event.keyCode), Toast.LENGTH_SHORT).show()
+            }
+            return true
+        }
+        // Bouton de manette assigné au Turbo : accéléré TANT QUE le bouton est maintenu appuyé
+        if (turboPadKey != 0 && event.keyCode == turboPadKey) {
+            if (!shuttingDown) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) setTurboHeld(true)
+                else if (event.action == KeyEvent.ACTION_UP) setTurboHeld(false)
+            }
+            return true
+        }
+        // Console portable : SELECT + START ensemble = menu (pas de bouton tactile)
+        if (handheld && !showMenu) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_SELECT -> selectDown = event.action == KeyEvent.ACTION_DOWN
+                KeyEvent.KEYCODE_BUTTON_START -> startDown = event.action == KeyEvent.ACTION_DOWN
+            }
+            if (selectDown && startDown) {
+                selectDown = false; startDown = false
+                try {
+                    retro?.sendKeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_SELECT)
+                    retro?.sendKeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_START)
+                } catch (_: Exception) {}
+                showMenu = true
+                return true
+            }
+        }
+        val r = retro ?: return super.dispatchKeyEvent(event)
+        val fromPad = (event.source and InputDevice.SOURCE_GAMEPAD) != 0 ||
+                (event.source and InputDevice.SOURCE_DPAD) != 0 ||
+                (event.source and InputDevice.SOURCE_JOYSTICK) != 0
+        val padKey = KeyEvent.isGamepadButton(event.keyCode) || event.keyCode in dirKeys
+        if (fromPad || padKey) {
+            if (shuttingDown) return true
+            try { r.sendKeyEvent(event.action, mapPadKey(event.keyCode)) } catch (_: Exception) {}
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** Croix directionnelle « hat » et stick gauche des manettes → directions de la console. */
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        val isJoy = (ev.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
+        if (isJoy && ev.action == MotionEvent.ACTION_MOVE && !shuttingDown) {
+            val hatX = ev.getAxisValue(MotionEvent.AXIS_HAT_X)
+            val hatY = ev.getAxisValue(MotionEvent.AXIS_HAT_Y)
+            val x = if (abs(hatX) > 0.5f) hatX else ev.getAxisValue(MotionEvent.AXIS_X)
+            val y = if (abs(hatY) > 0.5f) hatY else ev.getAxisValue(MotionEvent.AXIS_Y)
+            val want = booleanArrayOf(x < -0.5f, x > 0.5f, y < -0.5f, y > 0.5f)
+            for (i in 0..3) {
+                if (want[i] != dirDown[i]) {
+                    dirDown[i] = want[i]
+                    try {
+                        retro?.sendKeyEvent(if (want[i]) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, dirKeys[i])
+                    } catch (_: Exception) {}
+                }
+            }
+            return true
+        }
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
+    companion object {
+        const val EXTRA_ROM = "rom"
+        const val EXTRA_ERROR = "fr.alanpradet.fgbxplayer.EMU_ERROR"
+        const val EXTRA_WRITEBACK = "writeback"
+        private const val TAG = "GBFlashPlayer-Emu"
+    }
+}
+
+/** MENU : pastille bleue (GB/GBC) ou indigo foncé (GBA, pour rester lisible sur la coque violette). */
+@Composable
+private fun MenuButton(w: Dp, gba: Boolean, onClick: () -> Unit) {
+    GbPill("MENU", w, if (gba) Color(0xFF2E2766) else GbMenuBg, Color.White, onClick)
+}
+
+/** TURBO : gris foncé au repos, ambre quand il est actif. */
+@Composable
+private fun TurboButton(active: Boolean, w: Dp, gba: Boolean, onClick: () -> Unit) {
+    GbPill(
+        "TURBO", w,
+        if (active) GbTurboOn else if (gba) Color(0xFF6B6B76) else GbTurboOff,
+        if (active) Color(0xFF2A1A00) else Color.White,
+        onClick
+    )
+}
+
+@Composable
+private fun SameBoyStyleMenu(
+    audioStats: String,
+    fastForward: Boolean,
+    muted: Boolean,
+    shaderLabel: String,
+    showSgb: Boolean,
+    sgbOn: Boolean,
+    onToggleSgb: () -> Unit,
+    sgbBorderOn: Boolean,
+    onToggleSgbBorder: () -> Unit,
+    showPalette: Boolean,
+    paletteLabel: String,
+    onPalette: () -> Unit,
+    swapAB: Boolean,
+    showTurboBtn: Boolean,
+    handheld: Boolean,
+    onToggleHandheld: () -> Unit,
+    turboLabel: String,
+    status: String,
+    onContinue: () -> Unit,
+    onStates: () -> Unit,
+    onToggleFast: () -> Unit,
+    onToggleTurboBtn: () -> Unit,
+    onMapTurbo: () -> Unit,
+    onToggleMute: () -> Unit,
+    onToggleShader: () -> Unit,
+    onEditLayout: () -> Unit,
+    onToggleSwapAB: () -> Unit,
+    onSaveCart: () -> Unit,
+    onReset: () -> Unit,
+    onQuit: () -> Unit,
+) {
+    // [GB Flash Player] Manette / télécommande : HAUT sur « Continuer » saute à « Quitter », BAS sur « Quitter »
+    // revient à « Continuer » (le curseur fait le tour du menu).
+    val firstFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val quitFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    fun Modifier.jumpOn(key: androidx.compose.ui.input.key.Key, target: androidx.compose.ui.focus.FocusRequester) =
+        this.onPreviewKeyEvent { e ->
+            if (e.key == key && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                try { target.requestFocus() } catch (_: Exception) {}
+                true
+            } else false
+        }
+    AlertDialog(
+        onDismissRequest = onContinue,
+        title = { Text("Menu", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (status.isNotBlank()) {
+                    Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(4.dp))
+                }
+                MenuItem("Continuer", onContinue, modifier = Modifier.focusRequester(firstFocus)
+                    .jumpOn(androidx.compose.ui.input.key.Key.DirectionUp, quitFocus))
+                HorizontalDivider()
+                MenuItem("États (sauver / charger)…", onStates)
+                HorizontalDivider()
+                MenuItem(if (fastForward) "Turbo ×2  ✓" else "Turbo ×2", onToggleFast)
+                if (!handheld) MenuItem(if (showTurboBtn) "Bouton Turbo à l'écran  ✓" else "Bouton Turbo à l'écran", onToggleTurboBtn)
+                MenuItem(if (muted) "Son  (coupé)" else "Son  (activé)", onToggleMute)
+                MenuItem("Shader : $shaderLabel  ▸", onToggleShader)
+                if (showPalette) MenuItem("Affichage GB : $paletteLabel  ▸", onPalette)
+                if (showSgb) MenuItem(if (sgbOn) "Super Game Boy (expérimental)  ✓" else "Super Game Boy (expérimental)", onToggleSgb)
+                // Visible seulement quand le Super Game Boy est coché
+                if (showSgb && sgbOn) MenuItem(
+                    if (sgbBorderOn) "Super Game Boy : avec cadre  ▸" else "Super Game Boy : plein écran  ▸",
+                    onToggleSgbBorder
+                )
+                HorizontalDivider()
+                if (!handheld) MenuItem("Déplacer les boutons", onEditLayout)
+                MenuItem(if (handheld) "Mode console (plein écran)  ✓" else "Mode console (plein écran)", onToggleHandheld)
+                MenuItem(if (swapAB) "Manette : A/B inversés  ✓" else "Manette : A/B inversés", onToggleSwapAB)
+                MenuItem("Manette : bouton Turbo ($turboLabel)", onMapTurbo)
+                HorizontalDivider()
+                MenuItem("Save → téléphone + cartouche", onSaveCart)
+                MenuItem("Reset console", onReset)
+                HorizontalDivider()
+                MenuItem("Quitter", onQuit, modifier = Modifier.focusRequester(quitFocus)
+                    .jumpOn(androidx.compose.ui.input.key.Key.DirectionDown, firstFocus))
+                if (audioStats.isNotBlank()) {
+                    HorizontalDivider()
+                    Text("Rapport de test (à envoyer en capture d'écran en cas de problème)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(audioStats, fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = {}
+    )
+}
+
+/** Plusieurs emplacements de save states : chaque ligne a Sauver / Charger, la date et « vide ». */
+@Composable
+private fun StatesDialog(
+    slots: Int,
+    tick: Int,
+    status: String,
+    lastModified: (Int) -> Long,
+    onSave: (Int) -> Unit,
+    onLoad: (Int) -> Unit,
+    onClose: () -> Unit
+) {
+    val fmt = remember { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("États", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (status.isNotBlank()) {
+                    Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(4.dp))
+                }
+                for (n in 1..slots) {
+                    val ms = remember(n, tick) { lastModified(n) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Emplacement $n", fontSize = 14.sp)
+                            Text(
+                                if (ms > 0L) fmt.format(java.util.Date(ms)) else "vide",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { onSave(n) }) { Text("Sauver") }
+                        TextButton(onClick = { onLoad(n) }, enabled = ms > 0L) { Text("Charger") }
+                    }
+                    if (n < slots) HorizontalDivider()
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } }
+    )
+}
+
+/** Fenêtre avec un menu déroulant : le choix est appliqué immédiatement via [onSelect]. */
+@Composable
+private fun ChoiceDialog(
+    title: String,
+    hint: String?,
+    options: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onClose: () -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (hint != null) {
+                    Text(hint, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Box {
+                    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(options.getOrElse(selected) { "—" }, modifier = Modifier.weight(1f))
+                        Text("▾")
+                    }
+                    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                        options.forEachIndexed { i, label ->
+                            DropdownMenuItem(
+                                text = { Text(if (i == selected) "✓  $label" else label) },
+                                onClick = { open = false; onSelect(i) }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } }
+    )
+}
+
+/** Shaders proposés par LibretroDroid (le moteur n'en expose pas d'autres). L'ordre = index mémorisé. */
+private class ShaderOpt(val label: String, val config: ShaderConfig)
+
+private val SHADERS = listOf(
+    ShaderOpt("Net (pixels francs)", ShaderConfig.Sharp),
+    ShaderOpt("LCD (grille de pixels)", ShaderConfig.LCD),
+    ShaderOpt("Lissé (bilinéaire)", ShaderConfig.Default),
+    ShaderOpt("CRT (écran à tube)", ShaderConfig.CRT),
+    ShaderOpt("Aucun (le plus léger)", ShaderConfig.None),
+)
+
+/** Affichages des jeux Game Boy (options du cœur Gambatte). */
+private class PaletteOpt(val label: String, val colorization: String, val internal: String?)
+
+private val GB_PALETTES = listOf(
+    PaletteOpt("Gris d'origine", "disabled", null),
+    PaletteOpt("Couleurs GBC (auto)", "auto", null),
+    PaletteOpt("DMG — vert teinté", "internal", "GB - DMG"),
+    PaletteOpt("Pocket — gris clair", "internal", "GB - Pocket"),
+    PaletteOpt("Light — rétroéclairé", "internal", "GB - Light"),
+    PaletteOpt("Noir et blanc pur", "internal", "GBC - Grayscale"),
+)
+
+private fun paletteVariables(index: Int): Array<Variable> {
+    val p = GB_PALETTES[index.coerceIn(0, GB_PALETTES.size - 1)]
+    val out = ArrayList<Variable>(2)
+    out += Variable("gambatte_gb_colorization", p.colorization)
+    p.internal?.let { out += Variable("gambatte_gb_internal_palette", it) }
+    return out.toTypedArray()
+}
+
+@Composable
+private fun MenuItem(label: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth()) {
+        Text(label, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun Hold(
+    label: String, keyCode: Int, size: Dp, press: (Int, Boolean) -> Unit, round: Boolean = true, w: Dp = size,
+    bg: Color = Color(0x66FFFFFF), fg: Color = Color.White
+) {
+    Box(
+        Modifier.size(w, size).background(bg, if (round) CircleShape else RoundedCornerShape(10.dp))
+            .pointerInput(keyCode) { detectTapGestures(onPress = { press(keyCode, true); tryAwaitRelease(); press(keyCode, false) }) },
+        contentAlignment = Alignment.Center
+    ) { Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+}
+
+/** Gâchettes L / R de la GBA : gris, comme les autres boutons. */
+@Composable
+private fun Shoulders(m: Modifier, press: (Int, Boolean) -> Unit) {
+    Row(m, horizontalArrangement = Arrangement.SpaceBetween) {
+        Hold("L", KeyEvent.KEYCODE_BUTTON_L1, 40.dp, press, false, 110.dp, GbaGray, Color(0xFF4A4A55))
+        Hold("R", KeyEvent.KEYCODE_BUTTON_R1, 40.dp, press, false, 110.dp, GbaGray, Color(0xFF4A4A55))
+    }
+}
+
+/** Rectangle de l'image du jeu (coordonnées de la fenêtre), fourni aux boutons déplaçables. */
+private val LocalGameScreenRect = compositionLocalOf<() -> Rect?> { { null } }
+
+/**
+ * Enveloppe un contrôle tactile : en mode « édition », il se déplace au doigt.
+ * [orient] ("port" / "land") et [offsets] servent de clés au détecteur de gestes : sans cela, après un
+ * pivot, le geste gardait l'ancienne map et l'ancien « persist » et modifiait/enregistrait la
+ * disposition de l'autre orientation.
+ *
+ * Limites : le bouton reste toujours entièrement dans la fenêtre, et pendant le glisser il ne peut pas
+ * entrer dans l'image du jeu (il « bute » contre son bord).
+ */
+@Composable
+private fun Movable(
+    id: String,
+    orient: String,
+    editing: Boolean,
+    offsets: MutableMap<String, Offset>,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val currentDone by rememberUpdatedState(onDone)
+    val view = LocalView.current
+    val gameRect = LocalGameScreenRect.current
+    val margin = with(LocalDensity.current) { 4.dp.toPx() }
+    // Position et taille SANS décalage (mesurées avant le modifier offset)
+    var base by remember { mutableStateOf(Offset.Zero) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+
+    /** Ramène le décalage pour que le bouton reste dans la fenêtre. */
+    fun clampWindow(o: Offset): Offset {
+        val w = size.width.toFloat()
+        val h = size.height.toFloat()
+        if (w <= 0f || h <= 0f || view.width <= 0 || view.height <= 0) return o
+        val minX = margin - base.x
+        val maxX = view.width - margin - w - base.x
+        val minY = margin - base.y
+        val maxY = view.height - margin - h - base.y
+        return Offset(
+            if (maxX >= minX) o.x.coerceIn(minX, maxX) else o.x,
+            if (maxY >= minY) o.y.coerceIn(minY, maxY) else o.y
+        )
+    }
+
+    /** Fenêtre + interdiction d'entrer dans l'image du jeu. */
+    fun clampDrag(o: Offset): Offset {
+        val c = clampWindow(o)
+        val s = gameRect() ?: return c
+        val w = size.width.toFloat()
+        val h = size.height.toFloat()
+        if (w <= 0f || h <= 0f) return c
+        val l = base.x + c.x
+        val t = base.y + c.y
+        val r = l + w
+        val b = t + h
+        val overlaps = r > s.left && l < s.right && b > s.top && t < s.bottom
+        if (!overlaps) return c
+        // Sorties possibles : à gauche, à droite, au-dessus, en dessous de l'image (encore dans la fenêtre)
+        val minL = margin
+        val maxL = view.width - margin - w
+        val minT = margin
+        val maxT = view.height - margin - h
+        val options = ArrayList<Offset>(4)
+        if (s.left - w >= minL) options += Offset(c.x + (s.left - r), c.y)
+        if (s.right <= maxL) options += Offset(c.x + (s.right - l), c.y)
+        if (s.top - h >= minT) options += Offset(c.x, c.y + (s.top - b))
+        if (s.bottom <= maxT) options += Offset(c.x, c.y + (s.bottom - t))
+        return options.minByOrNull { abs(it.x - c.x) + abs(it.y - c.y) } ?: c
+    }
+
+    val o = clampWindow(offsets[id] ?: Offset.Zero)
+    Box(
+        modifier
+            .onGloballyPositioned { base = it.positionInRoot(); size = it.size }
+            .offset { IntOffset(o.x.roundToInt(), o.y.roundToInt()) }
+    ) {
+        content()
+        if (editing) {
+            // Calque transparent par-dessus : capte le glisser et empêche d'appuyer sur les touches
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                    .pointerInput(id, orient, offsets) {
+                        detectDragGestures(onDragEnd = { currentDone() }, onDragCancel = { currentDone() }) { change, drag ->
+                            change.consume()
+                            val cur = clampWindow(offsets[id] ?: Offset.Zero)
+                            offsets[id] = clampDrag(cur + drag)
+                        }
+                    }
+            )
+        }
+    }
+}

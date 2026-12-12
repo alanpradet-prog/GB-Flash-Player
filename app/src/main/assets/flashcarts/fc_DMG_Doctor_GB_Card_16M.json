@@ -1,0 +1,1 @@
+{"type": "DMG", "names": ["BUNG Doctor GB Card 16M"], "flash_ids": [[194, 0, 241, 0]], "voltage": 5, "flash_size": 2097152, "start_addr": 0, "first_bank": 1, "mbc": 27, "flash_commands_on_bank_1": true, "sector_size": 16384, "write_pin": "AUDIO", "chip_erase_timeout": 15, "status_register_mask": 255, "status_register_value": 128, "command_set": "BUNG_16M", "commands": {}}

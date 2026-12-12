@@ -1,0 +1,178 @@
+package fr.alanpradet.fgbxplayer.data
+
+import android.content.Context
+import java.io.File
+
+/** [save] = la save ACTIVE du jeu (celle qu'utilisent « Jouer », l'émulateur et la cartouche). */
+data class GameEntry(val name: String, val rom: File, val save: File)
+
+/** Une sauvegarde d'un jeu (un fichier .srm dans son sous-dossier). */
+data class SaveSlot(val name: String, val file: File, val exists: Boolean, val active: Boolean)
+
+/**
+ * Dossiers de l'application :
+ *  roms/                       les ROM
+ *  saves/<jeu>/<nom>.srm       un sous-dossier par jeu, plusieurs sauvegardes
+ *  saves/<jeu>/.active         nom de la save active (celle utilisée par « Jouer »)
+ *  saves/<jeu>/states/slotN.state   save states de l'émulateur (plusieurs emplacements)
+ *  system/
+ *
+ * Les anciennes saves à plat (saves/<jeu>.srm / .state) sont migrées automatiquement.
+ */
+class Library(ctx: Context) {
+    val romsDir = File(ctx.filesDir, "roms").apply { mkdirs() }
+    val savesDir = File(ctx.filesDir, "saves").apply { mkdirs() }
+    val systemDir = File(ctx.filesDir, "system").apply { mkdirs() }
+
+    private val exts = setOf("gb", "gbc", "gba")
+
+    companion object {
+        const val DEFAULT_SAVE = "Save 1"
+        const val STATE_SLOTS = 10
+        /** Extensions reconnues comme sauvegardes à l'import. */
+        val SAVE_EXTS = setOf("sav", "srm", "sa1", "ram", "dsv", "bak")
+    }
+
+    fun list(): List<GameEntry> =
+        (romsDir.listFiles() ?: emptyArray())
+            .filter { it.extension.lowercase() in exts }
+            .sortedBy { it.nameWithoutExtension.lowercase() }
+            .map { GameEntry(it.nameWithoutExtension, it, saveFile(it)) }
+
+    // ------------------------------------------------------------------ sous-dossier du jeu
+    fun gameDir(rom: File): File = File(savesDir, rom.nameWithoutExtension).apply { mkdirs() }
+
+    private fun marker(rom: File) = File(gameDir(rom), ".active")
+
+    private fun srmFiles(rom: File): List<File> =
+        (gameDir(rom).listFiles() ?: emptyArray())
+            .filter { it.isFile && it.extension.equals("srm", true) }
+            .sortedBy { it.nameWithoutExtension.lowercase() }
+
+    /** Migre les fichiers à plat d'avant (saves/<jeu>.srm et .state) vers le sous-dossier. */
+    private fun migrateLegacy(rom: File) {
+        val dir = gameDir(rom)
+        val oldSrm = File(savesDir, rom.nameWithoutExtension + ".srm")
+        if (oldSrm.isFile && srmFiles(rom).isEmpty()) moveFile(oldSrm, File(dir, "$DEFAULT_SAVE.srm"))
+        val oldState = File(savesDir, rom.nameWithoutExtension + ".state")
+        if (oldState.isFile) {
+            val target = stateFile(rom, 1)
+            if (!target.exists()) moveFile(oldState, target)
+        }
+    }
+
+    private fun moveFile(from: File, to: File) {
+        to.parentFile?.mkdirs()
+        if (!from.renameTo(to)) {
+            try { from.copyTo(to, overwrite = true); from.delete() } catch (_: Exception) {}
+        }
+    }
+
+    // ------------------------------------------------------------------ saves
+    /** Nom (sans .srm) de la save active : marqueur, sinon la plus récente, sinon « Save 1 ». */
+    fun activeSaveName(rom: File): String {
+        migrateLegacy(rom)
+        val m = marker(rom)
+        val fromMarker = if (m.isFile) runCatching { m.readText().trim() }.getOrDefault("") else ""
+        if (fromMarker.isNotBlank()) return fromMarker
+        return srmFiles(rom).maxByOrNull { it.lastModified() }?.nameWithoutExtension ?: DEFAULT_SAVE
+    }
+
+    /** Fichier de la save ACTIVE (peut ne pas exister encore). Remplace l'ancien saves/<jeu>.srm. */
+    fun saveFile(rom: File): File = File(gameDir(rom), activeSaveName(rom) + ".srm")
+
+    fun setActiveSave(rom: File, name: String) {
+        runCatching { marker(rom).writeText(name) }
+    }
+
+    /** Toutes les saves du jeu ; si la save active n'existe pas encore (nouvelle partie), elle est listée « vide ». */
+    fun saveSlots(rom: File): List<SaveSlot> {
+        val active = activeSaveName(rom)
+        val slots = srmFiles(rom).map { SaveSlot(it.nameWithoutExtension, it, true, it.nameWithoutExtension == active) }
+            .toMutableList()
+        if (slots.none { it.name == active }) {
+            slots.add(0, SaveSlot(active, File(gameDir(rom), "$active.srm"), false, true))
+        }
+        return slots
+    }
+
+    private fun safeName(raw: String): String =
+        raw.replace(Regex("[\\\\/:*?\"<>|\\u0000-\\u001F]"), "_").trim().trim('.').ifBlank { "Save" }.take(60)
+
+    private fun uniqueName(rom: File, wanted: String): String {
+        val base = safeName(wanted)
+        val taken = saveSlots(rom).map { it.name.lowercase() }.toSet()
+        if (base.lowercase() !in taken) return base
+        var i = 2
+        while ("$base ($i)".lowercase() in taken) i++
+        return "$base ($i)"
+    }
+
+    /** Ajoute une save importée au jeu (nom unique) et la rend active. */
+    fun addSave(rom: File, wantedName: String, data: ByteArray): File {
+        val name = uniqueName(rom, wantedName.substringBeforeLast('.'))
+        val f = File(gameDir(rom), "$name.srm")
+        f.writeBytes(data)
+        setActiveSave(rom, name)
+        return f
+    }
+
+    /** « Nouvelle partie » : une save vide qui devient la save active (le fichier naît au 1er enregistrement). */
+    fun newEmptySave(rom: File): String {
+        val name = uniqueName(rom, "Save ${saveSlots(rom).size + 1}")
+        setActiveSave(rom, name)
+        return name
+    }
+
+    fun deleteSave(rom: File, name: String) {
+        File(gameDir(rom), "$name.srm").delete()
+        if (activeSaveName(rom) == name) {
+            val next = srmFiles(rom).firstOrNull()?.nameWithoutExtension
+            if (next != null) setActiveSave(rom, next) else marker(rom).delete()
+        }
+    }
+
+    fun renameSave(rom: File, oldName: String, newName: String): Boolean {
+        val src = File(gameDir(rom), "$oldName.srm")
+        if (!src.isFile) return false
+        val wanted = safeName(newName)
+        if (wanted.equals(oldName, true)) return true
+        if (saveSlots(rom).any { it.name.equals(wanted, true) }) return false
+        val ok = src.renameTo(File(gameDir(rom), "$wanted.srm"))
+        if (ok && activeSaveName(rom) == oldName) setActiveSave(rom, wanted)
+        return ok
+    }
+
+    /**
+     * Retrouve le jeu auquel appartient un fichier de save d'après son nom
+     * (« Pokemon Rouge.sav » → « Pokemon Rouge.gb »). Null si aucun jeu ne correspond clairement.
+     */
+    fun matchGameForSave(fileName: String, games: List<GameEntry>): GameEntry? {
+        fun norm(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?]"), "").replace(Regex("[^a-z0-9]"), "")
+        val n = norm(fileName.substringBeforeLast('.'))
+        if (n.length < 3) return null
+        games.firstOrNull { norm(it.name) == n }?.let { return it }
+        // « Pokemon Rouge_2024-05-01 » ou « Pokemon Rouge backup » : le nom du jeu est un préfixe
+        return games.filter { norm(it.name).length >= 4 && (n.startsWith(norm(it.name)) || norm(it.name).startsWith(n)) }
+            .maxByOrNull { norm(it.name).length }
+    }
+
+    // ------------------------------------------------------------------ save states (émulateur)
+    fun statesDir(rom: File): File = File(gameDir(rom), "states").apply { mkdirs() }
+    fun stateFile(rom: File, slot: Int): File = File(statesDir(rom), "slot$slot.state")
+
+    // ------------------------------------------------------------------ suppression
+    fun delete(e: GameEntry) {
+        e.rom.delete()
+        File(savesDir, e.rom.nameWithoutExtension).deleteRecursively()
+        File(savesDir, e.rom.nameWithoutExtension + ".srm").delete()
+        File(savesDir, e.rom.nameWithoutExtension + ".state").delete()
+    }
+
+    /** Copie la sauvegarde existante avant de l'écraser (filet de sécurité). */
+    fun backupSave(f: File) {
+        if (!f.exists()) return
+        val dir = File(savesDir, "anciennes").apply { mkdirs() }
+        f.copyTo(File(dir, "${f.nameWithoutExtension}_${System.currentTimeMillis()}.srm"), overwrite = true)
+    }
+}

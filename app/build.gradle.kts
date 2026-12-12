@@ -1,0 +1,59 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "fr.alanpradet.fgbxplayer"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "fr.alanpradet.fgbxplayer"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 92
+        versionName = "0.9.2 Beta"
+        // arm64 (téléphones, Retroid…) + armeabi-v7a (Android TV 32 bits, ex. TCL). Les cœurs libretro doivent exister
+        // dans jniLibs/<abi>/ pour CHAQUE architecture listée (voir CORES_32BITS.md).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // [GB Flash Player] APK release SIGNÉ avec la même clé que les versions debug d'avant :
+            // installable directement, et les testeurs peuvent mettre à jour sans désinstaller.
+            // (Pour la version publique, on passera à une vraie clé de publication.)
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    buildFeatures { compose = true }
+    packaging {
+        jniLibs { useLegacyPackaging = true }       // LibretroDroid charge les cœurs depuis nativeLibraryDir
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.core:core-ktx:1.13.1")
+
+    // USB série (CH340 du GBxCart RW) — MIT
+    implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
+    // Moteur libretro pour Android (GPL v3) — cœurs Gambatte (GB/GBC) et mGBA (GBA)
+    // LibretroDroid 0.13.0 + correctifs audio [GB Flash Player], compilé depuis ../libretrodroid (NE PAS remettre JitPack)
+    implementation(project(":libretrodroid"))
+
+    // Chargement asynchrone des jaquettes Libretro
+    implementation("io.coil-kt:coil-compose:2.7.0")
+}
