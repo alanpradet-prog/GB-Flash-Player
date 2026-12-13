@@ -130,9 +130,11 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_gameFreak1Songs(JNIEnv *env, jclas
 	uint16_t bv = mus_find_bank_var(r, n, e.target);
 	int out[256]; int k = 0;
 	if (bv) k = mus_gamefreak1_songs(r, n, bk, nb, out, 256);
+	/* « moteur seul » par l'aiguillage de banques du jeu s'il est trouvé (irq 3), sinon le jeu tourne */
+	uint16_t st = 0, calls[8]; int dl = k > 0 ? mus_gf1_dispatch(r, n, bv, &st, calls, 8) : 0;
 	free(r);
 	if (k > 0) {
-		jint ev[9] = { e.target, e.occurrence, e.reg, e.orig_value, e.start_frame, 0, 0, bv, (jint)e.joy_off };
+		jint ev[9] = { e.target, e.occurrence, e.reg, e.orig_value, e.start_frame, dl > 0 ? st : 0, dl > 0 ? 3 : 0, bv, (jint)e.joy_off };
 		jsize elen = (*env)->GetArrayLength(env, engine);
 		(*env)->SetIntArrayRegion(env, engine, 0, elen < 9 ? elen : 9, ev);
 		jsize cap = (*env)->GetArrayLength(env, values); if (k > cap) k = cap;

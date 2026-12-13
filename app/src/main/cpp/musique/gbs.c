@@ -1463,7 +1463,7 @@ long gbs_debug_state(struct gbs* const gbs, int what) {
 
 /* [GB Flash Player] instantané complet (processeur, son, mémoire, contrôleur, vecteurs modifiés) pour rejouer
  * plusieurs fois à partir du même moment sans refaire tourner le jeu depuis l'allumage. Même instance seulement. */
-struct gbs_snap { struct gbs g; void *map; uint8_t vec[0x60]; };
+struct gbs_snap { struct gbs g; void *map; uint8_t vec[0x100]; };   /* [GB Flash Player] 0x00-0xFF : vecteurs + boucle / code du mode « moteur seul » */
 void *gbs_snapshot(struct gbs* const gbs)
 {
 	struct gbs_snap *s = malloc(sizeof *s);
@@ -1491,6 +1491,13 @@ void gbs_snapshot_free(void *snap)
 
 void gbs_set_joy_off(struct gbs* const gbs, uint32_t f) { gbs->gbhw.joy_off = f; }
 uint32_t gbs_vbl_count(struct gbs* const gbs) { return gbs->gbhw.vbl_count; }
+/* [GB Flash Player] écrit du code dans la banque 0 (copie privée de la ROM), entre 0x48 et 0xFF seulement */
+void gbs_lcd_ignore(struct gbs* const gbs) { gbs->gbhw.lcd_ignore = 1; gbs->gbhw.lcd_seen = 0; }
+int gbs_rom_patch(struct gbs* const gbs, uint16_t addr, const uint8_t *code, size_t len) {
+	if (addr < 0x48 || addr + len > 0x100 || !gbs->rom) return 0;
+	memcpy(gbs->rom + addr, code, len);
+	return 1;
+}
 void gbs_poke(struct gbs* const gbs, uint16_t addr, uint8_t v) { gbcpu_mem_put(&gbs->gbhw.gbcpu, addr, v); }
 uint8_t gbs_peek(struct gbs* const gbs, uint16_t addr) { return gbcpu_mem_get(&gbs->gbhw.gbcpu, addr); }
 void gbs_set_analysis(struct gbs* const gbs, int on) { gbs->gbhw.analysis = on; }

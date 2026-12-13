@@ -96,6 +96,8 @@ static void setup_output(struct gbs *g, struct gbs_output_buffer *ob, int16_t *b
 typedef struct {
 	const mus_engine *e; int value; int seen; int fired; int fired_frame; int frame;
 	struct gbs *g; int engine; int upd_after; uint16_t skip_target; int skip_from;
+	const uint8_t *rom;   /* banque 0 de la ROM (mode « moteur seul » Game Freak : copie de l'aiguillage) */
+	int gf1_len; uint16_t gf1_st, gf1_calls[8];   /* aiguillage trouvé (gf1_len : 0 = pas encore cherché, -1 = absent) */
 	double acc; long cnt; uint32_t hash; long frames_total; int16_t *out; long outcap, outlen;
 	double sec_acc[64]; long sec_cnt[64]; long rate;
 	unsigned chmask;      /* canaux déclenchés après le lancement du morceau (bit 0..3) */
@@ -113,8 +115,27 @@ static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 	}
 	/* essai : routine ignorée à partir d'une image (recherche de la mise à jour du son) */
 	if (c->skip_target && target == c->skip_target && c->frame >= c->skip_from) return 1;
+	/* Game Freak 1re génération (irq 3) : « moteur seul » = copie de l'aiguillage de banques (update = son adresse)
+	 * placée en 0x48 ; on y passe quand le jeu appelle une des routines de mise à jour de l'aiguillage. Le jeu ne
+	 * tourne plus derrière : plus de ralentissement quand il change d'écran (écran éteint), plus de bruitages. */
+	if (c->e->irq == 3 && c->e->update && c->fired && !c->engine && c->rom && target >= 0x4000) {
+		if (c->gf1_len == 0) {
+			int l = mus_gf1_dispatch(c->rom, 0x4000, c->e->bank_var, &c->gf1_st, c->gf1_calls, 8);
+			c->gf1_len = l > 0 && c->gf1_st == c->e->update ? l : -1;
+		}
+		int len = c->gf1_len;
+		int hit = 0; for (int k = 0; k < 8; k++) if (len > 0 && c->gf1_calls[k] == target) hit = 1;
+		if (len > 0 && hit && ++c->upd_after >= 2 && len + 1 <= 0x100 - 0x48) {
+			uint8_t code[0xB8]; memcpy(code, c->rom + c->gf1_st, len); code[len] = 0xC9;   /* ret */
+			if (gbs_rom_patch(c->g, 0x48, code, len + 1)) {
+				gbs_engine_mode(c->g, 0x48, 0);
+				c->engine = 1;
+			}
+			return 0;
+		}
+	}
 	/* mode « moteur seul » dès l'image qui suit le lancement du morceau */
-	if (c->e->update && c->fired && !c->engine && target == c->e->update && ++c->upd_after >= 2) {
+	if (c->e->update && c->e->irq != 3 && c->fired && !c->engine && target == c->e->update && ++c->upd_after >= 2) {
 		gbs_engine_mode(c->g, target, c->e->irq);
 		c->engine = 1;
 		return 0;
@@ -132,6 +153,9 @@ static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 			}
 		}
 		c->fired = 1; c->fired_frame = c->frame;
+		/* le jeu continue derrière la musique : ses changements d'écran (écran éteint) ne doivent plus couper
+		 * l'interruption qui fait avancer la musique (sinon petits ralentissements) */
+		if (!c->e->update) gbs_lcd_ignore(c->g);
 		return 0;
 	}
 	return 1;                                    /* appels suivants : ignorés (le morceau continue) */
@@ -182,6 +206,7 @@ static double fp_in(const uint8_t *a, const uint8_t *b) {
 typedef struct {
 	struct gbs *g; void *snap; int snap_frame; int seen0; const mus_engine *e;
 	struct gbs_output_buffer ob; int16_t buf[4096];
+	const uint8_t *rom;
 } hj_session;
 typedef struct { uint16_t target; int seen; } pre_ctx;
 static int pre_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
@@ -195,7 +220,7 @@ static void hj_session_close(hj_session *s) {
 static hj_session *hj_session_open(const uint8_t *rom, size_t romsize, const char *tmpdir, const mus_engine *e) {
 	hj_session *s = calloc(1, sizeof *s);
 	if (!s) return NULL;
-	s->e = e;
+	s->e = e; s->rom = rom;
 	s->g = open_game(rom, romsize, tmpdir);
 	if (!s->g) { free(s); return NULL; }
 	s->ob.data = s->buf; s->ob.bytes = sizeof s->buf; s->ob.pos = 0;
@@ -221,7 +246,7 @@ static hj_session *hj_session_open(const uint8_t *rom, size_t romsize, const cha
 static int hj_session_measure(hj_session *s, int value, int seconds, double *sec_rms, uint32_t *hash) {
 	const mus_engine *e = s->e;
 	gbs_restore(s->g, s->snap);
-	hj_ctx c; memset(&c, 0, sizeof c); c.e = e; c.value = value; c.rate = RATE_ANALYSE; c.g = s->g; c.seen = s->seen0;
+	hj_ctx c; memset(&c, 0, sizeof c); c.e = e; c.value = value; c.rate = RATE_ANALYSE; c.g = s->g; c.seen = s->seen0; c.rom = s->rom;
 	s->ob.pos = 0;
 	gbs_set_sound_callback(s->g, hj_sound, &c);
 	gbs_set_call_hook(s->g, hj_hook, &c);
@@ -528,6 +553,47 @@ int mus_gamefreak1_songs(const uint8_t *rom, size_t romsize, const int *banks, i
 
 /* Adresse de la variable « banque de sons » : juste avant la fonction qui joue un son, le jeu écrit la banque dans
  * deux octets qui se suivent (ld [X],a ; ld [X+1],a). On la cherche dans le code, rien n'est écrit en dur. */
+/*
+ * Aiguillage de l'interruption vblank des moteurs Game Freak 1re génération : « ld a,[banque] ; ldh [..],a ;
+ * ld [2000],a ; cp 2 ; jr nz ; call Audio1_UpdateMusic ; ... ». On le cherche dans la banque 0 (il lit la variable
+ * de banque trouvée avant) et on renvoie sa longueur (jusqu'après le dernier appel), et les routines appelées.
+ */
+int mus_gf1_dispatch(const uint8_t *rom, size_t romsize, uint16_t bank_var, uint16_t *start, uint16_t *calls, int maxcalls) {
+	if (!bank_var || romsize < 0x4000) return 0;
+	for (int i = 0x100; i + 16 < 0x4000; i++) {
+		if (rom[i] != 0xFA || rom[i + 1] != (bank_var & 0xFF) || rom[i + 2] != (bank_var >> 8)) continue;
+		/* ld [2000],a dans les 6 octets qui suivent, puis un « cp » */
+		int j = i + 3, okmbc = 0;
+		while (j < i + 9) {
+			if (rom[j] == 0xEA && rom[j + 1] == 0x00 && (rom[j + 2] == 0x20 || rom[j + 2] == 0x21)) { okmbc = 1; j += 3; break; }
+			if (rom[j] == 0xE0) { j += 2; continue; }
+			break;
+		}
+		if (!okmbc || rom[j] != 0xFE) continue;
+		int p = j, end = j, ncalls = 0, maxtarget = 0, lastcall = 0;
+		while (p < i + 120) {
+			uint8_t op = rom[p];
+			if (op == 0xFE) { p += 2; }
+			else if (op == 0x20 || op == 0x28 || op == 0x18) { int t = p + 2 + (int8_t)rom[p + 1]; if (t > maxtarget) maxtarget = t; p += 2; }
+			else if (op == 0xCD) {
+				uint16_t t = rom[p + 1] | (rom[p + 2] << 8);
+				if (t < 0x4000) break;
+				if (ncalls < maxcalls) calls[ncalls] = t;
+				ncalls++; p += 3; lastcall = p;
+			}
+			else if (op == 0x78 || op == 0x79) { p += 1; }   /* ld a,b / ld a,c */
+			else break;
+			end = p;
+		}
+		if (ncalls < 2 || lastcall == 0) continue;
+		if (maxtarget > lastcall) continue;            /* un saut sort de l'aiguillage : pas celui-ci */
+		*start = (uint16_t)i;
+		(void)end;
+		return lastcall - i;
+	}
+	return 0;
+}
+
 uint16_t mus_find_bank_var(const uint8_t *rom, size_t romsize, uint16_t target) {
 	if (target >= 0x4000 || target >= romsize) return 0;
 	int from = target > 48 ? target - 48 : 0;
@@ -570,6 +636,7 @@ int mus_list_values(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 /* ---------------------------------------------------------------- lecture */
 struct mus_player {
 	struct gbs *g; hj_ctx c; struct gbs_output_buffer ob; int16_t tmp[8192];
+	uint8_t bank0[0x4000];   /* copie de la banque 0 (la ROM passée à l'ouverture est libérée ensuite) */
 	int16_t *pend; long npend, cappend; long rate; mus_engine e;
 };
 static void pl_sound(struct gbs *g, struct gbs_output_buffer *b, void *priv) {
@@ -590,6 +657,7 @@ mus_player *mus_player_open(const uint8_t *rom, size_t romsize, const char *tmpd
 	p->g = open_game(rom, romsize, tmpdir);
 	if (!p->g) { free(p); return NULL; }
 	memset(&p->c, 0, sizeof p->c); p->c.e = &p->e; p->c.value = value; p->c.g = p->g;
+	memcpy(p->bank0, rom, romsize < 0x4000 ? romsize : 0x4000); p->c.rom = p->bank0;
 	setup_output(p->g, &p->ob, p->tmp, sizeof p->tmp, rate, pl_sound, p);
 	gbs_set_call_hook(p->g, hj_hook, &p->c);
 	gbs_init(p->g, 0); gbs_boot_regs(p->g); gbs_set_joy_off(p->g, e->joy_off);

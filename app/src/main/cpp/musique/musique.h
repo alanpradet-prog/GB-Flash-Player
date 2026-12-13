@@ -39,6 +39,8 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
  * (méthode de GB2MID, © turboboy215, GPL v3) et renvoie les musiques : (banque << 8) | numéro. */
 int mus_gamefreak1_songs(const uint8_t *rom, size_t romsize, const int *banks, int nbanks, int *values, int max);
 /* Variable RAM de la banque de sons, trouvée dans le code juste avant [target] (0 = pas trouvée). */
+/* Aiguillage vblank Game Freak 1re génération (voir musique.c) : longueur, 0 = pas trouvé. */
+int mus_gf1_dispatch(const uint8_t *rom, size_t romsize, uint16_t bank_var, uint16_t *start, uint16_t *calls, int maxcalls);
 uint16_t mus_find_bank_var(const uint8_t *rom, size_t romsize, uint16_t target);
 /* Liste des morceaux à partir de numéros connus (au lieu de les essayer tous). */
 int mus_list_values(const uint8_t *rom, size_t romsize, const char *tmpdir, const mus_engine *e, const int *values, int nvalues,

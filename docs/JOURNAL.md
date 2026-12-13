@@ -279,3 +279,12 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Pokémon Heart & Soul : 0 → 342 musiques ; Éclat Pourpre : 8 bruitages → 91 musiques. Écoute de la liste sur
   4 cœurs à basse fréquence (Heart & Soul 48 s → 18 s sur PC). **Lecteur** : petits ralentissements et
   grésillements = réserve audio trop courte (~90 ms) → 0,5 s, remplie avant de démarrer, fil en priorité audio.
+- 13/12 8 h 10 : **petits ralentissements / grésillements à la lecture** (après la réserve audio de 0,5 s). Mesures
+  PC : rendu 80 à 140 fois plus rapide que le temps réel, aucune saturation → pas le calcul. Cause trouvée côté
+  émulation : pour Pokémon 1re génération, le JEU tournait derrière la musique (écran titre / intro en boucle) ;
+  ses changements d'écran éteignent l'écran → plus d'interruption vblank → la musique s'arrêtait ~0,1 s (2 fois
+  en 2 min sur Bleu). Correctifs : (1) **« moteur seul » Game Freak** : on recopie l'aiguillage de banques de
+  l'interruption du jeu (ld a,[banque] ; ld [2000],a ; cp ; call Audio1/2/3_UpdateMusic) en 0x48 et on n'exécute
+  plus que lui à chaque vblank (trouvé dans Bleu, Rouge, Rouge modifié ; Jaune garde l'ancien mode) ; (2) quand
+  le jeu doit continuer derrière (pas de routine de mise à jour trouvée), le vblank n'est plus coupé écran éteint
+  une fois la musique lancée. Instantanés : vecteurs 0x00-0xFF sauvegardés. ALGO 7.

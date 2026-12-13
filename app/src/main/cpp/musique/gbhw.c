@@ -356,7 +356,7 @@ static void io_put(void *priv, uint32_t addr, uint8_t val)
 	}
 	/* [GB Flash Player] 0xFF7F n'existe pas : il ne doit pas écraser IE (rangé en interne à la même case 0x7f) */
 	if (addr == 0xff7f) return;
-	if (addr == 0xff40) gbhw->lcd_seen = 1;
+	if (addr == 0xff40 && !gbhw->lcd_ignore) gbhw->lcd_seen = 1;
 	gbhw->ioregs[addr & GBHW_IOREGS_MASK] = val;
 	DPRINTF(" ([0x%04x]=%02x) ", addr, val);
 	switch (addr) {
@@ -1128,7 +1128,7 @@ void gbhw_init(struct gbhw* const gbhw)
 	gbcpu_init(&gbhw->gbcpu);
 	/* [GB Flash Player] état CGB remis à zéro */
 	memset(gbhw->wram_x, 0, sizeof(gbhw->wram_x)); memset(gbhw->vram, 0, sizeof(gbhw->vram)); memset(gbhw->oam, 0, sizeof(gbhw->oam));
-	gbhw->svbk = 1; gbhw->vbk = 0; gbhw->key1 = 0; gbhw->lcd_seen = 0; gbhw->vbl_count = 0;
+	gbhw->svbk = 1; gbhw->vbk = 0; gbhw->key1 = 0; gbhw->lcd_seen = 0; gbhw->lcd_ignore = 0; gbhw->vbl_count = 0;
 	gbcpu_add_mem(&gbhw->gbcpu, 0x80, 0x9f, vram_put, vram_get, gbhw);
 	gbcpu_add_mem(&gbhw->gbcpu, 0xc0, 0xfe, intram_put, intram_get, gbhw);
 	gbcpu_add_mem(&gbhw->gbcpu, 0xff, 0xff, io_put, io_get, gbhw);

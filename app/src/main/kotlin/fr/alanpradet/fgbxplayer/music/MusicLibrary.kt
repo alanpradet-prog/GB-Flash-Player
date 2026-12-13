@@ -29,7 +29,7 @@ data class ScanState(val phase: String, val percent: Int)
  */
 object MusicLibrary {
     /** Version de l'algorithme : une nouvelle version relance la recherche des jeux déjà analysés. */
-    private const val ALGO = 6
+    private const val ALGO = 7
     /** Méthode de recherche des titres (2 : correspondance par numéro de morceau, titres des Pokémon GBA). */
     private const val TITLES_VER = 2
     /** Durée de chaque mesure pendant la liste des morceaux (secondes). */
