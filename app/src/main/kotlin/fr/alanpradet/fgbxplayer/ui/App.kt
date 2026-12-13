@@ -1612,8 +1612,13 @@ private fun HeaderLogo(height: androidx.compose.ui.unit.Dp) {
 private fun PanelHeader(connected: Boolean, deviceLabel: String, busy: Boolean, onEject: () -> Unit, onConnect: () -> Unit, wide: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         HeaderLogo(if (wide) 40.dp else 38.dp)
+        val compactTitle = !wide && isGBrewTheme()
         Text(
-            "GB Flash Player", fontFamily = PixelFont, fontSize = if (wide) 17.sp else 15.sp, maxLines = 1,
+            if (compactTitle) "GB Flash\nPlayer" else "GB Flash Player",
+            fontFamily = PixelFont,
+            fontSize = if (wide) 17.sp else if (compactTitle) 12.sp else 15.sp,
+            lineHeight = if (compactTitle) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+            maxLines = if (compactTitle) 2 else 1,
             color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f)
         )
         val shape = RoundedCornerShape(6.dp)
