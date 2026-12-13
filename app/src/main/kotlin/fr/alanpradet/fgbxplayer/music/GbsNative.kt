@@ -36,4 +36,7 @@ object GbsNative {
     @JvmStatic external fun render(handle: Long, buf: ShortArray, frames: Int): Int
 
     @JvmStatic external fun close(handle: Long)
+
+    /** Diagnostic : coupe des canaux du morceau en cours (bit 0 = carré 1, 1 = carré 2, 2 = onde, 3 = bruit). */
+    @JvmStatic external fun mute(handle: Long, mask: Int)
 }

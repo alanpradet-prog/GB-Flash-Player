@@ -42,6 +42,11 @@ object MusicPlayer {
     /** Réserve audio d'avance (images stéréo) : ~0,5 s. */
     private const val BUFFER_FRAMES = RATE / 2
 
+    /** Diagnostic : canaux coupés (bit 0 = carré 1, 1 = carré 2, 2 = onde, 3 = bruit ; Game Boy seulement). */
+    val muted = MutableStateFlow(0)
+    /** Diagnostic : moteur et état de la lecture en cours (mis à jour chaque seconde). */
+    val status = MutableStateFlow("")
+
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
@@ -136,6 +141,7 @@ object MusicPlayer {
         thread = null
         abandonFocus()
         _state.value = if (keepQueue) _state.value.copy(playing = false, positionSec = 0) else PlayerState()
+        if (!keepQueue) { muted.value = 0; status.value = "" }   // diagnostic : on repart avec tous les canaux
     }
 
     private fun startTrack() {
@@ -170,10 +176,29 @@ object MusicPlayer {
         if (handle == 0L && source == null) { if (gen == generation) next(auto = true); return }
         // routes « générique » de Smalink : touches simulées et départ au début du morceau trouvé
         val keyed = source is music.RomAudio && (rt.startsWith("APU/") || rt == "CALL")
-        fun render(b: ShortArray): Int = when {
+        fun renderRaw(b: ShortArray): Int = when {
             source == null -> if (gba) GbaNative.render(handle, b, CHUNK) else GbsNative.render(handle, b, CHUNK)
             keyed -> if ((source as music.RomAudio).readKeys(b, direct!!.second.keys((source.elapsedMs() * 16 / 1000).toInt()))) CHUNK else 0
             else -> if (source.read(b)) CHUNK else 0
+        }
+        var appliedMute = -1
+        fun render(b: ShortArray): Int {
+            val mask = muted.value
+            if (mask != appliedMute) {
+                appliedMute = mask
+                try { if (source != null) source.setMuted(mask) else if (!gba) GbsNative.mute(handle, mask) } catch (_: Exception) {}
+            }
+            return renderRaw(b)
+        }
+        val engineLabel = when {
+            source != null -> "Smalink · " + rt
+            gba -> "agbplay · MP2K (libgbfpgba)"
+            else -> "gbsplay · Alan · moteur " + eng.joinToString(",")
+        }
+        fun describe(sec: Long, heard: Boolean) {
+            status.value = engineLabel + " · morceau " + track.value +
+                (if (track.params.isNotEmpty()) " " + track.params else "") + " · " + sec + " s · son " + (if (heard) "oui" else "non") +
+                (source?.let { " · " + try { it.status() } catch (_: Exception) { "?" } } ?: "")
         }
         if (keyed) {
             val skip = ShortArray(CHUNK * 2)
@@ -225,6 +250,8 @@ object MusicPlayer {
                 var peak = 0
                 for (i in 0 until n * 2) { val a = kotlin.math.abs(buf[i].toInt()); if (a > peak) peak = a }
                 if (peak > 600) { heard = true; silent = 0 } else silent += n
+                if (muted.value != 0) silent = 0   // canaux coupés (diagnostic) : pas de « fin » sur un silence voulu
+                if (frames % RATE < n) describe(frames / RATE, heard)
                 if (heard && silent > RATE * 2L && (track.jingle || !loopForever)) { ended = true; break }
                 at.write(buf, 0, n * 2)
                 frames += n

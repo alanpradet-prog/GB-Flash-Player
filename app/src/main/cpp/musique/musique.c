@@ -675,6 +675,7 @@ long mus_player_render(mus_player *p, int16_t *buf, long frames) {
 	p->npend -= n;
 	return n;
 }
+void mus_player_mute(mus_player *p, int mask) { if (p && p->g) gbs_set_mute(p->g, mask); }
 void mus_player_close(mus_player *p) {
 	if (!p) return;
 	if (p->g) gbs_close(p->g);

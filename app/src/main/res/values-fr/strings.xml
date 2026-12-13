@@ -392,4 +392,11 @@
     <string name="engine_auto">Automatique (conseillé)</string>
     <string name="engine_smalink">Moteurs de Smalink (dédiés, puis recherche SameBoy)</string>
     <string name="engine_alan">Moteur d\'Alan (recherche automatique)</string>
+    <string name="diag_title">Diagnostic</string>
+    <string name="diag_channels">Canaux (toucher pour couper / remettre)</string>
+    <string name="diag_channels_gba">Couper les canaux n\'est pas disponible pour les jeux GBA.</string>
+    <string name="diag_ch1">Carré 1</string>
+    <string name="diag_ch2">Carré 2</string>
+    <string name="diag_ch3">Onde</string>
+    <string name="diag_ch4">Bruit</string>
 </resources>

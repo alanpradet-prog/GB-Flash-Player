@@ -336,3 +336,9 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - 13/12 9 h 20 : retour de Smalink — notre moteur gâche DuckTales 2 (Make Software). En Automatique, les moteurs son
   de la liste SMALINK_FIRST (base GB2MID ; pour l'instant Make_Software) passent d'abord par sa recherche SameBoy,
   puis par la nôtre si elle ne trouve rien. Liste à compléter avec ses retours.
+- 13/12 9 h 40 : **Diagnostic** (idée de Smalink) : bouton (icône onde) dans l'en-tête de la bande-son → fenêtre
+  avec appareil, jeu, SHA-1, choix du moteur, moteur utilisé (Smalink · route / gbsplay · Alan · paramètres /
+  agbplay), nombre de morceaux, morceau en cours et état du lecteur (mis à jour chaque seconde) ; **4 canaux à couper**
+  (carré 1, carré 2, onde, bruit — Game Boy ; pas en GBA) ; **Copier**, **Partager** (Discord, mail… via Android)
+  et **Exporter** (fichier .txt). Canaux : `mus_player_mute` / `GbsNative.mute` pour notre moteur,
+  `AudioSource.setMuted` pour ceux de Smalink. Textes fr/en.

@@ -163,3 +163,11 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_listValues(JNIEnv *env, jclass cla
 	free(t);
 	return k;
 }
+
+/* Diagnostic : canaux coupés (bit 0 = carré 1 … bit 3 = bruit). */
+JNIEXPORT void JNICALL
+Java_fr_alanpradet_fgbxplayer_music_GbsNative_mute(JNIEnv *env, jclass clazz, jlong handle, jint mask) {
+	(void)env; (void)clazz;
+	mus_player *pl = (mus_player *)(intptr_t)handle;
+	if (pl) mus_player_mute(pl, mask);
+}

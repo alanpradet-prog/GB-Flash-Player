@@ -1492,6 +1492,8 @@ void gbs_snapshot_free(void *snap)
 void gbs_set_joy_off(struct gbs* const gbs, uint32_t f) { gbs->gbhw.joy_off = f; }
 uint32_t gbs_vbl_count(struct gbs* const gbs) { return gbs->gbhw.vbl_count; }
 /* [GB Flash Player] écrit du code dans la banque 0 (copie privée de la ROM), entre 0x48 et 0xFF seulement */
+/* [GB Flash Player] canaux coupés (bit 0 = carré 1 … bit 3 = bruit) : diagnostic */
+void gbs_set_mute(struct gbs* const gbs, int mask) { for (int i = 0; i < 4; i++) gbs->gbhw.ch[i].mute = (mask >> i) & 1; }
 void gbs_lcd_ignore(struct gbs* const gbs) { gbs->gbhw.lcd_ignore = 1; gbs->gbhw.lcd_seen = 0; }
 int gbs_rom_patch(struct gbs* const gbs, uint16_t addr, const uint8_t *code, size_t len) {
 	if (addr < 0x48 || addr + len > 0x100 || !gbs->rom) return 0;

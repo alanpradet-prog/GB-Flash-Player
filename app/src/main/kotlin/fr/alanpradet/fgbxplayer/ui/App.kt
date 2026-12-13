@@ -740,6 +740,7 @@ private val IconRepeat by lazy {
 }
 private val IconVolume by lazy { strokeIcon("Volume", "M4 9v6h4l5 4V5L8 9z", "M16 9a4 4 0 0 1 0 6") }
 private val IconBack by lazy { strokeIcon("Back", "M15 5l-7 7 7 7") }
+private val IconDiag by lazy { strokeIcon("Diag", "M3 12h4l3-7 4 14 3-7h4") }
 
 /** Titre affiché d'un jeu (nom perso, base, ou fichier). */
 @Composable
@@ -1083,6 +1084,96 @@ private fun MusicGamesPicker(
 }
 
 /**
+ * Diagnostic de la bande-son (idée de Smalink) : moteur utilisé, état de la lecture, canaux à couper un par un,
+ * et le texte à copier, partager (Discord, mail…) ou exporter dans un fichier.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?, music: fr.alanpradet.fgbxplayer.music.GameMusic?,
+                                  onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val ML = fr.alanpradet.fgbxplayer.music.MusicLibrary
+    val MP = fr.alanpradet.fgbxplayer.music.MusicPlayer
+    val player by MP.state.collectAsStateWithLifecycle()
+    val status by MP.status.collectAsStateWithLifecycle()
+    val mask by MP.muted.collectAsStateWithLifecycle()
+    val scans by ML.scans.collectAsStateWithLifecycle()
+    val gba = entry.rom.extension.equals("gba", true)
+    val choice = remember(key) { if (key == null) null else ML.choiceOf(ctx, key) }
+    val text = remember(music, player.current, status, mask, scans, choice) {
+        val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
+        val m = music
+        buildString {
+            appendLine("GB Flash Player $version — diagnostic musique")
+            appendLine("Appareil : ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
+            appendLine("Jeu : $title")
+            appendLine("Fichier : ${entry.rom.name} (${entry.rom.length()} octets)")
+            appendLine("SHA-1 : ${key ?: "?"}")
+            appendLine("Choix du moteur : ${choice ?: "?"}")
+            key?.let { k -> scans[k]?.let { appendLine("Recherche en cours : ${it.phase} ${it.percent} %") } }
+            when {
+                m == null -> appendLine("Bande-son : pas encore cherchée")
+                !m.found -> appendLine("Bande-son : aucun morceau trouvé (moteur ${m.engine.joinToString(",")})")
+                else -> {
+                    val eng = when {
+                        m.route.isNotEmpty() -> "Smalink · ${m.route}"
+                        m.engine.firstOrNull() == fr.alanpradet.fgbxplayer.music.MusicLibrary.ENGINE_GBA -> "agbplay · MP2K"
+                        else -> "gbsplay · Alan · ${m.engine.joinToString(",")}"
+                    }
+                    appendLine("Moteur : $eng")
+                    appendLine("Morceaux : ${m.tracks.size} (jingles : ${m.tracks.count { it.jingle }})")
+                }
+            }
+            player.current?.let { t ->
+                appendLine("En lecture : ${t.number}. ${t.name} (n° ${t.value}${if (t.params.isNotEmpty()) " " + t.params else ""})")
+                appendLine("Lecteur : $status")
+            }
+            appendLine("Canaux coupés : " + if (mask == 0) "aucun" else (0..3).filter { (mask shr it) and 1 == 1 }.joinToString(",") { "${it + 1}" })
+        }
+    }
+    val export = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri -> if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } } catch (_: Exception) {} }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(tr(R.string.diag_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Text(tr(R.string.diag_channels), fontWeight = FontWeight.SemiBold)
+                if (gba) Text(tr(R.string.diag_channels_gba), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(R.string.diag_ch1, R.string.diag_ch2, R.string.diag_ch3, R.string.diag_ch4).forEachIndexed { i, label ->
+                        val on = (mask shr i) and 1 == 0
+                        FilterChip(selected = on, onClick = { MP.muted.value = mask xor (1 shl i) },
+                            label = { Text(tr(label)) }, modifier = Modifier.tvFocusGlow(8.dp))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("GB Flash Player diagnostic", text))
+                    }, modifier = Modifier.tvFocusGlow(7.dp)) { Text(tr(R.string.common_copy)) }
+                    OutlinedButton(onClick = {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, "GB Flash Player — diagnostic musique ($title)")
+                            putExtra(android.content.Intent.EXTRA_TEXT, text)
+                        }
+                        try { ctx.startActivity(android.content.Intent.createChooser(send, tr(R.string.common_share))) } catch (_: Exception) {}
+                    }, modifier = Modifier.tvFocusGlow(7.dp)) { Text(tr(R.string.common_share)) }
+                    OutlinedButton(onClick = {
+                        val safe = title.replace(Regex("[^A-Za-z0-9 ._-]"), "").trim().ifBlank { "jeu" }
+                        try { export.launch("Diagnostic musique - $safe.txt") } catch (_: Exception) {}
+                    }, modifier = Modifier.tvFocusGlow(7.dp)) { Text(tr(R.string.common_export)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_close)) } }
+    )
+}
+
+/**
  * Réinitialiser la bande-son d'un jeu : efface ce qui a été trouvé (pistes, titres, noms donnés) ; la recherche
  * recommence à la prochaine ouverture du jeu dans Musique.
  */
@@ -1190,6 +1281,8 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
     var renameTrack by remember { mutableStateOf<fr.alanpradet.fgbxplayer.music.MusicTrack?>(null) }
     // Appui long sur la jaquette : réinitialiser puis relancer la recherche tout de suite
     var askReset by remember { mutableStateOf(false) }
+    var showDiag by remember { mutableStateOf(false) }
+    if (showDiag) MusicDiagnosticDialog(entry, title, key, music) { showDiag = false }
     // Liste prête (fin de la recherche ou ouverture) : la sélection va sur la 1re piste, pas sur la barre du bas
     val firstTrack = remember { FocusRequester() }
     LaunchedEffect(music?.key, music?.found, music?.tracks?.size) {
@@ -1241,6 +1334,13 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                 Text(tr(R.string.soundtrack_from_copy), fontSize = if (landscape) 13.sp else 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            // Diagnostic (moteur, état de la lecture, canaux, partager / exporter)
+            val ds = RoundedCornerShape(6.dp)
+            Box(
+                Modifier.size(36.dp).tvFocusGlow(6.dp).clip(ds).background(glassColor()).border(glassBorder(), ds)
+                    .clickable { showDiag = true },
+                contentAlignment = Alignment.Center
+            ) { Icon(IconDiag, contentDescription = tr(R.string.diag_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
             if (landscape && m?.found == true) {
                 // Télé : Aléatoire (carré verre 46) + Tout lire (pilule orange 46)
                 val ss = RoundedCornerShape(7.dp)

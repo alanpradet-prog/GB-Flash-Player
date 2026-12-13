@@ -51,5 +51,7 @@ typedef struct mus_player mus_player;
 mus_player *mus_player_open(const uint8_t *rom, size_t romsize, const char *tmpdir, const mus_engine *e, int value, long rate);
 /* Remplit buf de frames trames stéréo (int16 entrelacé). Retourne le nombre de trames écrites. */
 long mus_player_render(mus_player *p, int16_t *buf, long frames);
+/* Diagnostic : coupe des canaux (bit 0 = carré 1, 1 = carré 2, 2 = onde, 3 = bruit). */
+void mus_player_mute(mus_player *p, int mask);
 void mus_player_close(mus_player *p);
 #endif
