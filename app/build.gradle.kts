@@ -32,6 +32,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // [GB Flash Player] L'analyse « lint » de la compilation release plante sur MusicLibrary.kt (bogue de lint
+    // lui-même : « Unexpected owner function: null », pas une erreur du code) : elle ne bloque plus la compilation.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     // [GB Flash Player] Moteur de musique des jeux (gbsplay modifié + recherche automatique), en C (onglet Musique)
     externalNativeBuild {
         cmake {

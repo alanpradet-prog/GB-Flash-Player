@@ -329,3 +329,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Diagnostics). Ajout du **choix du moteur par jeu** dans la fenêtre de l'appui long (Réinitialiser) : Automatique /
   Moteurs de Smalink (dédiés puis SameBoy, sans les nôtres) / Moteur d'Alan (sans ceux de Smalink). Choix retenu
   pour le jeu (préférences « musique_moteur »), même après une réinitialisation. Textes fr/en.
+- 13/12 9 h 10 : compilation release bloquée par un **plantage de lint** sur MusicLibrary.kt (« Unexpected owner
+  function: null », bogue de l'analyseur Kotlin de lint, pas du code) → `lint { checkReleaseBuilds = false ;
+  abortOnError = false }`. Correction aussi d'une erreur de mon dernier envoi (enum utilisé comme valeur dans la
+  fenêtre Réinitialiser).

@@ -1092,9 +1092,8 @@ private fun ResetSoundtrackDialog(g: GameEntry, onDone: (Boolean) -> Unit) {
     val ML = fr.alanpradet.fgbxplayer.music.MusicLibrary
     val title = rememberGameTitle(g)
     val scope = rememberCoroutineScope()
-    val EC = fr.alanpradet.fgbxplayer.music.EngineChoice
     // moteur à utiliser pour la prochaine recherche (retenu pour ce jeu)
-    var choice by remember { mutableStateOf(EC.AUTO) }
+    var choice by remember { mutableStateOf(fr.alanpradet.fgbxplayer.music.EngineChoice.AUTO) }
     LaunchedEffect(g.rom.absolutePath) {
         choice = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ML.choiceOf(ctx, ML.keyCached(g.rom)) }
     }
@@ -1105,7 +1104,7 @@ private fun ResetSoundtrackDialog(g: GameEntry, onDone: (Boolean) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr(R.string.reset_soundtrack_text, title))
                 Text(tr(R.string.engine_choice_title), fontWeight = FontWeight.SemiBold)
-                listOf(EC.AUTO to R.string.engine_auto, EC.SMALINK to R.string.engine_smalink, EC.ALAN to R.string.engine_alan)
+                listOf(fr.alanpradet.fgbxplayer.music.EngineChoice.AUTO to R.string.engine_auto, fr.alanpradet.fgbxplayer.music.EngineChoice.SMALINK to R.string.engine_smalink, fr.alanpradet.fgbxplayer.music.EngineChoice.ALAN to R.string.engine_alan)
                     .forEach { (c, label) ->
                         val sel = choice == c
                         val shape = RoundedCornerShape(6.dp)
