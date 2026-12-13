@@ -242,7 +242,6 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="music_scan_explain">L\'appli fait tourner le jeu pour trouver ses morceaux. Cela se fait une seule fois par jeu (une à quelques minutes selon le jeu et l\'appareil).</string>
     <string name="music_search_cancelled">Recherche annulée.</string>
     <string name="music_searching">Recherche…</string>
-    <string name="music_tab_all">Tout</string>
     <string name="music_tab_jingles">Jingles</string>
     <string name="music_tab_songs">Musiques</string>
     <string name="music_to_discover">À découvrir</string>
@@ -278,7 +277,6 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="pick_rom_none_type">Aucune ROM de ce type dans la bibliothèque.</string>
     <string name="pick_rom_title">Choisir la ROM à flasher</string>
 
-    <string name="play_all">Tout lire</string>
     <string name="play_from_cart">Jouer depuis la cartouche</string>
 
     <string name="player_next">Suivant</string>
@@ -361,8 +359,6 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
 
     <string name="soon">" (bientôt)"</string>
 
-    <string name="soundtrack">Bande-son</string>
-    <string name="soundtrack_from_copy">Jouée depuis ta copie de la cartouche</string>
 
     <string name="tab_home">Accueil</string>
     <string name="tab_library">Bibliothèque</string>

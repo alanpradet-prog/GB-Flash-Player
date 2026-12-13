@@ -517,4 +517,11 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   grille de la Bibliothèque. **Jukebox** : plus de titre ni de nombre sous les pochettes (juste la pochette), ce qui
   supprime aussi le glissement en descendant d'une rangée. **Diagnostic** en portrait selon la maquette
   (lignes, 4 canaux égaux, moteur pleine largeur, 3 boutons égaux, note « toujours en français »).
+- 13/12 12 h 15 : maquettes validées → codées. **Liste de la Bibliothèque V3** : jaquette agrandie dans le rectangle
+  (télé 76, paysage 64, portrait 72), titre / console / ROM · save sur 3 lignes, « Jouer » + ⋮ à droite (télé) ou ▶
+  rond + ⋮ (téléphone), 2 colonnes en télé et en paysage. **Page d'un jeu dans le Jukebox** (maquettes « barre de
+  musique ») : en-tête retour / jaquette / console / titre / « N morceaux · moteur » / Aléatoire / Diagnostic,
+  pilules « Musiques · N » et « Jingles · N », morceaux en cartes « verre » (2 colonnes télé et paysage), fondu.
+  Retirés car absents des maquettes : « Tout lire », l'onglet « Tout », la ligne « Jouée depuis ta copie… »
+  (chaînes supprimées). La variante « carte gardée » n'est pas codée.
 

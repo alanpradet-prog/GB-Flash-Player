@@ -243,7 +243,6 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="music_scan_explain">The app runs the game to find its songs. This is done only once per game (one to a few minutes depending on the game and the device).</string>
     <string name="music_search_cancelled">Search cancelled.</string>
     <string name="music_searching">Searching…</string>
-    <string name="music_tab_all">All</string>
     <string name="music_tab_jingles">Jingles</string>
     <string name="music_tab_songs">Songs</string>
     <string name="music_to_discover">To discover</string>
@@ -279,7 +278,6 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="pick_rom_none_type">No ROM of this type in the library.</string>
     <string name="pick_rom_title">Choose the ROM to flash</string>
 
-    <string name="play_all">Play all</string>
     <string name="play_from_cart">Play from the cartridge</string>
 
     <string name="player_next">Next</string>
@@ -362,8 +360,6 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
 
     <string name="soon">" (coming soon)"</string>
 
-    <string name="soundtrack">Soundtrack</string>
-    <string name="soundtrack_from_copy">Played from your copy of the cartridge</string>
 
     <string name="tab_home">Home</string>
     <string name="tab_library">Library</string>

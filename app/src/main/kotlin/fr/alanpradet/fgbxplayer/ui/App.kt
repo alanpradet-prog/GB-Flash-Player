@@ -1799,50 +1799,59 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
     // quitte l'onglet Jukebox (voir MusicScreen).
     val playingHere = player.current != null && player.gameKey == key
     val miniSpace = if (playingHere) (if (landscape) 62.dp else 72.dp) else 0.dp
+    // Maquettes « Jukebox_Barre » (télé, paysage, portrait) : en-tête (retour, jaquette, console, titre, nombre de
+    // morceaux · moteur, Aléatoire et Diagnostic), pilules Musiques / Jingles, morceaux en cartes « verre »
+    // (2 colonnes en télé et en paysage, 1 en portrait).
+    val tvAlbum = remember { fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctx) }
+    val shortLand = landscape && !tvAlbum
+    if (tab > 1) tab = 0
+    val engineLabel = when {
+        m == null || !m.found -> null
+        m.route.isNotEmpty() -> fr.alanpradet.fgbxplayer.music.Specialized.engineName(m.route)
+        m.engine.firstOrNull() == fr.alanpradet.fgbxplayer.music.MusicLibrary.ENGINE_GBA -> "agbplay MP2K"
+        else -> "GB Flash Player"
+    }
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(pad), verticalArrangement = Arrangement.spacedBy(if (landscape) 12.dp else 14.dp)) {
-        // En-tête : (retour) jaquette, « Bande-son », titre, « Jouée depuis ta copie de la cartouche »
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (landscape) 18.dp else 14.dp)) {
-            val bs = RoundedCornerShape(6.dp)
+    Column(Modifier.fillMaxSize().padding(if (shortLand) PaddingValues(start = 24.dp, end = 24.dp, top = 12.dp) else pad),
+        verticalArrangement = Arrangement.spacedBy(if (shortLand) 10.dp else 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (landscape) 16.dp else 14.dp)) {
+            val bSize = if (shortLand) 34.dp else 38.dp
+            val bs = RoundedCornerShape(10.dp)
             Box(
-                Modifier.size(36.dp).tvFocusGlow(6.dp).clip(bs).background(glassColor()).border(glassBorder(), bs).clickable(onClick = onBack),
+                Modifier.size(bSize).tvFocusGlow(bs).clip(bs).background(glassColor()).border(glassBorder(), bs).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) { Icon(IconBack, contentDescription = tr(R.string.music_back_to_games), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
             val cs = RoundedCornerShape(9.dp)
-            Box(Modifier.size(if (landscape) 96.dp else 92.dp).clip(cs)
-                .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), cs)) {
+            Box(Modifier.size(if (shortLand) 64.dp else if (landscape) 96.dp else 92.dp).clip(cs)) {
                 GameCoverBox(entry, title, Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tr(R.string.soundtrack), fontFamily = PixelFont, fontSize = if (landscape) 11.sp else 10.sp, color = MaterialTheme.colorScheme.primary)
-                Text(title, fontSize = if (landscape) 30.sp else 22.sp, lineHeight = if (landscape) 33.sp else 25.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(tr(R.string.soundtrack_from_copy), fontSize = if (landscape) 13.sp else 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(consoleLabel(entry.rom.extension), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                Text(title, fontSize = if (shortLand) 20.sp else if (landscape) 26.sp else 22.sp,
+                    lineHeight = if (shortLand) 23.sp else if (landscape) 30.sp else 26.sp,
+                    fontWeight = FontWeight.Bold, maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis)
+                if (m?.found == true) Text(
+                    tr(R.string.music_tracks_count, all.size) + (if (landscape && engineLabel != null) " · $engineLabel" else ""),
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            // Diagnostic (moteur, état de la lecture, canaux, partager / exporter)
-            val ds = RoundedCornerShape(6.dp)
-            Box(
-                Modifier.size(36.dp).tvFocusGlow(6.dp).clip(ds).background(glassColor()).border(glassBorder(), ds)
-                    .clickable { showDiag = true },
-                contentAlignment = Alignment.Center
-            ) { Icon(IconDiag, contentDescription = tr(R.string.diag_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
-            if (landscape && m?.found == true) {
-                // Télé : Aléatoire (carré verre 46) + Tout lire (pilule orange 46)
-                val ss = RoundedCornerShape(7.dp)
-                Box(
-                    Modifier.size(46.dp).tvFocusGlow(7.dp).clip(ss).background(glassColor()).border(glassBorder(), ss)
-                        .clickable { playFrom(shown, 0, shuffle = true) },
-                    contentAlignment = Alignment.Center
-                ) { Icon(IconShuffle, contentDescription = tr(R.string.shuffle), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
-                Row(
-                    Modifier.height(46.dp).tvFocusGlow(12.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary)
-                        .clickable { playFrom(shown, 0) }.padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(IconPlayLine, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
-                    Text(tr(R.string.play_all), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+            if (landscape) {
+                if (m?.found == true) {
+                    // Aléatoire : pilule « verre » 36
+                    val ps = RoundedCornerShape(18.dp)
+                    Row(
+                        Modifier.height(36.dp).tvFocusGlow(ps).clip(ps).background(glassColor()).border(glassBorder(), ps)
+                            .clickable { playFrom(shown, 0, shuffle = true) }.padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(IconShuffle, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp))
+                        Text(tr(R.string.shuffle), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
+                val ds = RoundedCornerShape(10.dp)
+                Box(
+                    Modifier.size(36.dp).tvFocusGlow(ds).clip(ds).background(glassColor()).border(glassBorder(), ds).clickable { showDiag = true },
+                    contentAlignment = Alignment.Center
+                ) { Icon(IconDiag, contentDescription = tr(R.string.diag_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
             }
         }
         val k = key
@@ -1884,87 +1893,69 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                 }
             }
             else -> {
-                if (!landscape) {
-                    // Téléphone : Tout lire (orange) + Aléatoire (verre), 44 de haut, rayon 14
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        val s14 = RoundedCornerShape(7.dp)
-                        Row(
-                            Modifier.weight(1f).height(44.dp).tvFocusGlow(7.dp).clip(s14).background(MaterialTheme.colorScheme.primary)
-                                .clickable { playFrom(shown, 0) },
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                        ) {
-                            Icon(IconPlayLine, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
-                            Text(tr(R.string.play_all), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-                        }
-                        Row(
-                            Modifier.weight(1f).height(44.dp).tvFocusGlow(7.dp).clip(s14).background(glassColor()).border(glassBorder(), s14)
-                                .clickable { playFrom(shown, 0, shuffle = true) },
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                        ) {
-                            Icon(IconShuffle, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
-                            Text(tr(R.string.shuffle), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-                // Onglets Musiques / Jingles / Tout (trait orange sous l'onglet choisi, ligne fine dessous)
-                Box {
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)))
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 26.dp else 22.dp)) {
-                        listOf(tr(R.string.music_tab_songs), tr(R.string.music_tab_jingles), tr(R.string.music_tab_all)).forEachIndexed { i, label ->
+                // Pilules Musiques · N / Jingles · N (+ Diagnostic à droite en portrait)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(tr(R.string.music_tab_songs) + " · " + all.count { !it.jingle }, tr(R.string.music_tab_jingles) + " · " + all.count { it.jingle })
+                        .forEachIndexed { i, label ->
                             val sel = tab == i
-                            Column(
-                                Modifier.width(IntrinsicSize.Max).tvFocusGlow(3.dp).clip(RoundedCornerShape(3.dp)).clickable { tab = i }
+                            val ps = RoundedCornerShape(15.dp)
+                            Box(
+                                Modifier.height(30.dp).tvFocusGlow(ps).clip(ps)
+                                    .background(if (sel) MaterialTheme.colorScheme.primary else glassColor())
+                                    .then(if (sel) Modifier else Modifier.border(glassBorder(), ps))
+                                    .clickable { tab = i }.padding(horizontal = 14.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    label, fontSize = if (landscape) 15.sp else 14.sp,
-                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (sel) MaterialTheme.colorScheme.onSurface else Color(0xFF8E8A9E)
-                                )
-                                Spacer(Modifier.height(if (landscape) 7.dp else 8.dp))
-                                Box(Modifier.fillMaxWidth().height(2.dp).background(if (sel) MaterialTheme.colorScheme.primary else Color.Transparent))
+                                Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                                    color = if (sel) MaterialTheme.colorScheme.onPrimary else Color(0xFFD7D4E2))
                             }
                         }
+                    if (!landscape) {
+                        Spacer(Modifier.weight(1f))
+                        val ds = RoundedCornerShape(10.dp)
+                        Box(
+                            Modifier.size(34.dp).tvFocusGlow(ds).clip(ds).background(glassColor()).border(glassBorder(), ds).clickable { showDiag = true },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(IconDiag, contentDescription = tr(R.string.diag_title), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
                     }
                 }
-                // Liste des pistes dans une carte « verre »
-                val listShape = RoundedCornerShape(if (landscape) 8.dp else 9.dp)
-                Box(Modifier.fillMaxWidth().weight(1f, fill = false).padding(bottom = if (landscape) 8.dp + miniSpace else 8.dp + miniSpace)) {
-                    Box(Modifier.matchParentSize().background(glassColor(), listShape).border(glassBorder(), listShape))
-                    if (shown.isEmpty()) Text(
-                        if (tab == 1) tr(R.string.music_no_jingle) else tr(R.string.music_no_track),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)
-                    ) else androidx.compose.foundation.lazy.LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        // la liste reste DANS son cadre (rien ne dépasse en haut ni en bas) ; marge pour le halo
-                        contentPadding = PaddingValues(horizontal = 16.dp + if (landscape) 5.dp else 6.dp, vertical = 12.dp),
-                        modifier = Modifier.fillMaxWidth().haloRoom(16.dp, 0.dp).clip(RoundedCornerShape(if (landscape) 8.dp else 9.dp))
+                if (shown.isEmpty()) Text(
+                    if (tab == 1) tr(R.string.music_no_jingle) else tr(R.string.music_no_track),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                ) else {
+                    val trackGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                    LazyVerticalGrid(
+                        state = trackGrid,
+                        columns = GridCells.Fixed(if (landscape) 2 else 1),
+                        verticalArrangement = Arrangement.spacedBy(if (shortLand) 6.dp else 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (shortLand) 6.dp else 8.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp + miniSpace),
+                        modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp).softEdges(trackGrid.canScrollBackward, trackGrid.canScrollForward)
                     ) {
                         items(shown.size, key = { shown[it].value }) { i ->
                             val t = shown[i]
                             val playing = player.gameKey == key && player.current?.value == t.value
-                            val rs = RoundedCornerShape(if (landscape) 5.dp else 6.dp)
+                            val rs = RoundedCornerShape(10.dp)
                             Row(
-                                Modifier.fillMaxWidth().height(if (landscape) 38.dp else 46.dp)
+                                Modifier.fillMaxWidth().height(if (shortLand) 34.dp else if (landscape) 40.dp else 46.dp)
                                     .then(if (i == 0) Modifier.focusRequester(firstTrack) else Modifier)
                                     .tvFocusGlow(rs).clip(rs)
-                                    .background(if (playing) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent)
+                                    .background(if (playing) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else glassColor())
+                                    .border(if (playing) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else glassBorder(), rs)
                                     .combinedClickable(onClick = { playFrom(shown, i) }, onLongClick = { renameTrack = t })
-                                    .padding(horizontal = if (landscape) 14.dp else 12.dp),
+                                    .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(if (landscape) 14.dp else 12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Box(Modifier.width(if (landscape) 28.dp else 22.dp)) {
+                                Box(Modifier.width(22.dp)) {
                                     if (playing) Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.height(14.dp)) {
                                         val bars = if (isGBrewTheme()) MaterialTheme.colorScheme.secondary else Color(0xFFFFB74D)
-                                        listOf(8, 14, 5).forEach { h ->
-                                            Box(Modifier.width(3.dp).height(h.dp).background(bars))
-                                        }
-                                    } else Text("%02d".format(t.number), fontSize = if (landscape) 13.sp else 12.sp, color = Color(0xFF8E8A9E))
+                                        listOf(8, 14, 5).forEach { h -> Box(Modifier.width(3.dp).height(h.dp).background(bars)) }
+                                    } else Text("%02d".format(t.number), fontFamily = PixelFont, fontSize = 10.sp, color = Color(0xFF8E8A9E))
                                 }
                                 Text(
                                     t.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    fontSize = if (landscape) 15.sp else 14.sp,
-                                    fontWeight = if (playing) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = if (shortLand) 12.sp else if (landscape) 13.sp else 14.sp, fontWeight = FontWeight.SemiBold,
                                     color = when {
                                         !playing -> MaterialTheme.colorScheme.onSurface
                                         isGBrewTheme() -> MaterialTheme.colorScheme.secondary
@@ -1973,7 +1964,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                                 )
                                 Text(
                                     if (t.jingle) fmtTime(maxOf(1, t.seconds)) else "↻",
-                                    fontSize = if (landscape) 13.sp else 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = if (shortLand) 11.sp else 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -3355,10 +3346,13 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
         } else if (shown.isEmpty()) {
             Text(tr(R.string.search_no_match), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (listMode) {
-            val libList = androidx.compose.foundation.lazy.rememberLazyListState()
-            androidx.compose.foundation.lazy.LazyColumn(
+            // Maquette « liste V3 » : 2 colonnes en télé et en paysage, 1 en portrait
+            val libList = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            LazyVerticalGrid(
                 state = libList,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                columns = GridCells.Fixed(if (landscape) 2 else 1),
+                verticalArrangement = Arrangement.spacedBy(if (tvLib) 12.dp else 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (tvLib) 12.dp else 10.dp),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = libGap, bottom = 8.dp),
                 modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp).softEdges(libList.canScrollBackward, libList.canScrollForward)
             ) {
@@ -4091,20 +4085,27 @@ private fun GameListRow(
     var menu by remember { mutableStateOf(false) }
     var showEdit by remember { mutableStateOf(false) }
     val unofficial = remember(sha1) { sha1.isNotBlank() && BoxArt.lookupBySha1(ctx, sha1, isGba) == null }
-    // Écran étroit (téléphone en portrait) : boutons sous le titre, sinon le titre n'a plus de place
-    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
+    // Maquette « liste V3 » : jaquette agrandie dans le rectangle (télé 76, paysage 64, portrait 72), 3 lignes
+    // (titre, console, ROM / save), boutons à droite centrés : « Jouer » + ⋮ (télé), ▶ rond + ⋮ (téléphone)
+    val tvRow = remember { fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctx) }
+    val landRow = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val coverSize = if (tvRow) 76.dp else if (landRow) 64.dp else 72.dp
+    val sizes = remember(entry.rom.absolutePath, entry.save.exists()) {
+        val save = if (entry.save.exists()) tr(R.string.save_kb, maxOf(1, ((entry.save.length() + 1023) / 1024).toInt())) else tr(R.string.no_save)
+        "ROM ${sizeLabel(entry.rom.length())} · $save"
+    }
     val buttons: @Composable () -> Unit = {
-        Button(
-            onClick = onPlay,
-            shape = RoundedCornerShape(6.dp),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-            modifier = Modifier.height(36.dp).tvFocusGlow(6.dp)
+        if (tvRow) Row(
+            Modifier.height(38.dp).tvFocusGlow(8.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.primary)
+                .clickable(onClick = onPlay).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(tr(R.string.common_play))
-        }
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+            Text(tr(R.string.common_play), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+        } else Box(
+            Modifier.size(40.dp).tvFocusGlow(CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Filled.PlayArrow, contentDescription = tr(R.string.common_play), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp)) }
         Box {
             MoreButton { menu = true }
             GameMenu(
@@ -4116,22 +4117,23 @@ private fun GameListRow(
         }
     }
     val texts: @Composable () -> Unit = {
-        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, fontWeight = FontWeight.Bold, fontSize = if (landRow && !tvRow) 14.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             when (entry.rom.extension.lowercase()) { "gba" -> "Game Boy Advance"; "gbc" -> "Game Boy Color"; else -> "Game Boy" },
-            fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
         )
+        Text(sizes, fontSize = 11.sp, color = Color(0xFF8E8A9E), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     // Pas de Card (elle découpe son contenu et coupait le halo des boutons) : fond « verre » dessiné sans découpe
-    val rowShape = RoundedCornerShape(10.dp)
+    val rowShape = RoundedCornerShape(12.dp)
     Box(Modifier.fillMaxWidth().background(glassColor(), rowShape).border(glassBorder(), rowShape)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
-                Modifier.size(if (narrow) 56.dp else 48.dp).clip(RoundedCornerShape(5.dp))
+                Modifier.size(coverSize).clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -4140,15 +4142,8 @@ private fun GameListRow(
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
                 ) else NoCoverArt(title, Modifier.fillMaxSize(), gba = isGba)
             }
-            if (narrow) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    texts()
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { buttons() }
-                }
-            } else {
-                Column(Modifier.weight(1f)) { texts() }
-                buttons()
-            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { texts() }
+            buttons()
         }
     }
     if (showEdit && sha1.isNotBlank()) {
