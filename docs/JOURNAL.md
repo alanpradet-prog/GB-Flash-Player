@@ -18,6 +18,14 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - Variante `beta` (`app/build.gradle.kts`) : identifiant `fr.alanpradet.fgbxplayer.beta`, nom « GB Flash Player (test) ».
   Installable à côté de la version officielle, alors qu'un APK release signé avec une autre clé était refusé.
   La CI la compile aussi et se lance désormais sur les branches `music*`.
+- Bouton « Sortie audio » (`music/AudioOutput.kt`) dans le mini lecteur et l'en-tête du Jukebox. Il ouvre la fenêtre
+  système de choix de sortie :
+  - Android 14+ : `MediaRouter2.showSystemOutputSwitcher()` ;
+  - Android 12–13 : diffusion `LAUNCH_MEDIA_OUTPUT_DIALOG` vers systemui ;
+  - Android 11 : panneau des Paramètres ;
+  - plus ancien : réglages Bluetooth.
+  Ce n'est pas un vrai Google Cast intégré : les appareils Cast n'apparaissent que si Android les propose lui-même.
+  Masqué sur Android TV.
 - Vérifié : compilation Kotlin du service (kotlinc). Aucune compilation Gradle locale (réseau). À tester sur appareil :
   écran éteint, retour à l'appli par la notification, casque Bluetooth, Android TV (bouton Accueil), Android 14.
 

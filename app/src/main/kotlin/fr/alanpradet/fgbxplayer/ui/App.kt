@@ -744,6 +744,8 @@ private val IconRepeat by lazy {
     strokeIcon("Repeat", "M17 2l4 4-4 4", "M3 11V9a3 3 0 0 1 3-3h15", "M7 22l-4-4 4-4", "M21 13v2a3 3 0 0 1-3 3H3")
 }
 private val IconVolume by lazy { strokeIcon("Volume", "M4 9v6h4l5 4V5L8 9z", "M16 9a4 4 0 0 1 0 6") }
+// Sortie audio (enceinte / casque / Cast) : écran avec ondes, comme l'icône de la notification
+private val IconOutput by lazy { strokeIcon("Output", "M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6", "M3 13a6 6 0 0 1 6 6", "M3 17a2 2 0 0 1 2 2") }
 private val IconBack by lazy { strokeIcon("Back", "M15 5l-7 7 7 7") }
 private val IconDiag by lazy { strokeIcon("Diag", "M3 12h4l3-7 4 14 3-7h4") }
 
@@ -999,6 +1001,21 @@ private fun MusicGamesPicker(
                 tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
         }
     }
+    // Sortie audio (enceinte, casque Bluetooth, Cast) : même fenêtre que le bouton de la notification
+    val outputBtn: @Composable () -> Unit = {
+        if (remember { fr.alanpradet.fgbxplayer.music.AudioOutput.available(ctx) }) {
+            val shape = RoundedCornerShape(6.dp)
+            Box(
+                Modifier.size(if (landscape) 34.dp else 44.dp).tvFocusGlow(shape).clip(shape)
+                    .background(glassColor()).border(glassBorder(), shape)
+                    .clickable { fr.alanpradet.fgbxplayer.music.AudioOutput.show(ctx) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(IconOutput, contentDescription = tr(R.string.player_output),
+                    tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
     val filters: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Tous", "GB", "GBC", "GBA", "Favoris").forEach { f -> MintPill(filterLabel(f), filter == f) { filter = f } }
@@ -1042,6 +1059,7 @@ private fun MusicGamesPicker(
                     filters()
                     Spacer(Modifier.weight(1f))
                     JukeboxSearchPill(query, { query = it })
+                    outputBtn()
                     viewBtn()
                 }
             } else if (landscape) {
@@ -1056,6 +1074,7 @@ private fun MusicGamesPicker(
                     filters()
                     Spacer(Modifier.weight(1f))
                     JukeboxSearchPill(query, { query = it })
+                    outputBtn()
                     viewBtn()
                 }
             } else {
@@ -1067,6 +1086,7 @@ private fun MusicGamesPicker(
                             .clickable { searching = !searching || query.isNotEmpty(); if (!searching) query = "" },
                         contentAlignment = Alignment.Center
                     ) { Icon(IconSearch, contentDescription = tr(R.string.jukebox_search), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
+                    outputBtn()
                     viewBtn()
                 }
                 // la loupe ouvre le champ de recherche (fermé, l'en-tête est celui de la maquette)
@@ -1821,6 +1841,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
 private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: GameEntry?, landscape: Boolean, modifier: Modifier) {
     val MP = fr.alanpradet.fgbxplayer.music.MusicPlayer
     val ctx = LocalContext.current
+    val showOutput = remember { fr.alanpradet.fgbxplayer.music.AudioOutput.available(ctx) }
     val t = p.current ?: return
     val shape = RoundedCornerShape(if (landscape) 9.dp else 10.dp)
     val dur = p.durationSec.coerceAtLeast(1)
@@ -1874,6 +1895,9 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
             progressBar(Modifier.weight(1f))
             Text(if (t.jingle || p.repeat != fr.alanpradet.fgbxplayer.music.RepeatMode.ONE) fmtTime(dur) else "↻",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (showOutput) iconBtn(IconOutput, tr(R.string.player_output), 30.dp, 34.dp, 18.dp, dim) {
+                fr.alanpradet.fgbxplayer.music.AudioOutput.show(ctx)
+            }
             iconBtn(IconVolume, tr(R.string.player_volume), 30.dp, 34.dp, 18.dp, dim) {
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
                 am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_SAME, android.media.AudioManager.FLAG_SHOW_UI)
@@ -1893,6 +1917,9 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
             iconBtn(IconPrev, tr(R.string.player_previous), 32.dp, 40.dp, 18.dp, on) { MP.previous() }
             playPause()
             iconBtn(IconNext, tr(R.string.player_next), 32.dp, 40.dp, 18.dp, on) { MP.next() }
+            if (showOutput) iconBtn(IconOutput, tr(R.string.player_output), 32.dp, 40.dp, 18.dp, dim) {
+                fr.alanpradet.fgbxplayer.music.AudioOutput.show(ctx)
+            }
         }
     }
 }

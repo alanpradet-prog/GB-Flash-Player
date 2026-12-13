@@ -286,6 +286,7 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="player_play">Lecture</string>
     <string name="player_previous">Précédent</string>
     <string name="player_repeat">Répéter</string>
+    <string name="player_output">Sortie audio</string>
     <string name="player_volume">Volume</string>
 
     <string name="preparing">Préparation…</string>

@@ -287,6 +287,7 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="player_play">Play</string>
     <string name="player_previous">Previous</string>
     <string name="player_repeat">Repeat</string>
+    <string name="player_output">Audio output</string>
     <string name="player_volume">Volume</string>
 
     <string name="preparing">Preparing…</string>
