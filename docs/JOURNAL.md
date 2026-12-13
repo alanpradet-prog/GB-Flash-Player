@@ -374,4 +374,11 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   jeu), à la position gardée, puis devient pause ; le bandeau suit le morceau en cours. Toucher le bandeau ouvre la
   bande-son. Musique coupée en quittant l'onglet Jukebox. **Téléphone en paysage** : l'en-tête (titre, Reprendre,
   filtres) défile avec les pochettes au lieu de rester fixe (il ne restait qu'une rangée visible) ; télé inchangée.
+- 13/12 12 h 20 (retours d'Alan, captures) : **téléphone en paysage** — l'en-tête redevient fixe (seules les
+  pochettes défilent) mais compact : une ligne fine (égaliseur, « Jukebox », nombres | Reprendre réduit : jaquette 40,
+  titre et jeu/temps, bouton 34), puis filtres + recherche + affichage ; « Toutes les bandes-son » masqué. Télé et
+  téléphone portrait inchangés. **Rotation** : la musique ne s'arrête plus (l'activité est recréée : arrêt seulement
+  si on quitte vraiment la page). **Reprendre** aux couleurs du **thème** (bouton, barre, contour, comme le lecteur de
+  la page d'un jeu). **Télé** : la lueur et le contour de la pochette sélectionnée n'étaient plus coupés en haut de la
+  grille (marge de 24 autour des pochettes).
 
