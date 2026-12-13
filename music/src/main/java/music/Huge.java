@@ -119,6 +119,50 @@ final class Huge {
             word(r,tick+1)!=ram+31 || word(r,tick+14)>=0x4000) return null;
         return new int[]{init,tick};
     }
+    /**
+     * [GB Flash Player] Durée d'UN tour du morceau (intro + boucle), en ticks du pilote (64 par seconde, voir
+     * SoundProgram.timer), ou -1 si on ne peut pas la calculer. On rejoue seulement l'avancée des lignes, comme
+     * tick_time de hUGEDriver : Fxx (vitesse, 00 = 256 ticks), Bxx (saut à l'ordre xx-1, B00 = ordre suivant),
+     * Dxx (saut à la ligne xx-1 de l'ordre suivant, D00 sans effet), fin de la liste d'ordres = retour à 0.
+     * Le tour est fini quand on retombe sur une position déjà jouée (ordre, ligne, vitesse).
+     * legacy = pilote dd94884 : Bxx y remet toujours la ligne 0, même après un Dxx d'un canal précédent.
+     * Les effets des tables d'instruments (pilote récent) ne sont pas suivis : un saut placé là n'est pas vu.
+     */
+    static long passTicks(byte[] r,Playlist.Track t,boolean legacy) {
+        try {
+            int base=(t.index-1)*16384,p=base+t.id;
+            int count=r[base+word(r,p+1)]&255;
+            if(count==0 || (count&1)!=0) return -1;
+            int[] orders=new int[4];
+            for(int ch=0;ch<4;ch++) orders[ch]=base+word(r,p+3+2*ch);
+            int speed=r[p]&255,order=0,row=0;
+            long ticks=0;
+            java.util.HashSet<Integer> seen=new java.util.HashSet<>();
+            while(seen.add((order<<16)|(row<<8)|speed)) {
+                int rowBreak=0,next=0;
+                for(int ch=0;ch<4;ch++) {
+                    int cell=base+word(r,orders[ch]+order)+row*3;
+                    int fx=r[cell+1]&15,param=r[cell+2]&255;
+                    if(fx==0 && param==0) continue;
+                    if(fx==0xF) speed=param;
+                    else if(fx==0xB) { if(legacy || rowBreak==0) rowBreak=1; next=param; }
+                    else if(fx==0xD) rowBreak=param;
+                }
+                ticks+=speed==0 ? 256 : speed;
+                if(rowBreak!=0) {
+                    row=rowBreak-1;
+                    order=next!=0 ? ((next-1)*2)&255 : order+2==count ? 0 : (order+2)&255;
+                } else if(++row==64) {
+                    row=0;
+                    order=order+2==count ? 0 : (order+2)&255;
+                }
+                if(order>=count || row>=64 || seen.size()>200000) return -1;
+            }
+            return ticks;
+        } catch(RuntimeException e) {
+            return -1;
+        }
+    }
     static byte[] embedded(byte[] rom,Playlist.Track t,int[] entry) {
         SoundProgram program=new SoundProgram(rom.clone());
         program.embedded(t.index,t.id,entry[0]);

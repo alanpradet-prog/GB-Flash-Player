@@ -29,6 +29,7 @@ public final class Playlist {
     private final byte[] driver;
     private final boolean tetris,maxmod,oracle;
     private int[] hugeRoutines;
+    private boolean huge;   // [GB Flash Player] profil hUGEDriver (GB Studio)
     public byte[] legacyDriver;
     public volatile int hugeMode;
     private final List<int[]> prints=new ArrayList<>();
@@ -76,6 +77,7 @@ public final class Playlist {
         } else if("HUGE".equals(recognition) && driver!=null && Huge.scan(rom,tracks)) {
             start=0;
             hugeRoutines=Huge.routines(rom);
+            huge=true;
             profile="hUGEDriver · SameBoy";
         } else {
             if(!LibraryIndex.validHeader(rom) || !recognition.startsWith("APU/"))
@@ -176,6 +178,18 @@ public final class Playlist {
         return (useLegacy(t) ? "4/4/8" : "6/6/6")+" · "+Huge.summary(rom,t);
     }
     public int tempo(Track t) { return rom[(t.index-1)*16384+t.id]&255; }
+    /**
+     * [GB Flash Player] Durée d'un tour du morceau (intro + boucle) en secondes, ou -1 si inconnue.
+     * hUGEDriver (GB Studio), avec les règles du pilote réellement utilisé : pilote du jeu (Auto, format reconnu
+     * par Huge.legacy), Ancien ou Récent. Maxmod (homebrews GBA) : séquenceur du moteur, voir Maxmod.passMs.
+     */
+    public double passSeconds(Track t) {
+        if(maxmod) { long ms=Maxmod.passMs(rom,t); return ms>0 ? ms/1000.0 : -1; }
+        if(!huge) return -1;
+        boolean legacy=hugeMode==0 && hugeRoutines!=null ? Huge.legacy(rom,t) : useLegacy(t);
+        long ticks=Huge.passTicks(rom,t,legacy);
+        return ticks>0 ? ticks/64.0 : -1;
+    }
     public AudioSource open(Track t) {
         if(ladx) {
             Player p=Ladx.open(rom);

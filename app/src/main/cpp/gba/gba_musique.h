@@ -12,6 +12,7 @@ int gba_list_music(const uint8_t *rom, size_t size, int seconds, int *out, int m
 void *gba_open(const uint8_t *rom, size_t size, int value, int rate);
 long gba_render(void *h, int16_t *out, long frames);
 int gba_ended(void *h);
+long gba_pass_ms(const uint8_t *rom, size_t size, int value, int max_seconds);
 void gba_close(void *h);
 #ifdef __cplusplus
 }

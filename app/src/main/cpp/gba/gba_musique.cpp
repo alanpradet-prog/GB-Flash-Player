@@ -160,6 +160,35 @@ extern "C" void *gba_open(const uint8_t *rom, size_t size, int value, int rate) 
     } catch (...) { return nullptr; }
 }
 
+/*
+ * Durée d'UN tour du morceau (intro + boucle), en millisecondes. agbplay compte les retours de boucle (commande GOTO
+ * de la piste 1) : avec 0 boucle autorisée, la fin est signalée au premier GOTO, c'est-à-dire au bout d'un tour.
+ * Rendu à basse fréquence, le plus vite possible (rien n'est joué). Retourne 0 si le morceau s'arrête seul (pas de
+ * boucle : jingle, fin), -1 si rien trouvé en [max_seconds] s ou en cas d'erreur.
+ */
+extern "C" long gba_pass_ms(const uint8_t *rom, size_t size, int value, int max_seconds) {
+    try {
+        Engine e(rom, size);
+        auto &t = e.tables.at((size_t)value >> 16);
+        unsigned id = value & 0xFFFF;
+        if (!e.playable(t, id, nullptr)) return -1;
+        const int rate = 5734;
+        MP2KContext ctx(rate, 0, e.rom, t.mp2kSoundMode, AgbplaySoundMode{}, t.songTableInfo, t.playerTableInfo);
+        ctx.m4aSongNumStart(id);
+        long cnt = 0;
+        while (cnt < (long)max_seconds * rate) {
+            ctx.m4aSoundMain();   /* séquenceur au début de l'image, puis mixage : le GOTO tombe à [cnt] */
+            if (ctx.reader.EndReached()) {
+                bool playing = false;
+                for (size_t p = 0; p < ctx.players.size(); p++) playing |= ctx.m4aMPlayIsPlaying((uint8_t)p);
+                return playing ? cnt * 1000 / rate : 0;
+            }
+            cnt += (long)ctx.masterAudioBuffer.size();
+        }
+        return -1;
+    } catch (...) { return -1; }
+}
+
 /* frames stéréo 16 bits ; retourne le nombre écrit (0 = erreur) */
 extern "C" long gba_render(void *h, int16_t *out, long frames) {
     try {

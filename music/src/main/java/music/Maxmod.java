@@ -9,6 +9,26 @@ final class Maxmod implements AudioSource {
     private static native boolean start(byte[] bank,int rate);
     private static native void render(short[] pcm);
     private static native void release();
+    private static native long measure(byte[] bank,int rate,int maxSeconds);
+    /** [GB Flash Player] Durées d'un tour déjà mesurées (ms), par banque et morceau. */
+    private static final java.util.Map<String,Long> PASS=new java.util.concurrent.ConcurrentHashMap<>();
+    private static String passKey(byte[] rom,Playlist.Track t) { return rom.length+":"+t.index+":"+t.id; }
+    /**
+     * [GB Flash Player] Durée d'un tour (intro + boucle) en ms, ou -1 si inconnue. Mesurée à l'ouverture du morceau
+     * (avant la lecture, le moteur n'ayant qu'un état global) ; sinon ici si le moteur est libre.
+     */
+    static long passMs(byte[] rom,Playlist.Track t) {
+        Long ms=PASS.get(passKey(rom,t));
+        if(ms!=null) return ms;
+        System.loadLibrary("maxmod");
+        ByteBuffer bank=ByteBuffer.wrap(rom,t.index,rom.length-t.index).slice().order(ByteOrder.LITTLE_ENDIAN);
+        byte[] image=module(bank,t.id,true);
+        synchronized(Maxmod.class) {
+            long r=measure(image,Player.RATE,900);
+            if(r!=-2) PASS.put(passKey(rom,t),r);
+            return r>0 ? r : -1;
+        }
+    }
     private static final byte[] MAGIC={'*','m','a','x','m','o','d','*'};
     private static int u(ByteBuffer b,int p) { return b.get(p)&255; }
     private static int w(ByteBuffer b,int p) { return b.getShort(p)&65535; }
@@ -137,6 +157,7 @@ final class Maxmod implements AudioSource {
         ByteBuffer bank=ByteBuffer.wrap(rom,t.index,rom.length-t.index).slice().order(ByteOrder.LITTLE_ENDIAN);
         byte[] image=module(bank,t.id,true);
         synchronized(Maxmod.class) {
+            if(!PASS.containsKey(passKey(rom,t))) { long r=measure(image,Player.RATE,900); if(r!=-2) PASS.put(passKey(rom,t),r); }
             if(!start(image,Player.RATE)) throw new IllegalStateException("Maxmod indisponible");
         }
     }
