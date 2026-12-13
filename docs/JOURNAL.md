@@ -11,6 +11,11 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   - Pause sur `AUDIO_BECOMING_NOISY` (casque débranché).
   - En pause, le service quitte le premier plan. La notification reste et se balaie pour fermer.
   - Sans morceau (sortie de l'onglet Jukebox), le service s'arrête.
+- Jaquette dans la notification (`setLargeIcon`) et la MediaSession (`ALBUM_ART`). Ordre de recherche :
+  1. image personnalisée (`CustomMeta`) ;
+  2. cache Libretro ;
+  3. téléchargement (`BoxArt.getOrFetch`).
+  L'image est réduite à 512 px au plus.
 - `MusicPlayer` démarre le service quand un morceau commence ou reprend (`MusicService.ensure`).
 - `MainActivity.onStop` ne met plus la musique en pause. Le lancement d'un jeu ferme la notification.
 - Manifeste : permissions `FOREGROUND_SERVICE` et `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. Pas de demande de permission

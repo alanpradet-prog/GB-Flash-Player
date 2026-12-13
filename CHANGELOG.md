@@ -5,6 +5,7 @@
   permet de passer au morceau précédent ou suivant, de mettre en pause et de fermer. Les mêmes commandes sont disponibles
   sur l'écran verrouillé et avec un casque Bluetooth. La musique se met en pause si on débranche le casque. Lancer un jeu
   coupe la musique et retire la notification.
+  La notification et l'écran verrouillé affichent la jaquette du jeu quand elle existe.
 - **Bouton Sortie audio** dans la barre de musique et l'en-tête du Jukebox (téléphone et tablette, pas sur la télé).
   Il ouvre la même fenêtre système que le bouton de la notification : choix d'une enceinte, d'un casque Bluetooth ou
   d'un appareil Cast quand Android le propose.

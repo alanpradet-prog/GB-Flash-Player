@@ -10,6 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.media.MediaMetadata
@@ -19,15 +21,20 @@ import android.os.Build
 import android.os.IBinder
 import fr.alanpradet.fgbxplayer.MainActivity
 import fr.alanpradet.fgbxplayer.R
+import fr.alanpradet.fgbxplayer.data.BoxArt
+import fr.alanpradet.fgbxplayer.data.CustomMeta
 import fr.alanpradet.fgbxplayer.i18n.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * [GB Flash Player] Lecture des musiques en arrière-plan : service « premier plan » (type mediaPlayback) qui garde
@@ -106,7 +113,8 @@ class MusicService : Service() {
         if (job?.isActive == true) return
         // On ne suit que ce qui change la notification : la position, l'écran verrouillé l'extrapole tout seul
         job = scope.launch {
-            MusicPlayer.state.map { snapshot() }.distinctUntilChanged().collect { update(it) }
+            MusicPlayer.state.combine(artFlow) { st, _ -> loadArt(st.rom); snapshot() }
+                .distinctUntilChanged().collect { update(it) }
         }
     }
 
@@ -123,10 +131,46 @@ class MusicService : Service() {
     }
 
     private data class Snapshot(val title: String?, val game: String, val playing: Boolean, val hasTrack: Boolean,
-                                val index: Int, val duration: Int)
+                                val index: Int, val duration: Int, val rom: String?, val art: Bitmap?)
 
     private fun snapshot(): Snapshot = MusicPlayer.state.value.let {
-        Snapshot(it.current?.name, it.gameTitle, it.playing, it.current != null, it.index, it.durationSec)
+        val rom = it.rom?.absolutePath
+        Snapshot(it.current?.name, it.gameTitle, it.playing, it.current != null, it.index, it.durationSec, rom,
+            if (rom == artRom) art else null)
+    }
+
+    // Jaquette du jeu (celle choisie par l'utilisateur, sinon celle de Libretro déjà téléchargée)
+    private val artFlow = MutableStateFlow<Bitmap?>(null)
+    private val art: Bitmap? get() = artFlow.value
+    private var artRom: String? = null
+
+    private fun loadArt(rom: File?) {
+        val path = rom?.absolutePath
+        if (path == artRom) return
+        artRom = path
+        artFlow.value = null
+        if (rom == null) return
+        scope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                try {
+                    val sha1 = BoxArt.headerSha1(rom)
+                    val f = (sha1?.let { CustomMeta.imageFile(this@MusicService, it) }) ?: BoxArt.cachedPath(this@MusicService, rom)
+                        ?: BoxArt.getOrFetch(this@MusicService, rom)   // pas encore téléchargée : comme la page du jeu
+                    f?.let { decodeScaled(it, 512) }
+                } catch (_: Exception) { null }
+            }
+            if (artRom == path) artFlow.value = bmp
+        }
+    }
+
+    /** Image réduite (≤ [max] px) : une notification refuse les très grandes images. */
+    private fun decodeScaled(f: File, max: Int): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(f.absolutePath, o)
+        if (o.outWidth <= 0 || o.outHeight <= 0) return null
+        var sample = 1
+        while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= max) sample *= 2
+        return BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     private fun update(s: Snapshot) {
@@ -142,6 +186,7 @@ class MusicService : Service() {
             .putString(MediaMetadata.METADATA_KEY_ARTIST, s.game)
             .putString(MediaMetadata.METADATA_KEY_ALBUM, s.game)
             .putLong(MediaMetadata.METADATA_KEY_DURATION, s.duration * 1000L)
+            .apply { s.art?.let { putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) } }
             .build())
         val n = build(s)
         if (s.playing) {
@@ -185,6 +230,7 @@ class MusicService : Service() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(s.playing)
             .setShowWhen(false)
+            .apply { s.art?.let { setLargeIcon(it) } }
             .addAction(action(android.R.drawable.ic_media_previous, R.string.player_previous, ACTION_PREVIOUS))
             .addAction(if (s.playing) action(android.R.drawable.ic_media_pause, R.string.player_pause, ACTION_TOGGLE)
                        else action(android.R.drawable.ic_media_play, R.string.player_play, ACTION_TOGGLE))
