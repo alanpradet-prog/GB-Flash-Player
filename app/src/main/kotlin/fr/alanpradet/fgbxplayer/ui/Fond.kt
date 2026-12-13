@@ -6,6 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -16,7 +23,7 @@ import androidx.compose.ui.res.painterResource
 import fr.alanpradet.fgbxplayer.R
 
 /**
- * [GB Flash Player] Refonte V1 : fond de l'appli = un des 5 fonds dessinés pour l'appli (au choix dans les Paramètres),
+ * [GB Flash Player] Refonte V1 : fond de l'appli = un des fonds dessinés pour l'appli (au choix dans les Paramètres),
  * à peine flouté (flou léger déjà appliqué dans l'image : rien à calculer, toutes versions d'Android).
  * Un voile par-dessus garde les textes lisibles (sombre en thème noir, clair en thème blanc).
  */
@@ -27,19 +34,36 @@ val WALLPAPERS: List<Pair<Int, String>> = listOf(
     R.drawable.fond_3 to "Violet Game Boy Color",
     R.drawable.fond_4 to "Écran Game Boy vert",
     R.drawable.fond_5 to "Nuit pixel",
+    R.drawable.fond_gbrewfr to "GBrewFR",
 )
 
 @Composable
+internal fun wallpaperPainter(res: Int): Painter {
+    if (res != R.drawable.fond_gbrewfr) return painterResource(res)
+    // Partie illustrée de la bannière GBrewFR (1500 × 500), sans le slogan ni le bandeau inférieur.
+    return BitmapPainter(
+        ImageBitmap.imageResource(res),
+        srcOffset = IntOffset(824, 0),
+        srcSize = IntSize(676, 430)
+    )
+}
+
+@Composable
 fun AppBackground(modifier: Modifier = Modifier, wallpaper: Int = 0) {
+    val res = WALLPAPERS.getOrElse(wallpaper) { WALLPAPERS[0] }.first
+    val mountains = res == R.drawable.fond_gbrewfr
     val colors = when {
+        mountains && isDarkTheme() -> listOf(Color(0x3311111B), Color(0x6611111B))
         isGBrewTheme() -> listOf(Color(0xB31E1E2E), Color(0xED11111B))
         isDarkTheme() -> listOf(Color(0x5908080C), Color(0xA608080C))
         else -> listOf(Color(0xA6FFFFFF), Color(0xD9FFFFFF))
     }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Image(
-            painterResource(WALLPAPERS.getOrElse(wallpaper) { WALLPAPERS[0] }.first), contentDescription = null,
-            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
+            wallpaperPainter(res), contentDescription = null,
+            alignment = if (mountains) Alignment.BottomCenter else Alignment.Center,
+            contentScale = if (mountains) ContentScale.FillWidth else ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().background(if (mountains) Color(0xFF11111B) else Color.Transparent)
         )
         Box(
             Modifier.fillMaxSize().drawBehind {

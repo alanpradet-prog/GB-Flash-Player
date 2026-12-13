@@ -1,8 +1,9 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
-- **Thème GBrewFR** dans Paramètres → Thème. Le logo GBrewFR accompagne les en-têtes sur fond bleu nuit.
-  Les boutons sont mauves et la piste en cours apparaît en vert menthe. Le fond d'écran choisi est conservé.
+- **Thème GBrewFR** dans Paramètres → Thème. Boutons mauves sur fond bleu nuit et piste en cours en vert menthe.
+- **Fond d'écran GBrewFR** dans Paramètres → Fond d'écran. Le paysage pixel de la bannière est disponible
+  avec tous les thèmes. Changer de thème conserve le fond choisi et le logo de GB Flash Player.
 - Sur les écrans étroits, les trois thèmes sont présentés en colonne.
 
 ## 0.9.5 — décembre 2026 (refonte, suite)

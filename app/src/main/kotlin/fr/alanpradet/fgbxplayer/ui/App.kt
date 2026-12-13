@@ -362,7 +362,11 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
             if (tab != Tab.PANEL && !landscape) TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HeaderLogo(30.dp)
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(fr.alanpradet.fgbxplayer.R.drawable.logo_appli),
+                            contentDescription = null,
+                            modifier = Modifier.size(30.dp)
+                        )
                         Text("GB Flash Player", fontFamily = PixelFont, fontSize = 15.sp, maxLines = 1)
                     }
                 },
@@ -1591,18 +1595,6 @@ private fun ActionTile(
     }
 }
 
-@Composable
-private fun HeaderLogo(height: androidx.compose.ui.unit.Dp) {
-    val gbrew = isGBrewTheme()
-    val logo = if (gbrew) fr.alanpradet.fgbxplayer.R.drawable.logo_gbrewfr
-        else fr.alanpradet.fgbxplayer.R.drawable.logo_appli
-    androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(logo),
-        contentDescription = if (gbrew) "GBrewFR" else null,
-        modifier = Modifier.height(height).aspectRatio(if (gbrew) 465f / 329f else 1f)
-    )
-}
-
 /**
  * En-tête de l'accueil (maquette) : logo + nom de l'appli + pastille du lecteur.
  * Télé / paysage (Fond 1) : logo 40, titre 17, pastille 13 (marges 12 × 7). Téléphone (Main) : logo 38, titre 15, pastille 12 (10 × 6).
@@ -1611,7 +1603,11 @@ private fun HeaderLogo(height: androidx.compose.ui.unit.Dp) {
 @Composable
 private fun PanelHeader(connected: Boolean, deviceLabel: String, busy: Boolean, onEject: () -> Unit, onConnect: () -> Unit, wide: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        HeaderLogo(if (wide) 40.dp else 38.dp)
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(fr.alanpradet.fgbxplayer.R.drawable.logo_appli),
+            contentDescription = null,
+            modifier = Modifier.size(if (wide) 40.dp else 38.dp)
+        )
         val compactTitle = !wide && isGBrewTheme()
         Text(
             if (compactTitle) "GB Flash\nPlayer" else "GB Flash Player",
@@ -3297,7 +3293,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                     val shape = RoundedCornerShape(6.dp)
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         androidx.compose.foundation.Image(
-                            androidx.compose.ui.res.painterResource(res), contentDescription = name,
+                            wallpaperPainter(res), contentDescription = name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(width = 120.dp, height = 68.dp)
