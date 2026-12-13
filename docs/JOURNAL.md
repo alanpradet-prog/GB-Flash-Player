@@ -593,4 +593,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   puis fondu). Conflits résolus en gardant les deux côtés (À propos : mentions obligatoires puis code source et
   licences ; CHANGELOG ; JOURNAL). Le dépôt reste **privé** jusqu'à la publication (décision d'Alan), malgré la
   demande de la PR #6. Les PR #1 et #2 (vers `main`) sont déjà dans `music` : elles se fermeront à la fusion dans `main`.
+- 13/12 17 h 25 : AGENTS.md — règle des **PR des contributeurs** : acceptées si elles servent l'appli, question à Alan
+  en cas de doute ou si elles changent une décision d'Alan ; tout changement **visuel** = maquette 3 formats validée
+  avant intégration.
 

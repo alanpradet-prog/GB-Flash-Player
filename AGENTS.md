@@ -35,6 +35,10 @@ est enlevé. Une règle donnée s'applique en entier, pas à moitié.</font></p>
 <b>télé</b> (paysage, 960 × 540), <b>téléphone portrait</b> (390 × 844) et <b>téléphone paysage</b>. Le téléphone en
 paysage reprend la disposition de la télé (même logique, adaptée à la hauteur plus faible). On code seulement après
 validation des trois.<br>
+🔴 <b>PR des contributeurs (Smalink…)</b> : tout ce qui sert le bien commun de l'appli est accepté. On demande à Alan
+seulement en cas de doute, ou si la PR change quelque chose qu'Alan a décidé (il répond oui / non ; « regarde et
+valide » = intégrer). <b>Exception absolue : tout ce qui touche au visuel</b> (écrans, boutons, menus, mise en page)
+passe d'abord par une maquette en 3 formats validée par Alan, avant d'être intégré ou codé.<br>
 🔴 <b>Écran À propos</b> : ses mentions (AlanPradet, Discord, Développement, Testeurs, crédits et sources) sont
 <b>obligatoires</b> (CONDITIONS_SUPPLEMENTAIRES.md, article 7 de la GPL v3) : ne jamais les retirer ni les raccourcir ;
 toute nouvelle brique utilisée est ajoutée aux crédits.<br>
