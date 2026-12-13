@@ -434,4 +434,5 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="emu_integer_scale_menu">Whole pixels (perfect upscale)</string>
     <string name="emu_integer_scale_on">Whole pixels: each pixel is a square of the same size (the picture may be a little smaller)</string>
     <string name="emu_integer_scale_off">Whole pixels off: the picture fills the screen</string>
+    <string name="about_legal">Required notices\nAll notices on this screen (AlanPradet, the Discord « Game Boy - Jeux, Homebrews, Mods », Development, Testers, credits and sources) must be kept in full in every copy or modified version of the app (additional terms of the GPL v3, section 7). « GB Flash Player » and its logo belong to AlanPradet: a modified version must use another name and another logo.</string>
 </resources>

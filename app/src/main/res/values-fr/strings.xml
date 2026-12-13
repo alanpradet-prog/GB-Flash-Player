@@ -433,4 +433,5 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="emu_integer_scale_menu">Pixels entiers (upscale parfait)</string>
     <string name="emu_integer_scale_on">Pixels entiers : chaque pixel est un carré de même taille (image parfois un peu plus petite)</string>
     <string name="emu_integer_scale_off">Pixels entiers désactivés : l\'image remplit l\'écran</string>
+    <string name="about_legal">Mentions obligatoires\nToutes les mentions de cet écran (AlanPradet, le Discord « Game Boy - Jeux, Homebrews, Mods », Développement, Testeurs, crédits et sources) doivent être conservées en entier dans toute copie ou version modifiée de l\'application (conditions supplémentaires de la GPL v3, article 7). « GB Flash Player » et son logo appartiennent à AlanPradet : une version modifiée doit porter un autre nom et un autre logo.</string>
 </resources>

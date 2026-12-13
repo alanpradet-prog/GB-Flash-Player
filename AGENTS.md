@@ -35,6 +35,9 @@ est enlevé. Une règle donnée s'applique en entier, pas à moitié.</font></p>
 <b>télé</b> (paysage, 960 × 540), <b>téléphone portrait</b> (390 × 844) et <b>téléphone paysage</b>. Le téléphone en
 paysage reprend la disposition de la télé (même logique, adaptée à la hauteur plus faible). On code seulement après
 validation des trois.<br>
+🔴 <b>Écran À propos</b> : ses mentions (AlanPradet, Discord, Développement, Testeurs, crédits et sources) sont
+<b>obligatoires</b> (CONDITIONS_SUPPLEMENTAIRES.md, article 7 de la GPL v3) : ne jamais les retirer ni les raccourcir ;
+toute nouvelle brique utilisée est ajoutée aux crédits.<br>
 🔴 <b>Équilibre visuel</b> : les espaces se répondent (autant au-dessus qu'au-dessous d'une rangée de boutons, marges
 égales de chaque côté). Les listes qui défilent s'arrêtent un peu au-dessus de la barre du bas, comme dans Accueil,
 Bibliothèque et Paramètres. Un seul style de sélection télé partout (`tvFocusGlow` / `tvFocusGlowWhen`).</font></p>

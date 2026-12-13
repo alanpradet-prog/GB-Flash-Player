@@ -6,6 +6,11 @@ Appli Android (téléphone, tablette, **Android TV**) pour **copier, sauvegarder
 
 Éditeur : **AlanPradet** — distribué par le Discord « Game Boy - Jeux, Homebrews, Mods ». Licence **GNU GPL v3**.
 
+> **Conditions supplémentaires (article 7 de la GPL v3)** : toute copie ou version modifiée doit garder **en entier**
+> les mentions de l'écran À propos (AlanPradet, le Discord, Développement avec Smalink et Mister Chocos, Testeurs,
+> crédits et sources), se présenter comme une version modifiée, et porter **un autre nom et un autre logo** que
+> « GB Flash Player ». Détails : [CONDITIONS_SUPPLEMENTAIRES.md](CONDITIONS_SUPPLEMENTAIRES.md).
+
 ## Fonctions
 - Backup ROM + save vérifiés (base No-Intro, sommes de contrôle), écriture de save, flash de ROM sur cartouches flashables.
 - Jouer depuis la cartouche (la save revient sur la cartouche après la partie).

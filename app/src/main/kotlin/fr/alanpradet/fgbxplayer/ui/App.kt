@@ -3866,6 +3866,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
         aboutText.split("\n\n").forEach { para ->
             Text(para, modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable())
         }
+        // [GB Flash Player] Mentions obligatoires (conditions supplémentaires, article 7 de la GPL v3)
+        Text(tr(R.string.about_legal), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable())
         Text(
             tr(R.string.about_official_test),
             style = MaterialTheme.typography.bodySmall,
