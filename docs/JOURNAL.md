@@ -619,4 +619,5 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   (libretro_core_options.h) : cochée = comportement d'avant. Envoyées au démarrage avec la palette, et par
   `updateVariables` quand on coche, comme la palette.
 - Maquettes 3 formats (menu et liste des shaders avec « GBA Color + Dot ») :
-  https://claude.ai/artifact/AtY3WkxduySQWCTsPE8yeG — à valider par Alan avant intégration.
+  https://claude.ai/artifact/AtY3WkxduySQWCTsPE8yeG — validé par Alan le 13/12/2026 (Discord), après essai sur
+  Bomberman Quest : sans rien, correction seule, correction + shaders.
