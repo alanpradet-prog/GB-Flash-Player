@@ -3352,9 +3352,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
         Text(
             "Remerciements\n" +
                 "Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests et leurs idées : " +
-                "ils ont permis d'améliorer grandement les fonctionnalités et d'aider à développer l'application. 💛\n" +
-                "Merci aussi à Smalink (GBrew.fr) pour son lecteur de musique GBMusicTest : la musique des jeux GBA " +
-                "de l'onglet Musique vient de son travail.",
+                "ils ont permis d'améliorer grandement les fonctionnalités et d'aider à développer l'application. 💛",
             modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
         )
         // [GB Flash Player] Télécommande : chaque paragraphe est sélectionnable, sinon la page ne défile pas
@@ -3380,8 +3378,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                     "modifiée pour GB Flash Player (jeu entier, recherche automatique des morceaux).\n" +
                     "• GB2MID © turboboy215 (GPL v3) — liste des jeux et de leurs moteurs son, méthode de lecture des " +
                     "tables de musiques Game Freak (Pokémon 1re génération).\n" +
-                    "• agbplay © ipatix (LGPL v3) et fmt © Victor Zverovich (MIT) — musique des jeux GBA (moteur MP2K), " +
-                    "intégration d'après le travail de Smalink (GBrew.fr).\n\n" +
+                    "• agbplay © ipatix (LGPL v3) et fmt © Victor Zverovich (MIT) — musique des jeux GBA (moteur MP2K).\n" +
+                    "• Smalink (GBrew.fr) — GBMusicTest : intégration d'agbplay (pont vers l'appli, retouches pour Android) " +
+                    "reprise pour la musique des jeux GBA.\n\n" +
                     "Bases de données et images\n" +
                     "• Jeux : projet No-Intro (no-intro.org), intégré via les bases FlashGBX.\n" +
                     "• Jaquettes : Libretro Thumbnails (thumbnails.libretro.com / libretro-thumbnails).\n\n" +
