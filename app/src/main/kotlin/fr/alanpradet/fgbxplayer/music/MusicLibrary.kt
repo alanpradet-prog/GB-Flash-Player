@@ -30,6 +30,8 @@ data class ScanState(val phase: String, val percent: Int)
 object MusicLibrary {
     /** Version de l'algorithme : une nouvelle version relance la recherche des jeux déjà analysés. */
     private const val ALGO = 6
+    /** Méthode de recherche des titres (2 : correspondance par numéro de morceau, titres des Pokémon GBA). */
+    private const val TITLES_VER = 2
     /** Durée de chaque mesure pendant la liste des morceaux (secondes). */
     private const val MEASURE_SECONDS = 16
 
@@ -80,7 +82,10 @@ object MusicLibrary {
                 val v = t.getInt(0)
                 MusicTrack(i + 1, v, t.getInt(1) == 1, t.getInt(2), names.optString(v.toString(), "Piste %02d".format(i + 1)))
             }
-            GameMusic(key, o.getBoolean("found"), eng, tracks, o.optBoolean("titlesTried", false))
+            // titres déjà cherchés : on réessaie une fois avec la nouvelle méthode (TITLES_VER) si aucun titre n'a été trouvé
+            val tried = o.optBoolean("titlesTried", false) &&
+                (o.optInt("titlesVer", 0) >= TITLES_VER || (o.optJSONObject("names")?.length() ?: 0) > 0)
+            GameMusic(key, o.getBoolean("found"), eng, tracks, tried)
         } catch (_: Exception) { null }
     }
 
@@ -124,6 +129,7 @@ object MusicLibrary {
             o.put("names", names)
         }
         o.put("titlesTried", true)
+        o.put("titlesVer", TITLES_VER)
         f.writeText(o.toString())
     }
 

@@ -529,8 +529,12 @@ private fun GameBand(
         // Tactile (téléphone) : la jaquette sélectionnée suit le défilement (la première affichée, alignée à gauche)
         val ctxBand = LocalContext.current
         val tvBand = remember { fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctxBand) }
+        // (le 1er élément « visible » de la liste peut être caché sous la marge de gauche : on prend le premier dont le
+        // milieu n'a pas encore dépassé le début de la bande, sinon l'agrandissement arrivait trop tard vers la droite)
         if (!tvBand) LaunchedEffect(rowState) {
-            androidx.compose.runtime.snapshotFlow { rowState.firstVisibleItemIndex }.collect { sel = it }
+            androidx.compose.runtime.snapshotFlow {
+                rowState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size / 2 > 0 }?.index
+            }.collect { if (it != null) sel = it }
         }
         val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
         androidx.compose.foundation.lazy.LazyRow(
@@ -1114,7 +1118,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
         val mm = music ?: return@LaunchedEffect
         if (!mm.found || mm.titlesTried) return@LaunchedEffect
         try {
-            val t = fr.alanpradet.fgbxplayer.music.MusicTitles.fetch(ctx, title, mm.tracks)
+            val t = fr.alanpradet.fgbxplayer.music.MusicTitles.fetch(ctx, title, mm.tracks, entry.rom)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ML.applyTitles(ctx, mm.key, t) }
             reload++
         } catch (e: kotlinx.coroutines.CancellationException) {

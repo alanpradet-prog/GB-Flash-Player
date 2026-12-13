@@ -484,7 +484,11 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 		n++;
 	}
 	hj_session_close(ses);
-	return n;
+	/* après la dernière vraie musique, les sons d'une seconde au plus sont des bruitages (ex. Mario Land DX) */
+	int lastMusic = -1; for (int i = 0; i < n; i++) if (!out[i].jingle) lastMusic = i;
+	int k = lastMusic + 1;
+	for (int i = lastMusic + 1; i < n; i++) if (out[i].seconds > 1) out[k++] = out[i];
+	return k;
 }
 
 /* ---------------------------------------------------------------- Game Freak 1re génération */

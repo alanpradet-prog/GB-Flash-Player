@@ -25,12 +25,46 @@ object MusicTitles {
     data class Row(val number: Int, val title: String, val seconds: Int)
 
     /** Résultat : titres par numéro de piste (1 = première), null = pas de fiche ou pas de correspondance, exception = réseau. */
-    suspend fun fetch(ctx: Context, gameTitle: String, tracks: List<MusicTrack>): Map<Int, String>? = withContext(Dispatchers.IO) {
+    suspend fun fetch(ctx: Context, gameTitle: String, tracks: List<MusicTrack>, rom: File? = null): Map<Int, String>? = withContext(Dispatchers.IO) {
+        // GBA : titres intégrés (Pokémon, d'après les désassemblages pret) ; pas de fiche Zophar GBS
+        if (rom != null && rom.extension.equals("gba", true)) {
+            val header = try { rom.inputStream().use { inp -> ByteArray(0xC0).also { b -> inp.read(b) } } } catch (_: Exception) { return@withContext null }
+            val byValue = GbaTitles.forGame(header, tracks.map { it.value }) ?: return@withContext null
+            return@withContext tracks.mapNotNull { t -> byValue[t.value]?.let { t.number to it } }.toMap()
+        }
         val slug = findSlug(ctx, gameTitle) ?: return@withContext null
         val html = get("$BASE/$slug") ?: return@withContext null
         val rows = parseRows(html)
-        if (rows.isEmpty() || !matches(rows, tracks)) return@withContext null
-        rows.associate { it.number to it.title }
+        if (rows.isEmpty()) return@withContext null
+        if (matches(rows, tracks)) return@withContext rows.associate { it.number to it.title }
+        // 2e essai : la fiche suit souvent les NUMÉROS de morceau du jeu (une piste de la fiche = un numéro), même
+        // quand notre liste en a écarté un (doublon) : correspondance par numéro, décalage 0, 1 ou -1
+        return@withContext byValue(rows, tracks)
+    }
+
+    /**
+     * Piste de la fiche n° (valeur + décalage). Acceptée si presque toutes nos pistes ont une ligne (90 %), que les
+     * longueurs concordent (jingle chez nous = court sur la fiche) pour au moins 85 % des pistes et que les deux
+     * ensembles de jingles se recouvrent assez (60 %).
+     */
+    internal fun byValue(rows: List<Row>, tracks: List<MusicTrack>): Map<Int, String>? {
+        if (tracks.isEmpty()) return null
+        val byNum = rows.associateBy { it.number }
+        var best: Map<Int, String>? = null
+        var bestScore = 0.0
+        for (off in intArrayOf(0, 1, -1)) {
+            val pairs = tracks.mapNotNull { t -> byNum[t.value + off]?.let { t to it } }
+            if (pairs.size * 10 < tracks.size * 9) continue
+            val agree = pairs.count { (t, r) -> t.jingle == (r.seconds in 1..20) }
+            if (agree * 100 < pairs.size * 85) continue
+            val ours = pairs.filter { it.first.jingle }.map { it.first.value }.toSet()
+            val theirs = pairs.filter { it.second.seconds in 1..20 }.map { it.first.value }.toSet()
+            val union = (ours + theirs).size
+            if (union > 0 && (ours intersect theirs).size * 10 < union * 6) continue
+            val score = agree.toDouble() / pairs.size
+            if (score > bestScore) { bestScore = score; best = pairs.associate { (t, r) -> t.number to r.title } }
+        }
+        return best
     }
 
     // ------------------------------------------------------------ fiche du jeu

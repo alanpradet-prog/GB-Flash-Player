@@ -265,3 +265,12 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - 13/12 6 h 45 : **appui long sur la jaquette (Musique) ne marchait pas à la télécommande** : Compose ne
   déclenche pas onLongClick avec la touche OK. Nouveau `tvOkLongPress` (TvFocus.kt) : OK relâché vite = ouvrir,
   OK maintenu = « Réinitialiser la bande-son » (grille, liste, bande, grande jaquette de la bande-son).
+- 13/12 7 h 05 (retours d'Alan) : Pokémon Rouge officiel OK (titres). **Titres Mario Land 2** : la fiche Zophar
+  (40 pistes) suit les NUMÉROS de morceau du jeu ; notre liste en a écarté un (doublon) donc la correspondance par
+  ordre échouait → 2e essai par numéro (décalage 0/1/-1, 90 % des pistes trouvées, 85 % des longueurs cohérentes).
+  **Titres Pokémon GBA** intégrés (Rouge Feu / Vert Feuille, Émeraude, Rubis / Saphir) d'après les constantes MUS_
+  des désassemblages pret, jeu reconnu par son code d'en-tête (GbaTitles.kt). Les jeux dont les titres avaient
+  déjà été cherchés sans succès sont réessayés une fois (titlesVer 2), sans refaire la recherche des morceaux.
+  **Mario Land DX** : les sons d'1 s après la dernière musique sont écartés (bruitages). **Bande au doigt** :
+  la jaquette agrandie est la première dont le milieu n'a pas dépassé le début de la bande (avant : le 1er
+  élément « visible », parfois caché sous la marge → l'agrandissement arrivait trop tard vers la droite).
