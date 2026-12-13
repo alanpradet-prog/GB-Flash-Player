@@ -2,8 +2,7 @@
 
 ## 0.9.6 — décembre 2026
 - **Thème GBrewFR** dans Paramètres → Thème. Boutons mauves sur fond bleu nuit et piste en cours en vert menthe.
-- **Fond d'écran GBrewFR** dans Paramètres → Fond d'écran. Le paysage pixel de la bannière est disponible
-  avec tous les thèmes. Changer de thème conserve le fond choisi et le logo de GB Flash Player.
+- GBrewFR utilise un fond bleu nuit uni par défaut. Son fond d'écran se règle séparément de celui des autres thèmes.
 - Sur les écrans étroits, les trois thèmes sont présentés en colonne.
 
 ## 0.9.5 — décembre 2026 (refonte, suite)

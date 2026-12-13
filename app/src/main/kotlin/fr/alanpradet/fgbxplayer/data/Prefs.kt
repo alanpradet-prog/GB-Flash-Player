@@ -17,10 +17,11 @@ class Prefs(ctx: Context) {
         get() = runCatching { AppTheme.valueOf(sp.getString("theme", null) ?: "") }.getOrDefault(AppTheme.ORANGE)
         set(v) { sp.edit().putString("theme", v.name).apply() }
 
-    /** Fond d'écran de l'appli : 0..4 (voir ui/Fond.kt), 0 = logo du Discord sur bleu GBA (par défaut). */
+    // GBrewFR démarre sur le fond uni (index 5) sans écraser le choix des autres thèmes.
+    private val wallpaperKey get() = if (theme == AppTheme.GBREWFR) "wallpaper_gbrewfr" else "wallpaper"
     var wallpaper: Int
-        get() = sp.getInt("wallpaper", 0)
-        set(v) { sp.edit().putInt("wallpaper", v).apply() }
+        get() = sp.getInt(wallpaperKey, if (theme == AppTheme.GBREWFR) 5 else 0)
+        set(v) { sp.edit().putInt(wallpaperKey, v).apply() }
 
     /** Manette Bluetooth : inverse les rôles A / B. */
     var swapAB: Boolean
