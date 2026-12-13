@@ -525,4 +525,9 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Retirés car absents des maquettes : « Tout lire », l'onglet « Tout », la ligne « Jouée depuis ta copie… »
   (chaînes supprimées). La variante « carte gardée » n'est pas codée.
 - 13/12 12 h 20 : page d'un jeu (Jukebox), téléphone portrait : bouton **Aléatoire** (carré 34) à côté du Diagnostic.
+- 13/12 16 h 00 : **conditions supplémentaires de la GPL v3 (article 7)** — nouveau fichier
+  `CONDITIONS_SUPPLEMENTAIRES.md` (fr/en) : les mentions de l'écran À propos (AlanPradet, Discord, Développement,
+  Testeurs, crédits et sources) sont obligatoires et complètes dans toute copie ; une version modifiée doit se dire
+  modifiée et porter un autre nom et un autre logo. Rappel dans le README, dans AGENTS.md et en bas de l'écran
+  À propos (`about_legal`, fr/en).
 
