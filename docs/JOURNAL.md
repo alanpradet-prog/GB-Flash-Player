@@ -600,4 +600,10 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   dossier `saves/<nom> (GBA)/`. Rien n'est déplacé : un ancien `saves/<nom>/` avec des saves est gardé par la GBA
   seulement si aucune ROM GB / GBC ne porte ce nom (il est alors marqué `.gba`, et un futur jeu GB du même nom
   prend `saves/<nom> (GB)/`). La suppression d'un jeu efface son vrai dossier.
+- 13/12 21 h 10 : **clé de publication + rotation** (conseil de Smalink). Scripts `outils/signature/` :
+  `1_creer_cle_et_rotation.bat` (clé `gbfp-release.jks` PKCS12 RSA 4096, alias `gbfp`, lignée `apksigner rotate`
+  depuis la clé de debug, tout dans `%USERPROFILE%\GBFP_cles\`, mots de passe tapés sur le PC) et
+  `2_secrets_github.bat` (base64 dans le presse-papiers, un secret à la fois). CI : nouvelle étape qui re-signe
+  les APK (debug pour v1/v2, lignée + `--rotation-min-sdk-version 28` pour v3) si les secrets existent.
+  Doc : docs/PUBLIER_UNE_VERSION.md. À faire par Alan sur son PC.
 

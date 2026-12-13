@@ -53,6 +53,34 @@ jobs:
           cp app/build/outputs/apk/beta/app-beta.apk "GB-Flash-Player-$NAME-test.apk"
           echo "beta=GB-Flash-Player-$NAME-test.apk" >> "$GITHUB_OUTPUT"
 
+      # Signature de publication : clé de release + rotation depuis la clé de debug (lignée), pour que tout le monde
+      # mette à jour SANS désinstaller. v1/v2 restent signés avec la clé de debug (Android 8 la vérifie encore),
+      # v3 avec la lignée à partir d'Android 9. Sans les secrets : APK laissé signé avec la clé de debug.
+      - name: Signature de publication (rotation de clé)
+        env:
+          RELEASE_KS: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          LINEAGE: ${{ secrets.SIGNING_LINEAGE_BASE64 }}
+          DEBUG_KEY: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KS" ] || [ -z "$RELEASE_PASS" ] || [ -z "$LINEAGE" ] || [ -z "$DEBUG_KEY" ]; then
+            echo "::warning::Secrets de la clé de publication absents : APK signé avec la clé de debug seulement."
+            exit 0
+          fi
+          echo "$RELEASE_KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "$LINEAGE" | base64 -d > "$RUNNER_TEMP/lineage.bin"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for APK in "${{ steps.apk.outputs.file }}" "${{ steps.apk.outputs.beta }}"; do
+            "$BT/apksigner" sign \
+              --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+              --next-signer --ks "$RUNNER_TEMP/release.jks" --ks-key-alias gbfp --ks-pass env:RELEASE_PASS --key-pass env:RELEASE_PASS \
+              --lineage "$RUNNER_TEMP/lineage.bin" --rotation-min-sdk-version 28 \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              "$APK"
+            "$BT/apksigner" verify --verbose --print-certs "$APK" | grep -E "Verified using|Signer|certificate SHA-256" || true
+          done
+          rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/lineage.bin"
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.file }}
