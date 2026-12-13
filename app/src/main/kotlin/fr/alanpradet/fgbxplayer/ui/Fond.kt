@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -16,32 +18,46 @@ import androidx.compose.ui.res.painterResource
 import fr.alanpradet.fgbxplayer.R
 
 /**
- * [GB Flash Player] Refonte V1 : fond de l'appli = un des 5 fonds dessinés pour l'appli (au choix dans les Paramètres),
+ * [GB Flash Player] Refonte V1 : fond de l'appli = un des fonds dessinés pour l'appli (au choix dans les Paramètres),
  * à peine flouté (flou léger déjà appliqué dans l'image : rien à calculer, toutes versions d'Android).
  * Un voile par-dessus garde les textes lisibles (sombre en thème noir, clair en thème blanc).
  */
 /** Fonds d'écran au choix (Paramètres > Fond d'écran). L'ordre est enregistré : nouveaux fonds TOUJOURS à la fin. */
-val WALLPAPERS: List<Pair<Int, String>> = listOf(
+val WALLPAPERS: List<Pair<Int?, String>> = listOf(
     R.drawable.fond_1 to "Logo du Discord, bleu GBA",
     R.drawable.fond_2 to "Bleu GBA, motifs",
     R.drawable.fond_3 to "Violet Game Boy Color",
     R.drawable.fond_4 to "Écran Game Boy vert",
     R.drawable.fond_5 to "Nuit pixel",
+    null to "GBrewFR uni",
 )
 
 @Composable
+private fun solidBackground() = if (isDarkTheme()) Color(0xFF11111B) else Color(0xFFDEE2FF)
+
+@Composable
+internal fun wallpaperPainter(res: Int?): Painter =
+    if (res == null) ColorPainter(solidBackground()) else painterResource(res)
+
+@Composable
 fun AppBackground(modifier: Modifier = Modifier, wallpaper: Int = 0) {
-    val dark = isDarkTheme()
+    val res = WALLPAPERS.getOrElse(wallpaper) { WALLPAPERS[0] }.first
+    if (res == null) {
+        Box(modifier.fillMaxSize().background(solidBackground()))
+        return
+    }
+    val colors = when {
+        isGBrewTheme() -> listOf(Color(0xB31E1E2E), Color(0xED11111B))
+        isDarkTheme() -> listOf(Color(0x5908080C), Color(0xA608080C))
+        else -> listOf(Color(0xA6FFFFFF), Color(0xD9FFFFFF))
+    }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Image(
-            painterResource(WALLPAPERS.getOrElse(wallpaper) { WALLPAPERS[0] }.first), contentDescription = null,
+            painterResource(res), contentDescription = null,
             contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
         )
         Box(
             Modifier.fillMaxSize().drawBehind {
-                // Fond clair : voile sombre léger en thème noir (les panneaux « verre » restent lisibles)
-                val colors = if (dark) listOf(Color(0x5908080C), Color(0xA608080C))
-                else listOf(Color(0xA6FFFFFF), Color(0xD9FFFFFF))
                 drawRect(
                     Brush.radialGradient(
                         colors,

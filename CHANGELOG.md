@@ -1,5 +1,10 @@
 # Historique des versions — GB Flash Player (Android)
 
+## 0.9.6 — décembre 2026
+- **Thème GBrewFR** dans Paramètres → Thème. Boutons mauves sur fond bleu nuit et piste en cours en vert menthe.
+- GBrewFR utilise un fond bleu nuit uni par défaut. Son fond d'écran se règle séparément de celui des autres thèmes.
+- Sur les écrans étroits, les trois thèmes sont présentés en colonne.
+
 ## 0.9.5 — décembre 2026 (refonte, suite)
 - **Bibliothèque : 3 affichages** (bouton d'affichage : grille → liste → bande). Grille télé : 6 jeux par ligne,
   2 rangées entières à l'écran. **Bande** (style Switch) : les jaquettes défilent en bas, le jeu choisi est affiché en

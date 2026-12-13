@@ -86,7 +86,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _theme = MutableStateFlow(prefs.theme)
     val theme: StateFlow<AppTheme> = _theme.asStateFlow()
-    fun setTheme(t: AppTheme) { prefs.theme = t; _theme.value = t }
+    fun setTheme(t: AppTheme) {
+        prefs.theme = t
+        _theme.value = t
+        _wallpaper.value = prefs.wallpaper
+    }
     private val _wallpaper = MutableStateFlow(prefs.wallpaper)
     val wallpaper: StateFlow<Int> = _wallpaper.asStateFlow()
     fun setWallpaper(i: Int) { prefs.wallpaper = i; _wallpaper.value = i }

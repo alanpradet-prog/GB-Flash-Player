@@ -3,6 +3,14 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 13/12/2026 — 0.9.6 : thème GBrewFR
+- Le thème GBrewFR reprend la palette de www.gbrew.fr et garde le logo de GB Flash Player.
+- À la demande du contributeur, remplacement de la bannière par un fond uni bleu nuit (#11111B),
+  sélectionné par défaut pour GBrewFR. Son réglage indépendant préserve celui des autres thèmes.
+- Rendu vérifié sous Robolectric (API 34) sur téléphone et Android TV, hors compilation native.
+- À tester sur téléphone et Android TV : sélection, focus à la télécommande, redémarrage, lecture de musique
+  et retour aux deux thèmes existants avec le même fond. Aucun retour testeur à ce stade.
+
 ## 12/12/2026 — 0.9.5 : habillage de l'accueil (Claude)
 - 0.9.4 compilée et validée par le propriétaire (après correction d'un paramètre `shape` en double dans `GameCard`).
 - Accueil : bouton « Jouer » orange, tuiles d'actions 2 × 2 (`ActionTile`, icônes au trait `strokeIcon`), badge

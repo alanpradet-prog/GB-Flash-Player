@@ -1324,14 +1324,21 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                             ) {
                                 Box(Modifier.width(if (landscape) 28.dp else 22.dp)) {
                                     if (playing) Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.height(14.dp)) {
-                                        listOf(8, 14, 5).forEach { h -> Box(Modifier.width(3.dp).height(h.dp).background(Color(0xFFFFB74D))) }
+                                        val bars = if (isGBrewTheme()) MaterialTheme.colorScheme.secondary else Color(0xFFFFB74D)
+                                        listOf(8, 14, 5).forEach { h ->
+                                            Box(Modifier.width(3.dp).height(h.dp).background(bars))
+                                        }
                                     } else Text("%02d".format(t.number), fontSize = if (landscape) 13.sp else 12.sp, color = Color(0xFF8E8A9E))
                                 }
                                 Text(
                                     t.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     fontSize = if (landscape) 15.sp else 14.sp,
                                     fontWeight = if (playing) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (playing) Color(0xFFFFCC80) else MaterialTheme.colorScheme.onSurface
+                                    color = when {
+                                        !playing -> MaterialTheme.colorScheme.onSurface
+                                        isGBrewTheme() -> MaterialTheme.colorScheme.secondary
+                                        else -> Color(0xFFFFCC80)
+                                    }
                                 )
                                 Text(
                                     if (t.jingle) fmtTime(maxOf(1, t.seconds)) else "↻",
@@ -1617,8 +1624,13 @@ private fun PanelHeader(connected: Boolean, deviceLabel: String, busy: Boolean, 
             contentDescription = null,
             modifier = Modifier.size(if (wide) 40.dp else 38.dp)
         )
+        val compactTitle = !wide && isGBrewTheme()
         Text(
-            "GB Flash Player", fontFamily = PixelFont, fontSize = if (wide) 17.sp else 15.sp, maxLines = 1,
+            if (compactTitle) "GB Flash\nPlayer" else "GB Flash Player",
+            fontFamily = PixelFont,
+            fontSize = if (wide) 17.sp else if (compactTitle) 12.sp else 15.sp,
+            lineHeight = if (compactTitle) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+            maxLines = if (compactTitle) 2 else 1,
             color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f)
         )
         val shape = RoundedCornerShape(6.dp)
@@ -3250,13 +3262,12 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
     }
     val themeSection: @Composable () -> Unit = {
         SettingsCard("Thème") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppTheme.entries.forEach { t ->
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val option: @Composable (AppTheme, Modifier) -> Unit = { t, modifier ->
                     val sel = theme == t
                     val shape = RoundedCornerShape(7.dp)
                     Box(
-                        Modifier
-                            .weight(1f)
+                        modifier
                             .heightIn(min = 46.dp)
                             .tvFocusGlow(7.dp)
                             .clip(shape)
@@ -3272,9 +3283,18 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            (if (sel) "✓ " else "") + t.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            (if (sel) "✓ " else "") + t.label, textAlign = TextAlign.Center, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                             color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
+                    }
+                }
+                if (maxWidth < 360.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppTheme.entries.forEach { option(it, Modifier.fillMaxWidth()) }
+                    }
+                } else {
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AppTheme.entries.forEach { option(it, Modifier.weight(1f).fillMaxHeight()) }
                     }
                 }
             }
@@ -3289,7 +3309,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                     val shape = RoundedCornerShape(6.dp)
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         androidx.compose.foundation.Image(
-                            androidx.compose.ui.res.painterResource(res), contentDescription = name,
+                            wallpaperPainter(res), contentDescription = name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .size(width = 120.dp, height = 68.dp)
