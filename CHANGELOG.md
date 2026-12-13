@@ -29,6 +29,13 @@
   d'un appareil Cast quand Android le propose.
 - **Version de test installable à côté de l'officielle** : APK « …-test.apk » de la CI, nommé
   « GB Flash Player (test) ». Ses données (bibliothèque, saves, réglages) sont séparées de celles de la version officielle.
+- **Dossiers des ROM configurables** (Paramètres → Dossiers des ROM) : un dossier par console (Game Boy, Game Boy Color,
+  Game Boy Advance), par exemple ceux de RetroArch, pour retrouver ses jeux dans la bibliothèque et le Jukebox.
+  - Par défaut, et après « Réinitialiser », c'est le dossier de l'appli, comme avant.
+  - Rien n'est déplacé ni copié : l'appli lit simplement le dossier choisi.
+  - Les saves restent dans l'appli : pas encore partagées avec RetroArch.
+  - La permission d'accès aux fichiers est demandée au premier changement de dossier. Sur Android 11 et plus, il faut
+    activer « Accès à tous les fichiers ».
 - **Jukebox** : nouvel onglet Musique (pochettes avec vinyle, accent menthe) et bandeau **Reprendre** pour relancer le dernier morceau là où il s'était arrêté.
 - **Musique DuckTales 2** : les 21 morceaux, avec leurs titres (moteur Make Software lu directement dans le jeu).
 - **Thème GBrewFR** dans Paramètres → Thème. Boutons mauves sur fond bleu nuit et piste en cours en vert menthe.

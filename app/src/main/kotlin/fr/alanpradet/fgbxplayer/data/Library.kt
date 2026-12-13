@@ -17,10 +17,15 @@ data class SaveSlot(val name: String, val file: File, val exists: Boolean, val a
  *  saves/<jeu>/states/slotN.state   save states de l'émulateur (plusieurs emplacements)
  *  system/
  *
+ * Les ROM de chaque console (GB / GBC / GBA) peuvent être lues dans un autre dossier, choisi dans Paramètres →
+ * Dossiers des ROM (ex. ceux de RetroArch) : voir [romDirFor]. Les saves restent toujours dans saves/ de l'appli.
+ *
  * Les anciennes saves à plat (saves/<jeu>.srm / .state) sont migrées automatiquement.
  */
 class Library(ctx: Context) {
+    /** Dossier des ROM de l'appli (par défaut pour les 3 consoles ; sauvegarde .zip, ROM lues sur la cartouche…). */
     val romsDir = File(ctx.filesDir, "roms").apply { mkdirs() }
+    private val prefs = Prefs(ctx)
     val savesDir = File(ctx.filesDir, "saves").apply { mkdirs() }
     val systemDir = File(ctx.filesDir, "system").apply { mkdirs() }
 
@@ -33,9 +38,30 @@ class Library(ctx: Context) {
         val SAVE_EXTS = setOf("sav", "srm", "sa1", "ram", "dsv", "bak")
     }
 
+    // ------------------------------------------------------------------ dossiers des ROM
+    /** Dossier choisi par l'utilisateur pour cette extension (gb / gbc / gba), ou null = dossier de l'appli. */
+    fun customRomDir(ext: String): File? = prefs.romDir(ext.lowercase())?.let { File(it) }
+
+    /** Dossier où lire les ROM de cette extension : celui choisi s'il est lisible, sinon celui de l'appli. */
+    fun romDirFor(ext: String): File = customRomDir(ext)?.takeIf { it.isDirectory && it.canRead() } ?: romsDir
+
+    /** Dossier où ÉCRIRE une ROM de cette extension (lecture de cartouche, import) : celui choisi s'il accepte
+     *  l'écriture (ex. pas une carte SD en lecture seule), sinon celui de l'appli. */
+    fun romWriteDirFor(ext: String): File = romDirFor(ext).takeIf { it == romsDir || it.canWrite() } ?: romsDir
+
+    /** Tous les dossiers lus (sans doublon). */
+    fun romDirs(): List<File> = exts.map { romDirFor(it) }.distinctBy { it.absolutePath }
+
+    /** Les ROM de tous les dossiers : pour chaque console, seulement celles de son dossier. */
+    fun romFiles(): List<File> = romDirs().flatMap { dir ->
+        (dir.listFiles() ?: emptyArray()).filter { f ->
+            val e = f.extension.lowercase()
+            f.isFile && e in exts && romDirFor(e).absolutePath == dir.absolutePath
+        }
+    }
+
     fun list(): List<GameEntry> =
-        (romsDir.listFiles() ?: emptyArray())
-            .filter { it.extension.lowercase() in exts }
+        romFiles()
             .sortedBy { it.nameWithoutExtension.lowercase() }
             .map { GameEntry(it.nameWithoutExtension, it, saveFile(it)) }
 
@@ -163,7 +189,7 @@ class Library(ctx: Context) {
 
     // ------------------------------------------------------------------ suppression
     fun delete(e: GameEntry) {
-        e.rom.delete()
+        e.rom.delete()   // (dossier choisi en lecture seule : la ROM reste, seules les saves de l'appli partent)
         File(savesDir, e.rom.nameWithoutExtension).deleteRecursively()
         File(savesDir, e.rom.nameWithoutExtension + ".srm").delete()
         File(savesDir, e.rom.nameWithoutExtension + ".state").delete()

@@ -564,7 +564,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val t = CartHeaders.detectGbaSave(rom)
         if (t != GbaSave.NONE && t != info.gbaSave)
             log("ℹ La ROM annonce « ${t.label} », le GB Operator « ${info.gbaSave.label} » : c'est le lecteur qui est suivi.")
-        val file = File(library.romsDir, "${header.fileBase}.gba")
+        val file = File(romTarget("gba"), "${header.fileBase}.gba")
         file.writeBytes(rom)
         val ci = header.copy(saveSize = info.saveSize, gbaSave = info.gbaSave)
         _ui.update { it.copy(cart = ci, gbaSave = ci.gbaSave) }
@@ -594,7 +594,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         verifyDump(rom, false) { g.dumpRom(info.romSize) }
         if (!header.headerOk) log("⚠ En-tête non standard (logo / somme d'en-tête) : la ROM est gardée quand même.")
-        val file = File(library.romsDir, "${header.fileBase}.${header.romExtension}")
+        val file = File(romTarget(header.romExtension), "${header.fileBase}.${header.romExtension}")
         file.writeBytes(rom)
         _ui.update { it.copy(cart = header) }
         log("ROM enregistrée : ${file.name}")
@@ -772,7 +772,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun dumpRomTo(g: GbxCartRw, info: CartInfo): GameEntry {
         log("Lecture de la ROM (${info.romSize / 1024} Ko)…")
         val rom = verifyDump(g.dumpRom(info), info.mode == CartMode.AGB) { g.dumpRom(info) }
-        val file = File(library.romsDir, "${info.fileBase}.${info.romExtension}")
+        val file = File(romTarget(info.romExtension), "${info.fileBase}.${info.romExtension}")
         file.writeBytes(rom)
         log("ROM enregistrée : ${file.name}")
         if (info.mode == CartMode.AGB) {
@@ -786,7 +786,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun dumpRomToChis(c: ChisFlashBurner, info: CartInfo): GameEntry {
         log("Lecture de la ROM (${info.romSize / 1024} Ko)…")
         val rom = verifyDump(c.dumpRom(info), info.mode == CartMode.AGB) { c.dumpRom(info) }
-        val file = File(library.romsDir, "${info.fileBase}.${info.romExtension}")
+        val file = File(romTarget(info.romExtension), "${info.fileBase}.${info.romExtension}")
         file.writeBytes(rom)
         log("ROM enregistrée : ${file.name}")
         if (info.mode == CartMode.AGB) {
@@ -851,7 +851,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * GB/GBC = même taille + même somme globale ; GBA = même somme d'en-tête + même code jeu (+ même taille si connue).
      */
     private fun findRomByChecksum(info: CartInfo): File? {
-        if (info.mode == CartMode.AGB) return library.romsDir.listFiles()?.firstOrNull { f ->
+        if (info.mode == CartMode.AGB) return library.romFiles().firstOrNull { f ->
             f.isFile && f.extension.equals("gba", true) && f.length() >= 0xC0 &&
                 (info.romSize <= 0 || f.length() == info.romSize.toLong()) && run {
                 val b = ByteArray(0xC0)
@@ -861,7 +861,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     info.code.isNotEmpty() && code.startsWith(info.code)
             }
         }
-        return library.romsDir.listFiles()?.firstOrNull { f ->
+        return library.romFiles().firstOrNull { f ->
             f.isFile && f.extension.lowercase() in setOf("gb", "gbc") && f.length() == info.romSize.toLong() && run {
                 val b = f.readBytes()
                 b.size > 0x14F && (((b[0x14E].toInt() and 0xFF) shl 8) or (b[0x14F].toInt() and 0xFF)) == info.romChecksum
@@ -871,10 +871,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Cherche une ROM déjà présente (même fileBase, ou même titre + extension). */
     private fun findRomInLibrary(info: CartInfo): File? {
-        val exact = File(library.romsDir, "${info.fileBase}.${info.romExtension}")
+        val exact = File(library.romDirFor(info.romExtension), "${info.fileBase}.${info.romExtension}")
         if (exact.isFile && exact.length() > 0) return exact
         val base = info.fileBase
-        return library.romsDir.listFiles()?.firstOrNull { f ->
+        return library.romFiles().firstOrNull { f ->
             f.isFile && f.extension.equals(info.romExtension, true) &&
                     (f.nameWithoutExtension == base ||
                             f.nameWithoutExtension.startsWith(info.title.replace(' ', '_').take(12), ignoreCase = true))
@@ -1268,11 +1268,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ------------------------------------------------------------------ bibliothèque
+    /** Dossier où enregistrer une ROM (lue sur la cartouche ou importée) : celui choisi pour sa console. */
+    private fun romTarget(ext: String): File {
+        val dir = library.romWriteDirFor(ext)
+        if (library.customRomDir(ext) != null && dir == library.romsDir)
+            log("⚠ Dossier des ROM .$ext choisi en lecture seule ou introuvable : ROM enregistrée dans le dossier de l'appli " +
+                "(visible après « Réinitialiser » dans Paramètres → Dossiers des ROM).")
+        return dir
+    }
+
     fun importRom(uri: Uri, displayName: String) = viewModelScope.launch(Dispatchers.IO) {
         try {
             val ext = displayName.substringAfterLast('.', "gb").lowercase()
             if (ext !in setOf("gb", "gbc", "gba")) { log("Format non pris en charge : .$ext"); return@launch }
-            val dest = File(library.romsDir, displayName.substringBeforeLast('.') + "." + ext)
+            val dest = File(romTarget(ext), displayName.substringBeforeLast('.') + "." + ext)
             ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
             log("ROM importée : ${dest.name}")
         } catch (e: Exception) { log("Import impossible : ${e.message}") }

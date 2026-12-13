@@ -418,4 +418,19 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="jukebox_all">All soundtracks</string>
     <string name="jukebox_search">Search for a soundtrack</string>
     <string name="tab_jukebox">Jukebox</string>
+    <string name="settings_romdirs">ROM folders</string>
+    <string name="settings_romdirs_text">Read the ROMs from another folder, for example the RetroArch ones. Nothing is moved: the app just reads that folder (Reset goes back to the app folder). Saves always stay in the app.</string>
+    <string name="romdir_default">App folder (default)</string>
+    <string name="romdir_missing">Folder not found or not readable: %1$s (the app folder is used meanwhile)</string>
+    <string name="romdir_change">Change</string>
+    <string name="romdir_set">%1$d %2$s ROM(s) found in this folder.</string>
+    <string name="romdir_unreadable">This folder cannot be read: %1$s</string>
+    <string name="romdir_not_local">This folder is not on the device storage (cloud…). Choose a folder of the internal storage or of the SD card.</string>
+    <string name="romdir_access_title">Access to files</string>
+    <string name="romdir_access_text">To read ROMs outside of the app, Android must give it access to the device files. On Android 11 and later, turn on « Allow access to manage all files » for GB Flash Player in the screen that opens, then come back.</string>
+    <string name="romdir_access_allow">Allow</string>
+    <string name="romdir_access_denied">Access to files not granted: the folder was not changed.</string>
+    <string name="romdir_type_title">Folder path</string>
+    <string name="romdir_type_text">No folder picker on this device: type the folder path (for example /storage/emulated/0/RetroArch/roms).</string>
+    <string name="common_ok">OK</string>
 </resources>

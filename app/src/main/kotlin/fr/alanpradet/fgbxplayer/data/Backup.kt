@@ -46,6 +46,7 @@ object Backup {
         var count = 0
         ctx.contentResolver.openOutputStream(uri)?.use { os ->
             ZipOutputStream(BufferedOutputStream(os)).use { zos ->
+                // ROM du dossier de l'appli seulement : celles d'un dossier choisi (ex. RetroArch) restent où elles sont
                 lib.romsDir.listFiles()?.forEach { f ->
                     if (f.isFile) {
                         addFile(zos, f, "roms/${f.name}")

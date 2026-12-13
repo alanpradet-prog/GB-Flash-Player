@@ -3954,7 +3954,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(tr(R.string.tab_settings), fontFamily = PixelFont, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
-                languageSection(); backupSection(); themeSection(); wallpaperSection(); advancedSection()
+                languageSection(); RomFoldersSection(vm); backupSection(); themeSection(); wallpaperSection(); advancedSection()
             }
             Column(
                 Modifier.weight(1f).fillMaxHeight().haloRoom().verticalScroll(aboutScroll).padding(16.dp),
@@ -3967,8 +3967,120 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
             Modifier.fillMaxSize().verticalScroll(portraitScroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            languageSection(); backupSection(); themeSection(); wallpaperSection(); advancedSection(); aboutSection()
+            languageSection(); RomFoldersSection(vm); backupSection(); themeSection(); wallpaperSection(); advancedSection(); aboutSection()
         }
+    }
+}
+
+/**
+ * [GB Flash Player] Paramètres → Dossiers des ROM : un dossier par console (GB / GBC / GBA), par défaut celui de
+ * l'appli. Choisir un autre dossier (ex. ceux de RetroArch) ne déplace aucun fichier : l'appli lit simplement ce
+ * dossier ; « Réinitialiser » revient au dossier de l'appli. Les saves restent toujours dans l'appli.
+ */
+@Composable
+private fun RomFoldersSection(vm: AppViewModel) {
+    val ctx = LocalContext.current
+    val prefs = remember { fr.alanpradet.fgbxplayer.data.Prefs(ctx) }
+    val SA = fr.alanpradet.fgbxplayer.data.StorageAccess
+    var version by remember { mutableStateOf(0) }          // relit les chemins après un changement
+    var pendingExt by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var askAccess by remember { mutableStateOf(false) }
+    var typePath by remember { mutableStateOf<String?>(null) }   // pas de sélecteur de dossiers (TV) : chemin à taper
+
+    fun setDir(ext: String, path: String) {
+        val dir = File(path.trim())
+        if (!dir.isDirectory || !dir.canRead()) { message = tr(R.string.romdir_unreadable, dir.absolutePath); return }
+        prefs.setRomDir(ext, dir.absolutePath)
+        vm.refreshLibrary()
+        val n = (dir.listFiles() ?: emptyArray()).count { it.isFile && it.extension.equals(ext, true) }
+        message = tr(R.string.romdir_set, n, ext.uppercase())
+        version++
+    }
+    val pickTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val ext = pendingExt ?: return@rememberLauncherForActivityResult
+        if (uri == null) return@rememberLauncherForActivityResult
+        val path = SA.treeUriToPath(uri)
+        if (path == null) message = tr(R.string.romdir_not_local) else setDir(ext, path)
+    }
+    fun openPicker() {
+        try { pickTree.launch(null) }
+        catch (_: Exception) { typePath = pendingExt?.let { prefs.romDir(it) } ?: "/storage/emulated/0/RetroArch/roms" }
+    }
+    val legacyPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (SA.hasAccess(ctx)) openPicker() else message = tr(R.string.romdir_access_denied)
+    }
+    val accessSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (SA.hasAccess(ctx)) openPicker() else message = tr(R.string.romdir_access_denied)
+    }
+    fun change(ext: String) {
+        pendingExt = ext
+        message = null
+        if (SA.hasAccess(ctx)) openPicker() else askAccess = true
+    }
+
+    if (askAccess) AlertDialog(
+        onDismissRequest = { askAccess = false },
+        title = { Text(tr(R.string.romdir_access_title)) },
+        text = { Text(tr(R.string.romdir_access_text)) },
+        confirmButton = {
+            TextButton(onClick = {
+                askAccess = false
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    val ok = SA.settingsIntents(ctx).any { i -> try { accessSettings.launch(i); true } catch (_: Exception) { false } }
+                    if (!ok) message = tr(R.string.romdir_access_denied)
+                } else legacyPerm.launch(SA.legacyPermissions)
+            }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.romdir_access_allow)) }
+        },
+        dismissButton = { TextButton(onClick = { askAccess = false }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_cancel)) } }
+    )
+    typePath?.let { current ->
+        var text by remember { mutableStateOf(current) }
+        AlertDialog(
+            onDismissRequest = { typePath = null },
+            title = { Text(tr(R.string.romdir_type_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr(R.string.romdir_type_text), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { typePath = null; pendingExt?.let { setDir(it, text) } }, modifier = Modifier.tvFocusPill()) {
+                    Text(tr(R.string.common_ok))
+                }
+            },
+            dismissButton = { TextButton(onClick = { typePath = null }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_cancel)) } }
+        )
+    }
+
+    SettingsCard(tr(R.string.settings_romdirs)) {
+        Text(tr(R.string.settings_romdirs_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        listOf("gb" to "Game Boy", "gbc" to "Game Boy Color", "gba" to "Game Boy Advance").forEach { (ext, label) ->
+            val custom = remember(version) { prefs.romDir(ext) }
+            val missing = custom != null && !File(custom).let { it.isDirectory && it.canRead() }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(label, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    when {
+                        custom == null -> tr(R.string.romdir_default)
+                        missing -> tr(R.string.romdir_missing, custom)
+                        else -> custom
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { change(ext) }, shape = RoundedCornerShape(7.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 42.dp).tvFocusGlow(7.dp)) { Text(tr(R.string.romdir_change)) }
+                    OutlinedButton(onClick = {
+                        prefs.setRomDir(ext, null); vm.refreshLibrary(); message = null; version++
+                    }, enabled = custom != null, shape = RoundedCornerShape(7.dp),
+                        modifier = Modifier.weight(1f).heightIn(min = 42.dp).tvFocusGlow(7.dp)) { Text(tr(R.string.common_reset)) }
+                }
+            }
+        }
+        message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
     }
 }
 

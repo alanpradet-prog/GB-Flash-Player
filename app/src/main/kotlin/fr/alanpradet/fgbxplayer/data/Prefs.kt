@@ -33,6 +33,15 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("language", 0)
         set(v) { sp.edit().putInt("language", v).commit() }
 
+    /**
+     * Dossier des ROM choisi pour une console (« gb », « gbc », « gba »), chemin absolu ; null = dossier de l'appli
+     * (par défaut). Réglé dans Paramètres → Dossiers des ROM.
+     */
+    fun romDir(ext: String): String? = sp.getString("rom_dir_$ext", null)?.takeIf { it.isNotBlank() }
+    fun setRomDir(ext: String, path: String?) {
+        sp.edit().apply { if (path.isNullOrBlank()) remove("rom_dir_$ext") else putString("rom_dir_$ext", path) }.apply()
+    }
+
     /** Manette Bluetooth : inverse les rôles A / B. */
     var swapAB: Boolean
         get() = sp.getBoolean("swap_ab", false)
