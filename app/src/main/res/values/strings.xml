@@ -429,4 +429,6 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="romdir_type_text">No folder picker on this device: type the folder path (for example /storage/emulated/0/RetroArch/roms).</string>
     <string name="common_ok">OK</string>
     <string name="diag_fr_note">Copy, share and export are always in French</string>
+    <string name="about_source">Source code (GNU GPL v3): https://github.com/alanpradet-prog/gb-flash-player\nThe emulation cores (Gambatte, mGBA) are built by libretro from the latest version of their repositories: github.com/libretro/gambatte-libretro and github.com/libretro/mgba. Authors, licenses and sources of every component: “Open source licenses”.</string>
+    <string name="about_licences_button">Open source licenses</string>
 </resources>

@@ -1,6 +1,11 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Licences** : « À propos » donne l'adresse du code source (GPL v3) et un bouton **Licences open source**. Ce
+  bouton affiche les auteurs, licences et sources de chaque composant repris, et le texte complet de chaque licence :
+  GPL v1/v2/v3, LGPL v3, MPL 2.0, Apache 2.0, OFL de la police Silkscreen, MIT, et les licences du module musique.
+  Les cœurs Gambatte et mGBA sont documentés comme la dernière version de leurs dépôts libretro. LibretroDroid a
+  maintenant son fichier LICENSE et la liste datée de ses modifications (`libretrodroid/MODIFICATIONS.md`).
 - **Android Auto** : GB Flash Player apparaît dans les applis de musique de la voiture.
   - On y trouve les jeux dont la bande-son est déjà trouvée, avec leurs pochettes, puis leurs musiques.
   - Les commandes au volant et la carte de musique à côté de la navigation (Waze, Maps) fonctionnent.

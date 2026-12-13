@@ -2001,6 +2001,56 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
     }
 }
 
+/**
+ * [GB Flash Player] Licences open source : mentions des composants repris (licences/NOTICES.txt) et textes complets
+ * des licences, lus dans les assets de l'APK (licences/ ; à la racine pour ceux du module musique).
+ */
+@Composable
+private fun LicencesDialog(onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val files = listOf(
+        "licences/NOTICES.txt", "licences/GPL-3.0.txt", "licences/GPL-2.0.txt", "licences/GPL-1.0.txt",
+        "licences/LGPL-3.0.txt", "licences/MPL-2.0.txt", "licences/Apache-2.0.txt", "licences/OFL-1.1-Silkscreen.txt",
+        "music-notices.txt", "GB2MID-GPLv3.txt", "SameBoy-LICENSE.txt", "libgme-LGPL.txt", "Maxmod-ISC.txt"
+    )
+    var current by remember { mutableStateOf(files[0]) }
+    val text by produceState("", current) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try { ctx.assets.open(current).bufferedReader().use { it.readText() } } catch (_: Exception) { "?" }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr(R.string.about_licences_button)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(files.size) { i ->
+                        val f = files[i]
+                        FilterChip(
+                            selected = f == current, onClick = { current = f },
+                            label = { Text(f.substringAfterLast('/').removeSuffix(".txt"), maxLines = 1) },
+                            modifier = Modifier.tvFocusPill()
+                        )
+                    }
+                }
+                // un paragraphe = un élément sélectionnable : la télécommande fait défiler tout le texte
+                val paras = remember(text) { text.split(Regex("\\n\\s*\\n")).filter { it.isNotBlank() } }
+                androidx.compose.foundation.lazy.LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(paras.size) { i ->
+                        Text(paras[i].trim(), style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable())
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_close)) } }
+    )
+}
+
 /** Mini lecteur au-dessus de la barre du bas (maquette téléphone : 64 de haut ; télé : 54, avec plus de commandes). */
 @Composable
 private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: GameEntry?, landscape: Boolean, modifier: Modifier,
@@ -3866,6 +3916,14 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
         aboutText.split("\n\n").forEach { para ->
             Text(para, modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable())
         }
+        // [GB Flash Player] Licences : où trouver le code source (GPL v3) et textes des licences des composants repris
+        Text(tr(R.string.about_source),
+            modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable())
+        var showLicences by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { showLicences = true }, modifier = Modifier.tvFocusPill()) {
+            Text(tr(R.string.about_licences_button))
+        }
+        if (showLicences) LicencesDialog { showLicences = false }
         Text(
             tr(R.string.about_official_test),
             style = MaterialTheme.typography.bodySmall,

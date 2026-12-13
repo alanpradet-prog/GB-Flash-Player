@@ -5,6 +5,8 @@ Appli Android (téléphone, tablette, **Android TV**) pour **copier, sauvegarder
 **GBxCart RW**, **BennVenn Joey Jr** (firmware FlashGBX), **ChisFlash Burner**, **Epilogue GB Operator**.
 
 Éditeur : **AlanPradet** — distribué par le Discord « Game Boy - Jeux, Homebrews, Mods ». Licence **GNU GPL v3**.
+Composants repris (auteurs, licences, sources) : `app/src/main/assets/licences/NOTICES.txt`, aussi affiché dans
+l'appli (À propos → Licences open source).
 
 ## Fonctions
 - Backup ROM + save vérifiés (base No-Intro, sommes de contrôle), écriture de save, flash de ROM sur cartouches flashables.

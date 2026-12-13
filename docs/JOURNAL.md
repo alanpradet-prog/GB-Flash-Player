@@ -525,4 +525,13 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Retirés car absents des maquettes : « Tout lire », l'onglet « Tout », la ligne « Jouée depuis ta copie… »
   (chaînes supprimées). La variante « carte gardée » n'est pas codée.
 - 13/12 12 h 20 : page d'un jeu (Jukebox), téléphone portrait : bouton **Aléatoire** (carré 34) à côté du Diagnostic.
-
+- 13/12 (Smalink, branche **correct-licence**) : mise en conformité des licences avant la publication des sources.
+  `assets/licences/` : NOTICES.txt (chaque composant : auteurs, licence, source, modifications), plus les textes
+  officiels GPL-1.0/2.0/3.0, LGPL-3.0, MPL-2.0, Apache-2.0 (copies Debian `common-licenses`) et OFL-1.1 avec le
+  copyright de Silkscreen (lu dans la police). Cœurs Gambatte / mGBA : dernière version des dépôts
+  libretro/gambatte-libretro et libretro/mgba (master au 13/12/2026), binaires du buildbot. LibretroDroid :
+  `libretrodroid/LICENSE` (GPL v3) et `MODIFICATIONS.md` ; mention « Modified in 2026 for GB Flash Player » en tête
+  des fichiers modifiés (GPL v3 §5a). À propos : adresse du code source + bouton « Licences open source » (fenêtre
+  avec un onglet par fichier, paragraphes sélectionnables à la télécommande). Textes fr/en.
+  Restent à vérifier par Alan : le copyright exact d'usb-serial-for-android (LICENSE.txt du tag 3.8.1), et la
+  licence de beggar_socket (ChisFlash) et de gbopyrator si du code en a été traduit (pas seulement le protocole).

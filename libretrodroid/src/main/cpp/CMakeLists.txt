@@ -1,3 +1,4 @@
+# Modifié en 2026 pour GB Flash Player (voir libretrodroid/MODIFICATIONS.md).
 cmake_minimum_required(VERSION 3.13.2)
 
 # now build app's shared lib
