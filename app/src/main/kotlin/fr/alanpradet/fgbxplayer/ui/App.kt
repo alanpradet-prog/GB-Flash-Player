@@ -21,6 +21,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -48,6 +49,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -417,8 +419,10 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(if (landscape && !tv) 8.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val musicPlaying = fr.alanpradet.fgbxplayer.music.MusicPlayer.state.collectAsStateWithLifecycle().value.playing
                     Tab.entries.forEach { t ->
                         val selected = tab == t
+                        val dot = t == Tab.MUSIC && musicPlaying && tab != Tab.MUSIC
                         // Jukebox (maquette Musique V2) : onglet Musique en menthe
                         val accent = if (t == Tab.MUSIC) Mint else MaterialTheme.colorScheme.primary
                         val bg = if (selected) accent.copy(alpha = 0.2f) else Color.Transparent
@@ -441,16 +445,16 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                TabIcon(t, fg, barIcon)
+                                TabIcon(t, fg, barIcon, dot)
                                 Text(t.label, color = fg, fontSize = 13.sp, fontWeight = labelWeight, maxLines = 1)
                             }
-                            landscape -> Box(item, contentAlignment = Alignment.Center) { TabIcon(t, fg, barIcon) }
+                            landscape -> Box(item, contentAlignment = Alignment.Center) { TabIcon(t, fg, barIcon, dot) }
                             else -> Column(
                                 item,
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                             ) {
-                                TabIcon(t, fg, barIcon)
+                                TabIcon(t, fg, barIcon, dot)
                                 Text(t.label, color = fg, fontSize = 10.sp, fontWeight = labelWeight, maxLines = 1)
                             }
                         }
@@ -475,12 +479,25 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
 
 /** Icône d'un onglet de la barre du bas (Game Boy et cartouche gardent leurs couleurs). */
 @Composable
-private fun TabIcon(t: Tab, fg: Color, size: androidx.compose.ui.unit.Dp) {
+private fun TabIcon(t: Tab, fg: Color, size: androidx.compose.ui.unit.Dp, musicPlaying: Boolean = false) {
     val m = Modifier.size(size)
     when (t) {
         Tab.PANEL -> Icon(TabHomeIcon, contentDescription = t.label, tint = fg, modifier = m)
         Tab.LIBRARY -> Icon(TabLibraryIcon, contentDescription = t.label, tint = fg, modifier = m)
-        Tab.MUSIC -> Icon(TabMusicIcon, contentDescription = t.label, tint = fg, modifier = m)
+        Tab.MUSIC -> Box {
+            Icon(TabMusicIcon, contentDescription = t.label, tint = fg, modifier = m)
+            // Musique en cours alors qu'on est sur un autre onglet : petit point menthe qui respire doucement
+            // (discret ; indique où retrouver les commandes, surtout à la télé où la notification est peu visible)
+            if (musicPlaying) {
+                val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "musique").animateFloat(
+                    initialValue = 0.35f, targetValue = 1f, label = "point",
+                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                        androidx.compose.animation.core.tween(1200), androidx.compose.animation.core.RepeatMode.Reverse)
+                )
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(6.dp)
+                    .alpha(pulse).clip(CircleShape).background(Mint))
+            }
+        }
         Tab.SETTINGS -> Icon(TabSettingsIcon, contentDescription = t.label, tint = fg, modifier = m)
     }
 }

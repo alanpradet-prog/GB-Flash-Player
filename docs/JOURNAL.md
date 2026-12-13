@@ -45,6 +45,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   (demande de Smalink : ailleurs, la notification suffit). Il est masqué
   quand la page du jeu en cours est ouverte, puisqu'elle a déjà le sien. Nouveau paramètre `onOpen` : la jaquette et le
   titre ouvrent la bande-son. Cela a du sens maintenant que la lecture continue en arrière-plan.
+- Onglet Jukebox : un point menthe de 6 dp « respire » (opacité 0,35 ↔ 1 en 1,2 s) quand une musique joue sur un autre
+  onglet (`TabIcon(…, musicPlaying)`). Il indique où retrouver les commandes, surtout à la télé.
 - Vérifié : compilation Kotlin du service (kotlinc). Aucune compilation Gradle locale (réseau). À tester sur appareil :
   écran éteint, retour à l'appli par la notification, casque Bluetooth, Android TV (bouton Accueil), Android 14.
 

@@ -15,6 +15,8 @@
   l'arrête. Pour l'arrêter sinon : pause, ou « Fermer » dans la notification.
 - **Barre de musique dans tout le Jukebox** (liste des jeux comprise) dès qu'un morceau est chargé. Toucher la jaquette
   ou le titre ouvre la bande-son du jeu. Dans les autres onglets, on garde la notification.
+  Un petit point menthe clignote doucement sur l'icône du Jukebox quand une musique joue et qu'on est sur un autre
+  onglet.
 - **Bouton Sortie audio** dans la barre de musique et l'en-tête du Jukebox (téléphone et tablette, pas sur la télé).
   Il ouvre la même fenêtre système que le bouton de la notification : choix d'une enceinte, d'un casque Bluetooth ou
   d'un appareil Cast quand Android le propose.
