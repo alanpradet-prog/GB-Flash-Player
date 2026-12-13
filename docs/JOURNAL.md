@@ -531,3 +531,14 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   modifiée et porter un autre nom et un autre logo. Rappel dans le README, dans AGENTS.md et en bas de l'écran
   À propos (`about_legal`, fr/en).
 
+- 13/12 (Smalink, branche **correct-licence**) : mise en conformité des licences avant la publication des sources.
+  `assets/licences/` : NOTICES.txt (chaque composant : auteurs, licence, source, modifications), plus les textes
+  officiels GPL-1.0/2.0/3.0, LGPL-3.0, MPL-2.0, Apache-2.0 (copies Debian `common-licenses`) et OFL-1.1 avec le
+  copyright de Silkscreen (lu dans la police). Cœurs Gambatte / mGBA : dernière version des dépôts
+  libretro/gambatte-libretro et libretro/mgba (master au 13/12/2026), binaires du buildbot. LibretroDroid :
+  `libretrodroid/LICENSE` (GPL v3) et `MODIFICATIONS.md` ; mention « Modified in 2026 for GB Flash Player » en tête
+  des fichiers modifiés (GPL v3 §5a). À propos : adresse du code source + bouton « Licences open source » (fenêtre
+  avec un onglet par fichier, paragraphes sélectionnables à la télécommande). Textes fr/en.
+  Vérifié dans les dépôts : usb-serial-for-android = MIT, © 2011-2013 Google Inc. et © 2013 Mike Wakerly ;
+  beggar_socket = WTFPL v2 (dépôt) et GPL v3 (web-client), compatibles ; gbopyrator = MIT (déclaré dans setup.py,
+  sans fichier LICENSE). Les trois sont dans NOTICES.txt.

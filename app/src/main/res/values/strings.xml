@@ -430,4 +430,6 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="common_ok">OK</string>
     <string name="diag_fr_note">Copy, share and export are always in French</string>
     <string name="about_legal">Required notices\nAll notices on this screen (AlanPradet, the Discord « Game Boy - Jeux, Homebrews, Mods », Development, Testers, credits and sources) must be kept in full in every copy or modified version of the app (additional terms of the GPL v3, section 7). « GB Flash Player » and its logo belong to AlanPradet: a modified version must use another name and another logo.</string>
+    <string name="about_source">Source code (GNU GPL v3): https://github.com/alanpradet-prog/gb-flash-player\nThe emulation cores (Gambatte, mGBA) are built by libretro from the latest version of their repositories: github.com/libretro/gambatte-libretro and github.com/libretro/mgba. Authors, licenses and sources of every component: “Open source licenses”.</string>
+    <string name="about_licences_button">Open source licenses</string>
 </resources>
