@@ -1,5 +1,7 @@
 package fr.alanpradet.fgbxplayer.ui
 
+import fr.alanpradet.fgbxplayer.i18n.tr
+import fr.alanpradet.fgbxplayer.R
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -77,7 +79,10 @@ import fr.alanpradet.fgbxplayer.hw.GbaSave
 import java.io.File
 import kotlinx.coroutines.launch
 
-private enum class Tab(val label: String) { PANEL("Accueil"), LIBRARY("Bibliothèque"), MUSIC("Musique"), SETTINGS("Paramètres") }
+private enum class Tab(private val labelRes: Int) {
+    PANEL(R.string.tab_home), LIBRARY(R.string.tab_library), MUSIC(R.string.tab_music), SETTINGS(R.string.tab_settings);
+    val label: String get() = tr(labelRes)
+}
 
 
 /** Petite console style Game Boy pour l'onglet Panneau. */
@@ -324,18 +329,18 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
         val stayFocus = remember { androidx.compose.ui.focus.FocusRequester() }
         AlertDialog(
             onDismissRequest = { askQuit = false },
-            title = { Text("Quitter GB Flash Player ?") },
-            text = { Text("Tu vas revenir à l'écran d'accueil de l'appareil.") },
+            title = { Text(tr(R.string.quit_title)) },
+            text = { Text(tr(R.string.quit_text)) },
             confirmButton = {
                 TextButton(onClick = { askQuit = false; activity?.finish() }, modifier = Modifier.tvFocusPill()) {
-                    Text("Quitter")
+                    Text(tr(R.string.quit_confirm))
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { askQuit = false },
                     modifier = Modifier.focusRequester(stayFocus).tvFocusPill()
-                ) { Text("Rester") }
+                ) { Text(tr(R.string.quit_stay)) }
             }
         )
         LaunchedEffect(Unit) { try { stayFocus.requestFocus() } catch (_: Exception) {} }
@@ -477,7 +482,30 @@ private val IconTrash by lazy { strokeIcon("Trash", "M4 7h16", "M10 11v6", "M14 
 private val IconBand by lazy { strokeIcon("Band", "M3 15h4v5H3z", "M9 12h6v8H9z", "M17 15h4v5h-4z", "M4 5h16") }
 
 /** Libellé de la console d'après l'extension. */
+/** Nom du type de cartouche (mapper) : seuls les mots français « ROM seule », « PILE », « Inconnu » sont traduits. */
+private fun mapperLabel(name: String): String = name
+    .replace("ROM seule", tr(R.string.mapper_rom_only))
+    .replace("PILE", tr(R.string.mapper_battery))
+    .replace("Inconnu", tr(R.string.mapper_unknown))
+
 private fun consoleLabel(ext: String) = when (ext.lowercase()) { "gba" -> "Game Boy Advance"; "gbc" -> "Game Boy Color"; else -> "Game Boy" }
+
+/** Tailles lisibles (Ko / Mo en français, KB / MB en anglais). */
+private fun sizeLabel(bytes: Long): String {
+    val mo = bytes / (1024.0 * 1024.0)
+    return when {
+        mo < 0.1 -> tr(R.string.size_kb, bytes / 1024)
+        kotlin.math.abs(mo - mo.toInt()) < 0.05 -> tr(R.string.size_mb, mo.toInt())
+        else -> tr(R.string.size_mb_dec, mo)
+    }
+}
+
+/** Libellé d'un filtre de liste (la clé interne reste en français, seul l'affichage est traduit). */
+private fun filterLabel(key: String): String = when (key) {
+    "Tous" -> tr(R.string.filter_all)
+    "Favoris" -> tr(R.string.filter_favorites)
+    else -> key
+}
 
 /**
  * Bande de jaquettes qui défile de gauche à droite en bas de l'écran ; le jeu sélectionné est plus grand (132 au lieu
@@ -588,13 +616,8 @@ private fun GameSheet(
     val sha1 = remember(entry.rom.absolutePath) { BoxArt.headerSha1(entry.rom).orEmpty() }
     val db = remember(sha1) { if (sha1.isBlank()) null else BoxArt.lookupBySha1(ctx, sha1, isGba) }
     val region = db?.region?.takeIf { it.isNotBlank() } ?: (if (sha1.isNotBlank()) CustomMeta.get(ctx, sha1)?.region?.takeIf { it.isNotBlank() } else null)
-    val romMo = entry.rom.length() / (1024.0 * 1024.0)
-    val romLabel = when {
-        romMo < 0.1 -> "${entry.rom.length() / 1024} Ko"
-        kotlin.math.abs(romMo - romMo.toInt()) < 0.05 -> "${romMo.toInt()} Mo"
-        else -> String.format("%.1f Mo", romMo).replace('.', ',')
-    }
-    val saveLabel = if (entry.save.exists()) "Save ${maxOf(1, ((entry.save.length() + 1023) / 1024).toInt())} Ko" else "Pas de save"
+    val romLabel = sizeLabel(entry.rom.length())
+    val saveLabel = if (entry.save.exists()) tr(R.string.save_kb, maxOf(1, ((entry.save.length() + 1023) / 1024).toInt())) else tr(R.string.no_save)
     val tracks by produceState<Int?>(null, entry.rom.absolutePath) {
         value = if (isGba) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val ML = fr.alanpradet.fgbxplayer.music.MusicLibrary
@@ -640,24 +663,24 @@ private fun GameSheet(
                 chip("ROM $romLabel"); chip(saveLabel); if (region != null) chip(region)
             }
             Text(
-                "Fichier : ${entry.rom.name}\nAjouté le $added" + (tracks?.let { " · Bande-son : $it pistes" } ?: ""),
+                tr(R.string.sheet_file_added, entry.rom.name, added) + (tracks?.let { tr(R.string.sheet_soundtrack_tracks, it) } ?: ""),
                 fontSize = 14.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
             )
             val gap = if (landscape) 12.dp else 8.dp
             // Télé / paysage : largeur naturelle (maquette) ; portrait : 3 boutons de même largeur par rangée
             Row((if (landscape) Modifier else Modifier.fillMaxWidth()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 val w = if (landscape) Modifier else Modifier.weight(1f)
-                sheetButton(Icons.Filled.PlayArrow, "Jouer", true, w.focusRequester(playFocus), onPlay)
-                sheetButton(IconBackupSave, if (landscape) "Sauvegardes" else "Saves", false, w, onSaves)
-                if (onMusic != null) sheetButton(TabMusicIcon, "Musique", false, w, onMusic)
+                sheetButton(Icons.Filled.PlayArrow, tr(R.string.common_play), true, w.focusRequester(playFocus), onPlay)
+                sheetButton(IconBackupSave, if (landscape) tr(R.string.saves_title) else tr(R.string.saves_short), false, w, onSaves)
+                if (onMusic != null) sheetButton(TabMusicIcon, tr(R.string.tab_music), false, w, onMusic)
             }
             Row(if (landscape) Modifier else Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 val w = if (landscape) Modifier else Modifier.weight(1f)
                 sheetButton(IconFlashRom, "ROM", false, w) { romDialog = true }
-                sheetButton(if (favorite) IconStarFull else IconStar, "Favori", false, w, onToggleFavorite)
-                sheetButton(IconTrash, "Supprimer", false, w, onDelete)
+                sheetButton(if (favorite) IconStarFull else IconStar, tr(R.string.favorite), false, w, onToggleFavorite)
+                sheetButton(IconTrash, tr(R.string.common_delete), false, w, onDelete)
             }
-            Text("Retour : revenir à la bande", fontSize = 12.sp, color = Color(0xFF8E8A9E))
+            Text(tr(R.string.sheet_back_hint), fontSize = 12.sp, color = Color(0xFF8E8A9E))
         }
     }
     val coverShape = RoundedCornerShape(11.dp)
@@ -687,12 +710,12 @@ private fun GameSheet(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = { romDialog = false; onExportRom() }, shape = RoundedCornerShape(7.dp),
-                        modifier = Modifier.fillMaxWidth().tvFocusGlow(7.dp)) { Text("Exporter la ROM") }
+                        modifier = Modifier.fillMaxWidth().tvFocusGlow(7.dp)) { Text(tr(R.string.rom_export)) }
                     OutlinedButton(onClick = { romDialog = false; onShareRom() }, shape = RoundedCornerShape(7.dp),
-                        modifier = Modifier.fillMaxWidth().tvFocusGlow(7.dp)) { Text("Partager la ROM") }
+                        modifier = Modifier.fillMaxWidth().tvFocusGlow(7.dp)) { Text(tr(R.string.rom_share)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { romDialog = false }, modifier = Modifier.tvFocusPill()) { Text("Fermer") } }
+            confirmButton = { TextButton(onClick = { romDialog = false }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_close)) } }
         )
     }
 }
@@ -794,10 +817,10 @@ private fun rememberMusicInfo(g: GameEntry, short: Boolean = false): String {
     }
     val m = info
     return when {
-        scanning -> if (short) "…" else "Recherche…"
-        m == null -> if (short) "" else "À découvrir"
-        !m.found -> if (short) "—" else "Pas de musique trouvée"
-        else -> if (short) "${m.tracks.size} ♪" else "${m.tracks.size} pistes"
+        scanning -> if (short) "…" else tr(R.string.music_searching)
+        m == null -> if (short) "" else tr(R.string.music_to_discover)
+        !m.found -> if (short) "—" else tr(R.string.music_none_found)
+        else -> if (short) "${m.tracks.size} ♪" else tr(R.string.music_tracks_count, m.tracks.size)
     }
 }
 
@@ -828,7 +851,7 @@ private fun SearchBox(query: String, onQuery: (String) -> Unit, landscape: Boole
         Icon(IconSearch, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(if (landscape) 16.dp else 18.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text(if (editing) "" else "Rechercher un jeu", fontSize = fs, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (query.isEmpty()) Text(if (editing) "" else tr(R.string.search_game), fontSize = fs, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.text.BasicTextField(
                 value = query,
                 onValueChange = onQuery,
@@ -890,15 +913,15 @@ private fun MusicGamesPicker(
             games = shown.ifEmpty { games },
             header = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Musique", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("${games.size} jeux", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(tr(R.string.tab_music), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.weight(1f))
                     val shape = RoundedCornerShape(6.dp)
                     Box(
                         Modifier.size(if (landscape) 38.dp else 40.dp).focusRequester(viewFocus).tvFocusGlow(shape).clip(shape)
                             .background(glassColor()).border(glassBorder(), shape).clickable(onClick = toggle),
                         contentAlignment = Alignment.Center
-                    ) { Icon(IconGrid, contentDescription = "Affichage en grille", tint = MaterialTheme.colorScheme.onSurface,
+                    ) { Icon(IconGrid, contentDescription = tr(R.string.view_grid), tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(if (landscape) 18.dp else 20.dp)) }
                 }
             },
@@ -917,13 +940,13 @@ private fun MusicGamesPicker(
                 .background(glassColor()).border(glassBorder(), shape).clickable(onClick = toggle),
             contentAlignment = Alignment.Center
         ) {
-            Icon(if (mode == 0) IconList else IconBand, contentDescription = if (mode == 0) "Affichage en liste" else "Affichage en bande",
+            Icon(if (mode == 0) IconList else IconBand, contentDescription = if (mode == 0) tr(R.string.view_list) else tr(R.string.view_shelf),
                 tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(if (landscape) 18.dp else 20.dp))
         }
     }
     val filters: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Tous", "GB", "GBC", "Favoris").forEach { f -> FilterPill(f, filter == f, small = landscape) { filter = f } }
+            listOf("Tous", "GB", "GBC", "Favoris").forEach { f -> FilterPill(filterLabel(f), filter == f, small = landscape) { filter = f } }
         }
     }
     // Retour depuis la bande-son : la sélection revient sur le jeu qu'on vient de quitter
@@ -947,15 +970,15 @@ private fun MusicGamesPicker(
     ) {
         // En-tête comme la bibliothèque : titre, nombre de jeux, recherche, affichage ; filtres en dessous
         if (landscape) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Musique", fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text("${games.size} jeux", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+            Text(tr(R.string.tab_music), fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
             SearchBox(query, { query = it }, true, Modifier.weight(1f))
             viewBtn()
         } else {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${games.size} jeux", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
-                    Text("Musique", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(tr(R.string.tab_music), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
                 }
                 viewBtn()
             }
@@ -967,15 +990,15 @@ private fun MusicGamesPicker(
         if (games.isEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(
-                "Aucun jeu Game Boy / Game Boy Color dans la bibliothèque. Copie une cartouche ou importe une ROM." +
-                    if (gbaCount > 0) "\nLes musiques GBA arriveront dans une prochaine version." else "",
+                tr(R.string.music_empty) +
+                    if (gbaCount > 0) tr(R.string.music_gba_later) else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             return@Column
         }
         if (shown.isEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text("Aucun jeu ne correspond à ta recherche.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(R.string.search_no_match), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
         val compact = landscape
@@ -1065,10 +1088,9 @@ private fun ResetSoundtrackDialog(g: GameEntry, onDone: (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { onDone(false) },
-        title = { Text("Réinitialiser la bande-son") },
+        title = { Text(tr(R.string.reset_soundtrack)) },
         text = {
-            Text("$title : les pistes trouvées, leurs titres et les noms que tu as donnés seront effacés. " +
-                "La recherche des musiques recommencera à la prochaine ouverture du jeu.")
+            Text(tr(R.string.reset_soundtrack_text, title))
         },
         confirmButton = {
             TextButton(onClick = {
@@ -1080,9 +1102,9 @@ private fun ResetSoundtrackDialog(g: GameEntry, onDone: (Boolean) -> Unit) {
                     }
                     onDone(true)
                 }
-            }, modifier = Modifier.tvFocusPill()) { Text("Réinitialiser") }
+            }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_reset)) }
         },
-        dismissButton = { TextButton(onClick = { onDone(false) }, modifier = Modifier.tvFocusPill()) { Text("Annuler") } }
+        dismissButton = { TextButton(onClick = { onDone(false) }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_cancel)) } }
     )
 }
 
@@ -1166,7 +1188,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
             Box(
                 Modifier.size(36.dp).tvFocusGlow(6.dp).clip(bs).background(glassColor()).border(glassBorder(), bs).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
-            ) { Icon(IconBack, contentDescription = "Retour aux jeux", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
+            ) { Icon(IconBack, contentDescription = tr(R.string.music_back_to_games), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
             val cs = RoundedCornerShape(9.dp)
             Box(Modifier.size(if (landscape) 96.dp else 92.dp).tvFocusGlow(cs).clip(cs)
                 .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), cs)
@@ -1174,10 +1196,10 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                 GameCoverBox(entry, title, Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Bande-son", fontFamily = PixelFont, fontSize = if (landscape) 11.sp else 10.sp, color = MaterialTheme.colorScheme.primary)
+                Text(tr(R.string.soundtrack), fontFamily = PixelFont, fontSize = if (landscape) 11.sp else 10.sp, color = MaterialTheme.colorScheme.primary)
                 Text(title, fontSize = if (landscape) 30.sp else 22.sp, lineHeight = if (landscape) 33.sp else 25.sp,
                     fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("Jouée depuis ta copie de la cartouche", fontSize = if (landscape) 13.sp else 12.sp,
+                Text(tr(R.string.soundtrack_from_copy), fontSize = if (landscape) 13.sp else 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (landscape && m?.found == true) {
@@ -1187,14 +1209,14 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                     Modifier.size(46.dp).tvFocusGlow(7.dp).clip(ss).background(glassColor()).border(glassBorder(), ss)
                         .clickable { playFrom(shown, 0, shuffle = true) },
                     contentAlignment = Alignment.Center
-                ) { Icon(IconShuffle, contentDescription = "Aléatoire", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
+                ) { Icon(IconShuffle, contentDescription = tr(R.string.shuffle), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
                 Row(
                     Modifier.height(46.dp).tvFocusGlow(12.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary)
                         .clickable { playFrom(shown, 0) }.padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(IconPlayLine, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
-                    Text("Tout lire", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                    Text(tr(R.string.play_all), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
@@ -1208,15 +1230,14 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                     Modifier.fillMaxWidth().background(glassColor(), shape).border(glassBorder(), shape).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(scan?.phase ?: "Préparation…", fontWeight = FontWeight.SemiBold)
+                    Text(scan?.phase ?: tr(R.string.preparing), fontWeight = FontWeight.SemiBold)
                     LinearProgressIndicator(progress = { (scan?.percent ?: 0) / 100f }, modifier = Modifier.fillMaxWidth())
                     Text(
-                        "L'appli fait tourner le jeu pour trouver ses morceaux. Cela se fait une seule fois par jeu " +
-                            "(une à quelques minutes selon le jeu et l'appareil).",
+                        tr(R.string.music_scan_explain),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedButton(onClick = { k?.let { ML.cancel(it) } }, shape = RoundedCornerShape(7.dp),
-                        modifier = Modifier.tvFocusGlow(7.dp)) { Text("Annuler") }
+                        modifier = Modifier.tvFocusGlow(7.dp)) { Text(tr(R.string.common_cancel)) }
                 }
             }
             m == null || !m.found -> {
@@ -1225,16 +1246,16 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                     Modifier.fillMaxWidth().background(glassColor(), shape).border(glassBorder(), shape).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(if (m == null) "Recherche annulée." else "Aucune musique trouvée automatiquement pour ce jeu.", fontWeight = FontWeight.SemiBold)
+                    Text(if (m == null) tr(R.string.music_search_cancelled) else tr(R.string.music_none_auto), fontWeight = FontWeight.SemiBold)
                     if (m != null) Text(
-                        "Son moteur son n'a pas été reconnu. Ça arrive avec certains jeux : la recherche sera améliorée.",
+                        tr(R.string.music_engine_unknown),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(
                         onClick = { k?.let { ML.forget(ctx, it) }; music = null; startScan() },
                         shape = RoundedCornerShape(7.dp), modifier = Modifier.tvFocusGlow(7.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
-                    ) { Text("Réessayer") }
+                    ) { Text(tr(R.string.common_retry)) }
                 }
             }
             else -> {
@@ -1248,7 +1269,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                         ) {
                             Icon(IconPlayLine, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
-                            Text("Tout lire", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                            Text(tr(R.string.play_all), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                         }
                         Row(
                             Modifier.weight(1f).height(44.dp).tvFocusGlow(7.dp).clip(s14).background(glassColor()).border(glassBorder(), s14)
@@ -1256,7 +1277,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
                         ) {
                             Icon(IconShuffle, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
-                            Text("Aléatoire", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(tr(R.string.shuffle), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -1264,7 +1285,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                 Box {
                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)))
                     Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 26.dp else 22.dp)) {
-                        listOf("Musiques", "Jingles", "Tout").forEachIndexed { i, label ->
+                        listOf(tr(R.string.music_tab_songs), tr(R.string.music_tab_jingles), tr(R.string.music_tab_all)).forEachIndexed { i, label ->
                             val sel = tab == i
                             Column(
                                 Modifier.width(IntrinsicSize.Max).tvFocusGlow(3.dp).clip(RoundedCornerShape(3.dp)).clickable { tab = i }
@@ -1285,7 +1306,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                 Box(Modifier.fillMaxWidth().weight(1f, fill = false).padding(bottom = if (landscape) 8.dp + miniSpace else 8.dp + miniSpace)) {
                     Box(Modifier.matchParentSize().background(glassColor(), listShape).border(glassBorder(), listShape))
                     if (shown.isEmpty()) Text(
-                        if (tab == 1) "Aucun jingle." else "Aucune piste.",
+                        if (tab == 1) tr(R.string.music_no_jingle) else tr(R.string.music_no_track),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)
                     ) else androidx.compose.foundation.lazy.LazyColumn(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -1334,18 +1355,18 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
         var name by remember(t) { mutableStateOf(t.name) }
         AlertDialog(
             onDismissRequest = { renameTrack = null },
-            title = { Text("Renommer la piste ${"%02d".format(t.number)}") },
+            title = { Text(tr(R.string.track_rename_title, t.number)) },
             text = {
                 OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true,
-                    label = { Text("Nom (vide = « Piste ${"%02d".format(t.number)} »)") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text(tr(R.string.track_rename_hint, t.number)) }, modifier = Modifier.fillMaxWidth())
             },
             confirmButton = {
                 TextButton(onClick = {
                     key?.let { ML.rename(ctx, it, t.value, name) }
                     renameTrack = null; reload++
-                }, modifier = Modifier.tvFocusPill()) { Text("Enregistrer") }
+                }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_save)) }
             },
-            dismissButton = { TextButton(onClick = { renameTrack = null }, modifier = Modifier.tvFocusPill()) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { renameTrack = null }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_cancel)) } }
         )
     }
 }
@@ -1376,7 +1397,7 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
             Modifier.size(40.dp).tvFocusGlow(CircleShape).clip(CircleShape).background(Color(0xFFF2F1F6)).clickable { MP.toggle() },
             contentAlignment = Alignment.Center
         ) {
-            Icon(if (p.playing) IconPause else IconPlayLine, contentDescription = if (p.playing) "Pause" else "Lecture",
+            Icon(if (p.playing) IconPause else IconPlayLine, contentDescription = if (p.playing) tr(R.string.player_pause) else tr(R.string.player_play),
                 tint = Color(0xFF0B0B0E), modifier = Modifier.size(18.dp))
         }
     }
@@ -1394,12 +1415,12 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
                 Text(t.name, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(p.gameTitle, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            iconBtn(IconShuffle, "Aléatoire", 34.dp, 34.dp, 17.dp, if (p.shuffle) MaterialTheme.colorScheme.primary else dim) { MP.toggleShuffle() }
-            iconBtn(IconPrev, "Précédent", 34.dp, 34.dp, 18.dp, on) { MP.previous() }
+            iconBtn(IconShuffle, tr(R.string.shuffle), 34.dp, 34.dp, 17.dp, if (p.shuffle) MaterialTheme.colorScheme.primary else dim) { MP.toggleShuffle() }
+            iconBtn(IconPrev, tr(R.string.player_previous), 34.dp, 34.dp, 18.dp, on) { MP.previous() }
             playPause()
-            iconBtn(IconNext, "Suivant", 34.dp, 34.dp, 18.dp, on) { MP.next() }
+            iconBtn(IconNext, tr(R.string.player_next), 34.dp, 34.dp, 18.dp, on) { MP.next() }
             Box {
-                iconBtn(IconRepeat, "Répéter", 34.dp, 34.dp, 17.dp,
+                iconBtn(IconRepeat, tr(R.string.player_repeat), 34.dp, 34.dp, 17.dp,
                     if (p.repeat == fr.alanpradet.fgbxplayer.music.RepeatMode.OFF) dim else MaterialTheme.colorScheme.primary) { MP.cycleRepeat() }
                 if (p.repeat == fr.alanpradet.fgbxplayer.music.RepeatMode.ONE) Text("1", fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.TopEnd).padding(end = 4.dp))
@@ -1408,7 +1429,7 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
             progressBar(Modifier.weight(1f))
             Text(if (t.jingle || p.repeat != fr.alanpradet.fgbxplayer.music.RepeatMode.ONE) fmtTime(dur) else "↻",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            iconBtn(IconVolume, "Volume", 30.dp, 34.dp, 18.dp, dim) {
+            iconBtn(IconVolume, tr(R.string.player_volume), 30.dp, 34.dp, 18.dp, dim) {
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
                 am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_SAME, android.media.AudioManager.FLAG_SHOW_UI)
             }
@@ -1424,9 +1445,9 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
                 Text(t.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 progressBar(Modifier.fillMaxWidth())
             }
-            iconBtn(IconPrev, "Précédent", 32.dp, 40.dp, 18.dp, on) { MP.previous() }
+            iconBtn(IconPrev, tr(R.string.player_previous), 32.dp, 40.dp, 18.dp, on) { MP.previous() }
             playPause()
-            iconBtn(IconNext, "Suivant", 32.dp, 40.dp, 18.dp, on) { MP.next() }
+            iconBtn(IconNext, tr(R.string.player_next), 32.dp, 40.dp, 18.dp, on) { MP.next() }
         }
     }
 }
@@ -1606,7 +1627,7 @@ private fun PanelHeader(connected: Boolean, deviceLabel: String, busy: Boolean, 
             color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f)
         )
         val shape = RoundedCornerShape(6.dp)
-        val name = if (connected) deviceLabel.substringBefore(" —") else "Connecter un lecteur"
+        val name = if (connected) deviceLabel.substringBefore(" —") else tr(R.string.connect_reader)
         val detail = if (connected && deviceLabel.contains(" — ")) deviceLabel.substringAfter(" — ") else ""
         Row(
             Modifier
@@ -1636,7 +1657,7 @@ private fun PanelHeader(connected: Boolean, deviceLabel: String, busy: Boolean, 
             }
             Icon(
                 if (connected) IconEject else IconPlug,
-                contentDescription = if (connected) "Déconnecter le lecteur" else "Connecter un lecteur",
+                contentDescription = if (connected) tr(R.string.disconnect_reader) else tr(R.string.connect_reader),
                 tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp)
             )
         }
@@ -1742,14 +1763,14 @@ private fun GameMenu(
     var romDialog by remember { mutableStateOf(false) }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (favorite != null) DropdownMenuItem(
-            text = { Text(if (favorite) "Retirer des favoris" else "Ajouter aux favoris") },
+            text = { Text(if (favorite) tr(R.string.fav_remove) else tr(R.string.fav_add)) },
             onClick = { onDismiss(); onToggleFavorite() }
         )
         DropdownMenuItem(text = { Text("Save") }, onClick = { onDismiss(); onOpenSaves() })
         DropdownMenuItem(text = { Text("ROM") }, onClick = { onDismiss(); romDialog = true })
-        if (unofficial) DropdownMenuItem(text = { Text("Personnaliser (nom, jaquette)") }, onClick = { onDismiss(); onCustomize() })
+        if (unofficial) DropdownMenuItem(text = { Text(tr(R.string.customize_menu)) }, onClick = { onDismiss(); onCustomize() })
         DropdownMenuItem(
-            text = { Text("Supprimer", color = MaterialTheme.colorScheme.error) },
+            text = { Text(tr(R.string.common_delete), color = MaterialTheme.colorScheme.error) },
             onClick = { onDismiss(); onDelete() }
         )
     }
@@ -1764,15 +1785,15 @@ private fun GameMenu(
                         onClick = { romDialog = false; onExportRom() },
                         shape = RoundedCornerShape(7.dp),
                         modifier = Modifier.fillMaxWidth().focusRequester(first).tvFocusGlow(7.dp)
-                    ) { Text("Exporter la ROM") }
+                    ) { Text(tr(R.string.rom_export)) }
                     OutlinedButton(
                         onClick = { romDialog = false; onShareRom() },
                         shape = RoundedCornerShape(7.dp),
                         modifier = Modifier.fillMaxWidth().tvFocusGlow(7.dp)
-                    ) { Text("Partager la ROM") }
+                    ) { Text(tr(R.string.rom_share)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { romDialog = false }, modifier = Modifier.tvFocusPill()) { Text("Fermer") } }
+            confirmButton = { TextButton(onClick = { romDialog = false }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_close)) } }
         )
         LaunchedEffect(Unit) { try { first.requestFocus() } catch (_: Exception) {} }
     }
@@ -1787,7 +1808,7 @@ private fun MoreButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(IconMore, contentDescription = "Plus d'options", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+        Icon(IconMore, contentDescription = tr(R.string.more_options), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -1803,26 +1824,22 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
     if (askMemTest) {
         AlertDialog(
             onDismissRequest = { askMemTest = false },
-            title = { Text("Tester la mémoire de sauvegarde") },
+            title = { Text(tr(R.string.memtest_title)) },
             text = {
                 Text(
-                    "Le test vérifie la puce de sauvegarde (SRAM ou FRAM) de la cartouche :\n\n" +
-                        "1. ta sauvegarde actuelle est d'abord copiée dans un fichier (dossier saves/anciennes) ;\n" +
-                        "2. des motifs de test sont écrits puis relus sur toute la mémoire ;\n" +
-                        "3. ta sauvegarde est remise en place et vérifiée.\n\n" +
-                        "Ne débranche rien pendant le test. Les saves de type Flash ou EEPROM (GBA) ne sont pas testées."
+                    tr(R.string.memtest_text)
                 )
             },
             confirmButton = {
-                TextButton(onClick = { askMemTest = false; vm.testSaveMemory() }) { Text("Lancer le test") }
+                TextButton(onClick = { askMemTest = false; vm.testSaveMemory() }) { Text(tr(R.string.memtest_start)) }
             },
-            dismissButton = { TextButton(onClick = { askMemTest = false }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { askMemTest = false }) { Text(tr(R.string.common_cancel)) } }
         )
     }
     s.memTestResult?.let { res ->
         AlertDialog(
             onDismissRequest = vm::dismissMemTestResult,
-            title = { Text("Résultat du test mémoire") },
+            title = { Text(tr(R.string.memtest_result)) },
             text = { Text(res) },
             confirmButton = { TextButton(onClick = vm::dismissMemTestResult) { Text("OK") } }
         )
@@ -1837,10 +1854,9 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
     val connection: @Composable () -> Unit = {
         Text(
             if (!s.connected)
-                "Branche ton lecteur (GBxCart RW, Joey Jr, Epilogue GB Operator, ChisFlash Burner), puis « Connecter un lecteur » " +
-                    "en haut à droite. ⚠ Lecteur déconnecté pour insérer ou retirer une cartouche. GBA = 3,3 V."
+                tr(R.string.connect_help)
             else
-                "⚠ Pour changer de cartouche ou de type : ⏏ (en haut à droite), change la cartouche, puis reconnecte. GBA = 3,3 V.",
+                tr(R.string.change_cart_help),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp)
@@ -1862,7 +1878,7 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
         ) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text("Jouer depuis la cartouche", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(tr(R.string.play_from_cart), fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 
@@ -1888,32 +1904,32 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
             // Mêmes actions et mêmes conditions qu'avant, en tuiles 2 × 2 (textes de la maquette)
             val romFlashable = s.cartOrigin != CartOrigin.OFFICIAL && s.cartOrigin != CartOrigin.MAYBE_OFFICIAL
             val romHint = when {
-                s.isGbOperator -> "Pas encore dispo avec le GB Operator"
-                s.cartOrigin == CartOrigin.OFFICIAL -> "Cartouche officielle : non réinscriptible"
-                s.cartOrigin == CartOrigin.MAYBE_OFFICIAL -> "Cartouche non réinscriptible"
-                else -> "Cartouches réinscriptibles"
+                s.isGbOperator -> tr(R.string.rom_hint_gbo)
+                s.cartOrigin == CartOrigin.OFFICIAL -> tr(R.string.rom_hint_official)
+                s.cartOrigin == CartOrigin.MAYBE_OFFICIAL -> tr(R.string.rom_hint_not_rewritable)
+                else -> tr(R.string.rom_hint_rewritable)
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                ActionTile(IconBackupRom, "Backup ROM", if (landscape) "Copier le jeu dans la bibliothèque" else "Copier le jeu", ready, vm::dumpRom, Modifier.weight(1f).fillMaxHeight(), landscape)
-                ActionTile(IconBackupSave, "Backup save", "Copier la sauvegarde", ready, vm::backupSave, Modifier.weight(1f).fillMaxHeight(), landscape)
+                ActionTile(IconBackupRom, tr(R.string.action_backup_rom), if (landscape) tr(R.string.action_backup_rom_hint_long) else tr(R.string.action_backup_rom_hint), ready, vm::dumpRom, Modifier.weight(1f).fillMaxHeight(), landscape)
+                ActionTile(IconBackupSave, tr(R.string.action_backup_save), tr(R.string.action_backup_save_hint), ready, vm::backupSave, Modifier.weight(1f).fillMaxHeight(), landscape)
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                ActionTile(IconFlashSave, "Flasher la save", if (landscape) "Écrire une save sur la cartouche" else "Écrire sur la cartouche", ready, { vm.restoreSave() }, Modifier.weight(1f).fillMaxHeight(), landscape)
+                ActionTile(IconFlashSave, tr(R.string.action_flash_save), if (landscape) tr(R.string.action_flash_save_hint_long) else tr(R.string.action_flash_save_hint), ready, { vm.restoreSave() }, Modifier.weight(1f).fillMaxHeight(), landscape)
                 ActionTile(
-                    IconFlashRom, "Flasher la ROM", romHint,
+                    IconFlashRom, tr(R.string.action_flash_rom), romHint,
                     ready && romFlashable && !s.isGbOperator, { showRomPicker = true }, Modifier.weight(1f).fillMaxHeight(), landscape
                 )
             }
             if (s.advancedTools) {
                 ActionTile(
-                    IconMemTest, "Tester la mémoire de sauvegarde", "SRAM / FRAM : ta save est copiée puis remise en place",
+                    IconMemTest, tr(R.string.memtest_title), tr(R.string.action_memtest_hint),
                     ready, { askMemTest = true }, Modifier.fillMaxWidth(), horizontal = true, hintLines = 1
                 )
             }
         }
     }
     val actionsLabel: @Composable () -> Unit = {
-        Text("Actions", fontFamily = PixelFont, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text(tr(R.string.actions_title), fontFamily = PixelFont, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 4.dp))
     }
 
@@ -1940,19 +1956,19 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
                 )
             )
             Text(
-                s.log.lastOrNull() ?: "Journal vide",
+                s.log.lastOrNull() ?: tr(R.string.log_empty),
                 fontSize = if (landscape) 13.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                 modifier = Modifier.weight(1f)
             )
-            Text("Journal", fontSize = if (landscape) 13.sp else 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+            Text(tr(R.string.log_title), fontSize = if (landscape) 13.sp else 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
         }
     }
     if (showJournal) {
         val closeFocus = remember { FocusRequester() }
         AlertDialog(
             onDismissRequest = { showJournal = false },
-            title = { Text("Journal") },
+            title = { Text(tr(R.string.log_title)) },
             text = {
                 Column(
                     Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 360.dp)
@@ -1966,17 +1982,17 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
                 TextButton(
                     onClick = { showJournal = false },
                     modifier = Modifier.focusRequester(closeFocus).tvFocusPill()
-                ) { Text("Fermer") }
+                ) { Text(tr(R.string.common_close)) }
             },
             dismissButton = {
                 if (s.log.isNotEmpty()) Row {
                     TextButton(onClick = {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("GB Flash Player Journal", s.log.joinToString("\n")))
-                        Toast.makeText(ctx, "Journal copié", Toast.LENGTH_SHORT).show()
-                    }, modifier = Modifier.tvFocusPill()) { Text("Copier") }
-                    TextButton(onClick = { vm.shareLog() }, modifier = Modifier.tvFocusPill()) { Text("Partager") }
-                    TextButton(onClick = vm::clearLog, modifier = Modifier.tvFocusPill()) { Text("Effacer") }
+                        Toast.makeText(ctx, tr(R.string.log_copied), Toast.LENGTH_SHORT).show()
+                    }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_copy)) }
+                    TextButton(onClick = { vm.shareLog() }, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_share)) }
+                    TextButton(onClick = vm::clearLog, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_clear)) }
                 }
             }
         )
@@ -2033,25 +2049,24 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
     if (s.askCartType) {
         AlertDialog(
             onDismissRequest = vm::cancelConnect,
-            title = { Text("Quelle cartouche est insérée ?", fontWeight = FontWeight.Bold) },
+            title = { Text(tr(R.string.which_cart_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Choisis le type de la cartouche présente dans le lecteur. Un mauvais choix peut abîmer la " +
-                                "cartouche (une GBA ne supporte que 3,3 V).",
+                        tr(R.string.which_cart_text),
                         style = MaterialTheme.typography.bodyMedium
                     )
                     CartMode.entries.forEach { m ->
                         Button(
                             onClick = { vm.connectAs(m) },
                             modifier = Modifier.fillMaxWidth().tvFocusPill()
-                        ) { Text(m.label + if (m == CartMode.AGB) "  (3,3 V)" else "") }
+                        ) { Text(m.uiLabel + if (m == CartMode.AGB) tr(R.string.volt_33) else "") }
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = vm::cancelConnect, modifier = Modifier.tvFocusPill()) { Text("Annuler") }
+                TextButton(onClick = vm::cancelConnect, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
@@ -2066,40 +2081,34 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
     romToFlash?.let { g ->
         AlertDialog(
             onDismissRequest = { romToFlash = null },
-            title = { Text("Flasher la ROM ?") },
+            title = { Text(tr(R.string.flash_rom_title)) },
             text = {
                 Text(
-                    "« ${g.rom.name} » va être écrite sur la cartouche. " +
-                            "Le contenu actuel de la cartouche sera effacé.\n\n" +
-                            "Ne débranche rien pendant l'opération. Cela ne marche qu'avec une cartouche flashable."
+                    tr(R.string.flash_rom_text, g.rom.name)
                 )
             },
             confirmButton = {
-                TextButton(onClick = { vm.flashRom(g); romToFlash = null }) { Text("Flasher") }
+                TextButton(onClick = { vm.flashRom(g); romToFlash = null }) { Text(tr(R.string.flash_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { romToFlash = null }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { romToFlash = null }) { Text(tr(R.string.common_cancel)) } }
         )
     }
     s.saveConflict?.let { c ->
         AlertDialog(
             onDismissRequest = vm::dismissConflict,
-            title = { Text("Sauvegarde différente") },
+            title = { Text(tr(R.string.conflict_title)) },
             text = {
                 Text(
-                    "Une sauvegarde locale existe déjà pour « ${c.romName} » " +
-                            "(${c.localSize} o, modifiée le ${c.localDate}).\n\n" +
-                            "Tu as peut-être joué sur l'émulateur sans la cartouche.\n\n" +
-                            "Save cartouche : ${c.cartSize} o.\n\n" +
-                            "Laquelle utiliser pour cette partie ?"
+                    tr(R.string.conflict_text, c.romName, c.localSize, c.localDate, c.cartSize)
                 )
             },
             confirmButton = {
-                TextButton(onClick = vm::resolveConflictUseCart) { Text("Cartouche (à jour)") }
+                TextButton(onClick = vm::resolveConflictUseCart) { Text(tr(R.string.conflict_use_cart)) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = vm::resolveConflictKeepLocal) { Text("Locale (émulateur)") }
-                    TextButton(onClick = vm::dismissConflict) { Text("Annuler") }
+                    TextButton(onClick = vm::resolveConflictKeepLocal) { Text(tr(R.string.conflict_keep_local)) }
+                    TextButton(onClick = vm::dismissConflict) { Text(tr(R.string.common_cancel)) }
                 }
             }
         )
@@ -2128,14 +2137,14 @@ private fun RomPickerDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Choisir la ROM à flasher") },
+        title = { Text(tr(R.string.pick_rom_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    label = { Text("Rechercher dans la bibliothèque") },
+                    label = { Text(tr(R.string.search_library)) },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Column(
@@ -2143,7 +2152,7 @@ private fun RomPickerDialog(
                 ) {
                     if (shown.isEmpty()) {
                         Text(
-                            if (names.isEmpty()) "Aucune ROM de ce type dans la bibliothèque." else "Aucun résultat.",
+                            if (names.isEmpty()) tr(R.string.pick_rom_none_type) else tr(R.string.no_result),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -2153,7 +2162,7 @@ private fun RomPickerDialog(
                         ) {
                             Text(title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "${g.rom.name} • ${g.rom.length() / 1024} Ko",
+                                "${g.rom.name} • " + tr(R.string.size_kb, g.rom.length() / 1024),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2164,7 +2173,7 @@ private fun RomPickerDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.common_cancel)) } }
     )
 }
 
@@ -2174,17 +2183,17 @@ private fun GbaSavePicker(current: GbaSave, enabled: Boolean, onSelect: (GbaSave
     var open by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = open, onExpandedChange = { if (enabled) open = it }) {
         OutlinedTextField(
-            value = current.label + if (!current.readable) " (bientôt)" else "",
+            value = current.uiLabel + if (!current.readable) tr(R.string.soon) else "",
             onValueChange = {},
             readOnly = true,
-            label = { Text("Type de sauvegarde GBA") },
+            label = { Text(tr(R.string.gba_save_type)) },
             modifier = Modifier.menuAnchor().fillMaxWidth(),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) }
         )
         ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             GbaSave.entries.filter { it != GbaSave.NONE }.forEach {
                 DropdownMenuItem(
-                    text = { Text(it.label + if (!it.readable) " (bientôt)" else "") },
+                    text = { Text(it.uiLabel + if (!it.readable) tr(R.string.soon) else "") },
                     onClick = { onSelect(it); open = false }
                 )
             }
@@ -2215,7 +2224,7 @@ private fun BusyDialog(busy: Boolean, label: String, progress: Float, onCancel: 
             dismissOnBackPress = false,
             dismissOnClickOutside = false
         ),
-        title = { Text(label.ifBlank { "Opération en cours…" }, fontWeight = FontWeight.Bold) },
+        title = { Text(label.ifBlank { tr(R.string.op_in_progress) }, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (progress < 0f) {
@@ -2226,8 +2235,7 @@ private fun BusyDialog(busy: Boolean, label: String, progress: Float, onCancel: 
                     Text("${(progress.coerceIn(0f, 1f) * 100).toInt()} %", style = MaterialTheme.typography.bodyMedium)
                 }
                 Text(
-                    "⚠ Ne débranche ni le lecteur ni la cartouche. Selon la taille du jeu et le lecteur, " +
-                            "l'opération peut prendre plusieurs minutes.",
+                    tr(R.string.op_warning),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onErrorContainer,
@@ -2240,7 +2248,7 @@ private fun BusyDialog(busy: Boolean, label: String, progress: Float, onCancel: 
             }
         },
         confirmButton = {
-            TextButton(onClick = onCancel, modifier = Modifier.tvFocusPill()) { Text("Annuler") }
+            TextButton(onClick = onCancel, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_cancel)) }
         }
     )
 }
@@ -2280,7 +2288,7 @@ private fun CartridgeCard(
         custom?.name?.takeIf { it.isNotBlank() }
             ?: dbEntry?.displayName?.takeIf { it.isNotBlank() }
             ?: cart?.title?.ifBlank { null }
-            ?: "(sans titre)"
+            ?: tr(R.string.untitled)
     }
     val region = dbEntry?.region?.takeIf { it.isNotBlank() }
     val unofficial = dbEntry == null && sha1.isNotBlank()
@@ -2290,7 +2298,7 @@ private fun CartridgeCard(
     val pickImage = rememberCoverPicker { uri ->
         if (sha1.isNotBlank()) {
             if (CustomMeta.setImage(ctx, sha1, uri) == null)
-                Toast.makeText(ctx, "Image illisible : choisis un fichier PNG ou JPG.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, tr(R.string.image_unreadable), Toast.LENGTH_LONG).show()
             customTick++
         }
     }
@@ -2338,13 +2346,12 @@ private fun CartridgeCard(
         if (cart == null) {
             // Pas de cartouche : même carte, même place ; le texte explique quoi faire
             val hint = if (!connected)
-                "Branche ton lecteur (GBxCart RW, Joey Jr, Epilogue GB Operator, ChisFlash Burner), puis « Connecter un lecteur » " +
-                    "en haut à droite. ⚠ Lecteur déconnecté pour insérer ou retirer une cartouche. GBA = 3,3 V."
-            else "Aucune cartouche identifiée. ⚠ Pour changer de cartouche : ⏏ (en haut à droite), change la cartouche, puis reconnecte."
+                tr(R.string.connect_help)
+            else tr(R.string.no_cart_identified)
             val texts: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    if (!wide) Text("Cartouche", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
-                    Text(if (connected) "Aucune cartouche" else "Aucun lecteur", fontSize = if (wide) 20.sp else 21.sp,
+                    if (!wide) Text(tr(R.string.cartridge), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(if (connected) tr(R.string.no_cartridge) else tr(R.string.no_reader), fontSize = if (wide) 20.sp else 21.sp,
                         lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text(hint, fontSize = if (wide) 11.sp else 12.sp, lineHeight = if (wide) 14.sp else 16.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -2378,32 +2385,26 @@ private fun CartridgeCard(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(niceName, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).then(editMod))
-                            Text("Insérée", fontFamily = PixelFont, fontSize = 9.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                            Text(tr(R.string.cart_inserted_short), fontFamily = PixelFont, fontSize = 9.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                         }
-                        Text("$typeLabel · ${cart.mapperName}", fontSize = 12.sp, lineHeight = 15.sp,
+                        Text("$typeLabel · ${mapperLabel(cart.mapperName)}", fontSize = 12.sp, lineHeight = 15.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Cartouche insérée", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(tr(R.string.cart_inserted), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                     Text(niceName, fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 24.sp, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, modifier = editMod)
-                    Text("$typeLabel · ${cart.mapperName}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text("$typeLabel · ${mapperLabel(cart.mapperName)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             val saveLabel = when {
-                cart.mode == CartMode.AGB && cart.gbaSave != GbaSave.NONE -> cart.gbaSave.label
-                cart.saveSize >= 1024 -> "${cart.saveSize / 1024} Ko"
-                cart.saveSize > 0 -> "${cart.saveSize} o"
-                else -> "Pas de save"
+                cart.mode == CartMode.AGB && cart.gbaSave != GbaSave.NONE -> cart.gbaSave.uiLabel
+                cart.saveSize >= 1024 -> tr(R.string.size_kb, cart.saveSize / 1024)
+                cart.saveSize > 0 -> tr(R.string.size_bytes, cart.saveSize)
+                else -> tr(R.string.no_save)
             }
-            val cartRomMo = cart.romSize / (1024.0 * 1024.0)
-            val cartRomLabel = when {
-                cart.romSize <= 0 -> "?"
-                cartRomMo < 0.1 -> "${cart.romSize / 1024} Ko"
-                kotlin.math.abs(cartRomMo - cartRomMo.toInt()) < 0.05 -> "${cartRomMo.toInt()} Mo"
-                else -> String.format("%.1f Mo", cartRomMo).replace('.', ',')
-            }
+            val cartRomLabel = if (cart.romSize <= 0) "?" else sizeLabel(cart.romSize.toLong())
             val shownRegion = region ?: custom?.region?.takeIf { it.isNotBlank() }
             val chips: @Composable () -> Unit = {
                 androidx.compose.foundation.layout.FlowRow(
@@ -2412,15 +2413,17 @@ private fun CartridgeCard(
                     modifier = if (wide) Modifier.padding(horizontal = 2.dp) else Modifier
                 ) {
                     MockChip("ROM $cartRomLabel", wide)
-                    MockChip(if (saveLabel == "Pas de save") saveLabel else "Save $saveLabel", wide)
+                    // « Pas de save » : même condition que la dernière branche du when de saveLabel ci-dessus
+                    val noSave = !(cart.mode == CartMode.AGB && cart.gbaSave != GbaSave.NONE) && cart.saveSize <= 0
+                    MockChip(if (noSave) saveLabel else "Save $saveLabel", wide)
                     if (shownRegion != null) MockChip(shownRegion, wide)
                     when (origin) {
-                        CartOrigin.OFFICIAL -> MockChip("Officielle", wide, Color(0xFF7BD88F), IconCheck)
-                        CartOrigin.MAYBE_OFFICIAL -> MockChip("Peut-être officielle", wide)
-                        CartOrigin.FLASH -> MockChip("Non officielle", wide, MaterialTheme.colorScheme.primary, IconWarning)
+                        CartOrigin.OFFICIAL -> MockChip(tr(R.string.origin_official), wide, Color(0xFF7BD88F), IconCheck)
+                        CartOrigin.MAYBE_OFFICIAL -> MockChip(tr(R.string.origin_maybe), wide)
+                        CartOrigin.FLASH -> MockChip(tr(R.string.origin_unofficial), wide, MaterialTheme.colorScheme.primary, IconWarning)
                         CartOrigin.UNKNOWN -> {}
                     }
-                    if (!cart.headerOk) MockChip("En-tête invalide", wide, MaterialTheme.colorScheme.error, IconWarning)
+                    if (!cart.headerOk) MockChip(tr(R.string.header_invalid), wide, MaterialTheme.colorScheme.error, IconWarning)
                 }
             }
             if (wide) {
@@ -2445,11 +2448,11 @@ private fun CartridgeCard(
     if (showEdit && sha1.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { showEdit = false },
-            title = { Text("Personnaliser le jeu") },
+            title = { Text(tr(R.string.customize_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Jeu hors base — infos enregistrées sur cet appareil. Touche le titre pour modifier.",
+                        tr(R.string.customize_hint_long),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2457,20 +2460,20 @@ private fun CartridgeCard(
                         value = editName,
                         onValueChange = { editName = it },
                         singleLine = true,
-                        label = { Text("Nom affiché") },
+                        label = { Text(tr(R.string.display_name)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = editRegion,
                         onValueChange = { editRegion = it },
                         singleLine = true,
-                        label = { Text("Région") },
+                        label = { Text(tr(R.string.region)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedButton(
                         onClick = { pickImage() },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Choisir une jaquette") }
+                    ) { Text(tr(R.string.choose_cover)) }
                 }
             },
             confirmButton = {
@@ -2478,10 +2481,10 @@ private fun CartridgeCard(
                     CustomMeta.setNameAndRegion(ctx, sha1, editName, editRegion)
                     customTick++
                     showEdit = false
-                }) { Text("Enregistrer") }
+                }) { Text(tr(R.string.common_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showEdit = false }) { Text("Annuler") }
+                TextButton(onClick = { showEdit = false }) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
@@ -2563,7 +2566,7 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
     val searchField: @Composable (Modifier) -> Unit = { m -> SearchBox(query, { query = it }, isLandscape, m) }
     val filters: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Tous", "GB", "GBC", "GBA", "Favoris").forEach { f -> FilterPill(f, filter == f, small = isLandscape) { filter = f } }
+            listOf("Tous", "GB", "GBC", "GBA", "Favoris").forEach { f -> FilterPill(filterLabel(f), filter == f, small = isLandscape) { filter = f } }
         }
     }
     // Carré « verre » de la maquette (affichage grille / liste) ; le même pour « Importer » (+), qui n'est pas sur la
@@ -2589,13 +2592,13 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
     val viewButton: @Composable () -> Unit = {
         // L'icône montre l'affichage SUIVANT (grille → liste → bande → grille)
         when (viewMode) {
-            0 -> squareButton(Modifier.focusRequester(viewFocus), IconList, "Affichage en liste", null) { refocusView = true; toggleView() }
-            1 -> squareButton(Modifier.focusRequester(viewFocus), IconBand, "Affichage en bande", null) { refocusView = true; toggleView() }
-            else -> squareButton(Modifier.focusRequester(viewFocus), IconGrid, "Affichage en grille", null) { refocusView = true; toggleView() }
+            0 -> squareButton(Modifier.focusRequester(viewFocus), IconList, tr(R.string.view_list), null) { refocusView = true; toggleView() }
+            1 -> squareButton(Modifier.focusRequester(viewFocus), IconBand, tr(R.string.view_shelf), null) { refocusView = true; toggleView() }
+            else -> squareButton(Modifier.focusRequester(viewFocus), IconGrid, tr(R.string.view_grid), null) { refocusView = true; toggleView() }
         }
     }
     val importButton: @Composable () -> Unit = {
-        squareButton(Modifier, null, "Importer", "+") { importer.launch(arrayOf("*/*")) }
+        squareButton(Modifier, null, tr(R.string.import_action), "+") { importer.launch(arrayOf("*/*")) }
     }
 
     val sheetGame = games.firstOrNull { it.name == sheetFor }
@@ -2618,8 +2621,8 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
             games = shown.ifEmpty { games },
             header = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Bibliothèque", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text("${games.size} jeux", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(tr(R.string.tab_library), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.weight(1f))
                     val shape = RoundedCornerShape(6.dp)
                     // même bouton carré à icône que les autres affichages (icône = affichage suivant : grille)
@@ -2627,17 +2630,15 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                         Modifier.size(if (isLandscape) 38.dp else 40.dp).focusRequester(viewFocus).tvFocusGlow(shape).clip(shape)
                             .background(glassColor()).border(glassBorder(), shape).clickable { refocusView = true; toggleView() },
                         contentAlignment = Alignment.Center
-                    ) { Icon(IconGrid, contentDescription = "Affichage en grille", tint = MaterialTheme.colorScheme.onSurface,
+                    ) { Icon(IconGrid, contentDescription = tr(R.string.view_grid), tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(if (isLandscape) 18.dp else 20.dp)) }
                 }
             },
             info = { g ->
                 val ctx2 = LocalContext.current
                 remember(g.rom.absolutePath) {
-                    val romMo = g.rom.length() / (1024.0 * 1024.0)
-                    val rom = if (romMo < 0.1) "${g.rom.length() / 1024} Ko" else if (kotlin.math.abs(romMo - romMo.toInt()) < 0.05) "${romMo.toInt()} Mo"
-                        else String.format("%.1f Mo", romMo).replace('.', ',')
-                    val save = if (g.save.exists()) "Save ${maxOf(1, ((g.save.length() + 1023) / 1024).toInt())} Ko" else "Pas de save"
+                    val rom = sizeLabel(g.rom.length())
+                    val save = if (g.save.exists()) tr(R.string.save_kb, maxOf(1, ((g.save.length() + 1023) / 1024).toInt())) else tr(R.string.no_save)
                     val sha = BoxArt.headerSha1(g.rom).orEmpty()
                     val reg = if (sha.isBlank()) null else BoxArt.lookupBySha1(ctx2, sha, g.rom.extension.equals("gba", true))?.region?.takeIf { it.isNotBlank() }
                     listOfNotNull("ROM $rom", save, reg).joinToString(" · ")
@@ -2663,8 +2664,8 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("Bibliothèque", fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text("${games.size} jeux", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                Text(tr(R.string.tab_library), fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 searchField(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { viewButton(); importButton() }
             }
@@ -2674,8 +2675,8 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
             // Téléphone (maquette) : « N jeux » 10 au-dessus du titre 26 ; recherche 44 ; filtres 32 ; écarts 14
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${games.size} jeux", fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
-                    Text("Bibliothèque", fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(tr(R.string.tab_library), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
                 }
                 viewButton()
                 importButton()
@@ -2687,11 +2688,11 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
         }
         if (games.isEmpty()) {
             Text(
-                "Aucune ROM. Importe un fichier ou dump une cartouche.",
+                tr(R.string.library_empty),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else if (shown.isEmpty()) {
-            Text("Aucun jeu ne correspond à ta recherche.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr(R.string.search_no_match), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (listMode) {
             androidx.compose.foundation.lazy.LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -2762,16 +2763,16 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
     pendingSave?.let { (uri, name) ->
         AlertDialog(
             onDismissRequest = { pendingSave = null },
-            title = { Text("À quel jeu appartient cette save ?") },
+            title = { Text(tr(R.string.which_game_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "« $name » ne correspond à aucune ROM par son nom. Choisis le jeu :",
+                        tr(R.string.which_game_text, name),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
-                    if (games.isEmpty()) Text("Aucune ROM dans la bibliothèque.")
+                    if (games.isEmpty()) Text(tr(R.string.library_no_rom))
                     games.forEach { g ->
                         TextButton(
                             onClick = { vm.importSaveFor(g, uri, name); pendingSave = null },
@@ -2781,19 +2782,19 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { pendingSave = null }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { pendingSave = null }) { Text(tr(R.string.common_cancel)) } }
         )
     }
     toDelete?.let { g ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Supprimer ?") },
-            text = { Text("« ${g.name} » et sa sauvegarde seront supprimés de l'application.") },
+            title = { Text(tr(R.string.delete_q)) },
+            text = { Text(tr(R.string.delete_game_text, g.name)) },
             confirmButton = {
-                TextButton(onClick = { vm.delete(g); toDelete = null }) { Text("Supprimer") }
+                TextButton(onClick = { vm.delete(g); toDelete = null }) { Text(tr(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { toDelete = null }) { Text("Annuler") }
+                TextButton(onClick = { toDelete = null }) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
@@ -2806,11 +2807,11 @@ private fun displayNameOf(ctx: Context, uri: Uri, fallback: String): String =
     } ?: fallback
 
 private fun saveInfo(slot: SaveSlot): String {
-    if (!slot.exists) return "vide — nouvelle partie"
+    if (!slot.exists) return tr(R.string.slot_empty)
     val ko = (slot.file.length() + 1023) / 1024
     val date = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", java.util.Locale.getDefault())
         .format(java.util.Date(slot.file.lastModified()))
-    return "$ko Ko  •  $date"
+    return tr(R.string.slot_info, ko, date)
 }
 
 /** Liste des sauvegardes d'un jeu : choisir, importer, nouvelle partie, renommer, exporter, supprimer. */
@@ -2831,7 +2832,7 @@ private fun SavesDialog(
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Sauvegardes", fontWeight = FontWeight.Bold) },
+        title = { Text(tr(R.string.saves_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
@@ -2842,7 +2843,7 @@ private fun SavesDialog(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "« Jouer » utilise la save cochée. Touche une save pour la choisir.",
+                    tr(R.string.saves_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2877,17 +2878,17 @@ private fun SavesDialog(
                             Box(Modifier.padding(start = 6.dp)) {
                                 MoreButton { menu = true }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(text = { Text("Renommer") }, onClick = {
+                                    DropdownMenuItem(text = { Text(tr(R.string.common_rename)) }, onClick = {
                                         menu = false; renameText = slot.name; renaming = slot
                                     })
-                                    DropdownMenuItem(text = { Text("Exporter") }, onClick = {
+                                    DropdownMenuItem(text = { Text(tr(R.string.common_export)) }, onClick = {
                                         menu = false; onExport(slot)
                                     })
-                                    DropdownMenuItem(text = { Text("Partager") }, onClick = {
+                                    DropdownMenuItem(text = { Text(tr(R.string.common_share)) }, onClick = {
                                         menu = false; onShare(slot)
                                     })
                                     DropdownMenuItem(
-                                        text = { Text("Supprimer", color = MaterialTheme.colorScheme.error) },
+                                        text = { Text(tr(R.string.common_delete), color = MaterialTheme.colorScheme.error) },
                                         onClick = { menu = false; deleting = slot }
                                     )
                                 }
@@ -2896,48 +2897,48 @@ private fun SavesDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onImport, shape = RoundedCornerShape(7.dp), modifier = Modifier.tvFocusGlow(7.dp).fillMaxWidth()) { Text("Importer une save") }
+                OutlinedButton(onClick = onImport, shape = RoundedCornerShape(7.dp), modifier = Modifier.tvFocusGlow(7.dp).fillMaxWidth()) { Text(tr(R.string.import_save)) }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(
                     onClick = { vm.newSave(entry); tick++ },
                     shape = RoundedCornerShape(7.dp),
                     modifier = Modifier.fillMaxWidth().tvFocusGlow(7.dp)
-                ) { Text("Nouvelle partie (save vide)") }
+                ) { Text(tr(R.string.new_game_empty)) }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } }
+        confirmButton = { TextButton(onClick = onClose) { Text(tr(R.string.common_close)) } }
     )
 
     renaming?.let { slot ->
         AlertDialog(
             onDismissRequest = { renaming = null },
-            title = { Text("Renommer la save") },
+            title = { Text(tr(R.string.rename_save)) },
             text = {
                 OutlinedTextField(
                     value = renameText,
                     onValueChange = { renameText = it },
                     singleLine = true,
-                    label = { Text("Nom") },
+                    label = { Text(tr(R.string.name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     vm.renameSave(entry, slot.name, renameText); renaming = null; tick++
-                }) { Text("Enregistrer") }
+                }) { Text(tr(R.string.common_save)) }
             },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text(tr(R.string.common_cancel)) } }
         )
     }
     deleting?.let { slot ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Supprimer cette save ?") },
-            text = { Text("« ${slot.name} » sera supprimée définitivement.") },
+            title = { Text(tr(R.string.delete_save_q)) },
+            text = { Text(tr(R.string.delete_save_text, slot.name)) },
             confirmButton = {
-                TextButton(onClick = { vm.deleteSave(entry, slot.name); deleting = null; tick++ }) { Text("Supprimer") }
+                TextButton(onClick = { vm.deleteSave(entry, slot.name); deleting = null; tick++ }) { Text(tr(R.string.common_delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.common_cancel)) } }
         )
     }
 }
@@ -2982,7 +2983,7 @@ private fun GameCard(
     val pickImage = rememberCoverPicker { uri ->
         if (sha1.isNotBlank()) {
             if (CustomMeta.setImage(ctx, sha1, uri) == null)
-                Toast.makeText(ctx, "Image illisible : choisis un fichier PNG ou JPG.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, tr(R.string.image_unreadable), Toast.LENGTH_LONG).show()
             customTick++
         }
     }
@@ -3083,7 +3084,7 @@ private fun GameCard(
                     .background(MaterialTheme.colorScheme.primary).clickable(onClick = onPlay),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Jouer", tint = MaterialTheme.colorScheme.onPrimary,
+                Icon(Icons.Filled.PlayArrow, contentDescription = tr(R.string.common_play), tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(playSize / 2 + 2.dp))
             }
             Box {
@@ -3092,7 +3093,7 @@ private fun GameCard(
                         .clickable { menu = true },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(IconMore, contentDescription = "Plus d'options", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Icon(IconMore, contentDescription = tr(R.string.more_options), tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(16.dp))
                 }
                 GameMenu(
@@ -3112,11 +3113,11 @@ private fun GameCard(
     if (showEdit && sha1.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { showEdit = false },
-            title = { Text("Personnaliser le jeu") },
+            title = { Text(tr(R.string.customize_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Jeu hors base — touche le titre pour modifier.",
+                        tr(R.string.customize_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3124,20 +3125,20 @@ private fun GameCard(
                         value = editName,
                         onValueChange = { editName = it },
                         singleLine = true,
-                        label = { Text("Nom affiché") },
+                        label = { Text(tr(R.string.display_name)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = editRegion,
                         onValueChange = { editRegion = it },
                         singleLine = true,
-                        label = { Text("Région") },
+                        label = { Text(tr(R.string.region)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedButton(
                         onClick = { pickImage() },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Choisir une jaquette") }
+                    ) { Text(tr(R.string.choose_cover)) }
                 }
             },
             confirmButton = {
@@ -3145,10 +3146,10 @@ private fun GameCard(
                     CustomMeta.setNameAndRegion(ctx, sha1, editName, editRegion)
                     customTick++
                     showEdit = false
-                }) { Text("Enregistrer") }
+                }) { Text(tr(R.string.common_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showEdit = false }) { Text("Annuler") }
+                TextButton(onClick = { showEdit = false }) { Text(tr(R.string.common_cancel)) }
             }
         )
     }
@@ -3165,14 +3166,14 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         busy = true
-        status = "Export en cours…"
+        status = tr(R.string.export_running)
         Thread {
             val r = Backup.exportTo(ctx, uri)
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 busy = false
                 status = r.fold(
-                    onSuccess = { n -> "Export terminé ($n ROM + saves / jaquettes / noms)." },
-                    onFailure = { e -> "Échec export : ${e.message}" }
+                    onSuccess = { n -> tr(R.string.export_done, n) },
+                    onFailure = { e -> tr(R.string.export_failed, e.message) }
                 )
             }
         }.start()
@@ -3183,15 +3184,15 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         busy = true
-        status = "Import en cours…"
+        status = tr(R.string.import_running)
         Thread {
             val r = Backup.importFrom(ctx, uri)
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 busy = false
                 vm.refreshLibrary()
                 status = r.fold(
-                    onSuccess = { n -> "Import terminé ($n ROM). Bibliothèque actualisée." },
-                    onFailure = { e -> "Échec import : ${e.message}" }
+                    onSuccess = { n -> tr(R.string.import_done, n) },
+                    onFailure = { e -> tr(R.string.import_failed, e.message) }
                 )
             }
         }.start()
@@ -3202,9 +3203,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val adv by vm.ui.collectAsStateWithLifecycle()
     val backupSection: @Composable () -> Unit = {
-        SettingsCard("Sauvegarde de l'application") {
+        SettingsCard(tr(R.string.settings_backup)) {
             Text(
-                "Exporte ou restaure ROM, sauvegardes, jaquettes et noms personnalisés (fichier ZIP). Utile pour changer d'appareil.",
+                tr(R.string.settings_backup_text),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -3219,21 +3220,70 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                     shape = RoundedCornerShape(7.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp).tvFocusGlow(7.dp)
-                ) { Text("Exporter (ZIP)", textAlign = TextAlign.Center) }
+                ) { Text(tr(R.string.export_zip), textAlign = TextAlign.Center) }
                 OutlinedButton(
                     onClick = { importLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                     enabled = !busy,
                     shape = RoundedCornerShape(7.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 46.dp).tvFocusGlow(7.dp)
-                ) { Text("Récupérer (ZIP)", textAlign = TextAlign.Center) }
+                ) { Text(tr(R.string.restore_zip), textAlign = TextAlign.Center) }
             }
             status?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
+    // [GB Flash Player] Langue de l'interface (voir i18n/Lang.kt) : l'écran est recréé pour s'afficher dans la langue choisie
+    var langChoice by remember { mutableStateOf(fr.alanpradet.fgbxplayer.i18n.Lang.choice(ctx)) }
+    val languageSection: @Composable () -> Unit = {
+        SettingsCard(tr(R.string.settings_language)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(
+                    fr.alanpradet.fgbxplayer.i18n.Lang.AUTO to tr(R.string.language_auto),
+                    fr.alanpradet.fgbxplayer.i18n.Lang.FRENCH to "Français",
+                    fr.alanpradet.fgbxplayer.i18n.Lang.ENGLISH to "English",
+                ).forEach { (choice, label) ->
+                    val sel = langChoice == choice
+                    val shape = RoundedCornerShape(7.dp)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 46.dp)
+                            .tvFocusGlow(7.dp)
+                            .clip(shape)
+                            .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent)
+                            .border(
+                                androidx.compose.foundation.BorderStroke(
+                                    if (sel) 2.dp else 1.dp,
+                                    if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                ), shape
+                            )
+                            .clickable {
+                                if (!sel) {
+                                    langChoice = choice
+                                    fr.alanpradet.fgbxplayer.i18n.Lang.setChoice(ctx, choice)
+                                    (ctx as? android.app.Activity)?.recreate()
+                                }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            (if (sel) "✓ " else "") + label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                            color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+            Text(
+                tr(R.string.language_auto_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
     val themeSection: @Composable () -> Unit = {
-        SettingsCard("Thème") {
+        SettingsCard(tr(R.string.settings_theme)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppTheme.entries.forEach { t ->
                     val sel = theme == t
@@ -3266,9 +3316,10 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
     }
     val wallpaperSel by vm.wallpaper.collectAsStateWithLifecycle()
     val wallpaperSection: @Composable () -> Unit = {
-        SettingsCard("Fond d'écran") {
+        SettingsCard(tr(R.string.settings_wallpaper)) {
             Row(Modifier.haloRoom().horizontalScroll(rememberScrollState()).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WALLPAPERS.forEachIndexed { i, (res, name) ->
+                WALLPAPERS.forEachIndexed { i, (res, nameRes) ->
+                    val name = tr(nameRes)
                     val sel = wallpaperSel == i
                     val shape = RoundedCornerShape(6.dp)
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -3299,7 +3350,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
     }
     val advancedSection: @Composable () -> Unit = {
         // [GB Flash Player] Outils avancés (suggestion testeur) : le test mémoire n'encombre pas l'écran principal
-        SettingsCard("Outils avancés") {
+        SettingsCard(tr(R.string.settings_advanced)) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -3310,9 +3361,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Afficher les outils avancés", fontWeight = FontWeight.Medium)
+                    Text(tr(R.string.settings_advanced_show), fontWeight = FontWeight.Medium)
                     Text(
-                        "Ajoute « Tester la mémoire de sauvegarde » dans l'accueil.",
+                        tr(R.string.settings_advanced_text),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3325,7 +3376,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
     val aboutScroll = rememberScrollState()
     val settingsScope = rememberCoroutineScope()
     val aboutSection: @Composable () -> Unit = {
-        SettingsCard("À propos") {
+        SettingsCard(tr(R.string.settings_about)) {
         // Version lue dans l'APK (versionName de app/build.gradle.kts) : jamais désynchronisée
         val ctxAbout = LocalContext.current
         val appVersion = remember {
@@ -3338,61 +3389,28 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                 .onFocusChanged { if (it.isFocused) settingsScope.launch { aboutScroll.animateScrollTo(0) } }
                 .tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
         )
-        Text("Version Android — Éditeur : AlanPradet")
-        Text("Ce programme vous est proposé et distribué par l'équipe du Discord : Game Boy - Jeux, Homebrews, Mods.")
+        Text(tr(R.string.about_version))
+        Text(tr(R.string.about_discord))
         // [GB Flash Player] Remerciements aux testeurs
         Text(
-            "Remerciements\n" +
-                "Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests et leurs idées : " +
-                "ils ont permis d'améliorer grandement les fonctionnalités et d'aider à développer l'application. 💛",
+            tr(R.string.about_thanks),
             modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
         )
         // [GB Flash Player] Télécommande : chaque paragraphe est sélectionnable, sinon la page ne défile pas
         // jusqu'en bas (le défilement suit le focus, et un simple texte n'en reçoit pas).
         val aboutText = (
-            "Licence : GNU GPL v3.\n\n" +
-                    "Lecteurs de cartouches\n" +
-                    "• GBxCart RW : protocole porté de FlashGBX © Lesserkuma (GPL v3), y compris les définitions de " +
-                    "cartouches flash (flashcarts).\n" +
-                    "• ChisFlash Burner : protocole beggar_socket © tautcony.\n" +
-                    "• Epilogue GB Operator : documentation officielle d'Epilogue (epilogue.co/developers : SDK et " +
-                    "protocole USB), captures USB du logiciel Playback faites par Mister Chocos, et gbopyrator (N0ciple) " +
-                    "pour l'ancien firmware 9.x.\n" +
-                    "• USB série : usb-serial-for-android © mik3y (MIT).\n\n" +
-                    "Émulation\n" +
-                    "• LibretroDroid © Filippo Scognamiglio / Swordfish90 (GPL v3) — version modifiée pour " +
-                    "GB Flash Player (corrections audio : cadence, filtre anti-repliement, limiteur, Super Game Boy).\n" +
-                    "• Cœur Gambatte © sinamas et contributeurs libretro (GPL v2).\n" +
-                    "• Cœur mGBA © Vicki Pfau et contributeurs (MPL 2.0).\n" +
-                    "• Oboe © Google (Apache 2.0) et libretro-common © équipe RetroArch / libretro (MIT).\n\n" +
-                    "Musique des jeux\n" +
-                    "• gbsplay © Tobias Diedrich, Christian Garbs et contributeurs (GPL v1 ou ultérieure) — version " +
-                    "modifiée pour GB Flash Player (jeu entier, recherche automatique des morceaux).\n" +
-                    "• GB2MID © turboboy215 (GPL v3) — liste des jeux et de leurs moteurs son, méthode de lecture des " +
-                    "tables de musiques Game Freak (Pokémon 1re génération).\n\n" +
-                    "Bases de données et images\n" +
-                    "• Jeux : projet No-Intro (no-intro.org), intégré via les bases FlashGBX.\n" +
-                    "• Jaquettes : Libretro Thumbnails (thumbnails.libretro.com / libretro-thumbnails).\n\n" +
-                    "Interface\n" +
-                    "• Jetpack Compose / AndroidX © Google et Kotlin © JetBrains (Apache 2.0).\n" +
-                    "• Coil © Coil Contributors (Apache 2.0).\n" +
-                    "• Police Silkscreen © The Silkscreen Project Authors (SIL Open Font License 1.1).\n" +
-                    "• Logo : Discord « Game Boy - Jeux, Homebrews, Mods ». Fonds d'écran dessinés pour GB Flash Player.")
+            tr(R.string.about_credits))
         aboutText.split("\n\n").forEach { para ->
             Text(para, modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable())
         }
         Text(
-            "Test « Cartouche officielle » : il est fait électriquement (aucune puce flash réinscriptible) et sur " +
-                    "l'en-tête du jeu (logo Nintendo, sommes de contrôle). Comme pour les autres lecteurs du marché, " +
-                    "il est indicatif et non garanti : une contrefaçon sans puce flash, avec un en-tête copié à " +
-                    "l'identique, ne peut pas être distinguée par logiciel. Seul l'examen du circuit imprimé de la " +
-                    "cartouche permet une certitude.",
+            tr(R.string.about_official_test),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
         )
         Text(
-            "Game Boy, Game Boy Color et Game Boy Advance sont des marques de Nintendo. Ce logiciel n'est pas affilié à Nintendo. N'utilise que des ROM issues de tes propres cartouches.",
+            tr(R.string.about_trademarks),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
@@ -3409,8 +3427,8 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                 Modifier.weight(1f).fillMaxHeight().haloRoom().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Paramètres", fontFamily = PixelFont, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
-                backupSection(); themeSection(); wallpaperSection(); advancedSection()
+                Text(tr(R.string.tab_settings), fontFamily = PixelFont, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
+                languageSection(); backupSection(); themeSection(); wallpaperSection(); advancedSection()
             }
             Column(
                 Modifier.weight(1f).fillMaxHeight().haloRoom().verticalScroll(aboutScroll).padding(16.dp),
@@ -3423,7 +3441,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
             Modifier.fillMaxSize().verticalScroll(portraitScroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            backupSection(); themeSection(); wallpaperSection(); advancedSection(); aboutSection()
+            languageSection(); backupSection(); themeSection(); wallpaperSection(); advancedSection(); aboutSection()
         }
     }
 }
@@ -3460,8 +3478,7 @@ private fun rememberCoverPicker(onPicked: (Uri) -> Unit): () -> Unit {
             } catch (_: android.content.ActivityNotFoundException) {
                 Toast.makeText(
                     ctx,
-                    "Aucune application pour choisir une image sur cet appareil. Installe un gestionnaire de fichiers " +
-                        "(par ex. « X-plore » ou « Files » depuis le Play Store), puis réessaie.",
+                    tr(R.string.no_image_picker),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -3511,7 +3528,7 @@ private fun GameListRow(
         ) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Jouer")
+            Text(tr(R.string.common_play))
         }
         Box {
             MoreButton { menu = true }
@@ -3564,24 +3581,24 @@ private fun GameListRow(
         var editRegion by remember { mutableStateOf(CustomMeta.get(ctx, sha1)?.region.orEmpty()) }
         val pickImage = rememberCoverPicker { uri ->
             if (CustomMeta.setImage(ctx, sha1, uri) == null)
-                Toast.makeText(ctx, "Image illisible : choisis un fichier PNG ou JPG.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, tr(R.string.image_unreadable), Toast.LENGTH_LONG).show()
             tick++
         }
         AlertDialog(
             onDismissRequest = { showEdit = false },
-            title = { Text("Personnaliser le jeu") },
+            title = { Text(tr(R.string.customize_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = editName, onValueChange = { editName = it }, singleLine = true,
-                        label = { Text("Nom affiché") }, modifier = Modifier.fillMaxWidth()
+                        label = { Text(tr(R.string.display_name)) }, modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = editRegion, onValueChange = { editRegion = it }, singleLine = true,
-                        label = { Text("Région") }, modifier = Modifier.fillMaxWidth()
+                        label = { Text(tr(R.string.region)) }, modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedButton(onClick = { pickImage() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Choisir une jaquette")
+                        Text(tr(R.string.choose_cover))
                     }
                 }
             },
@@ -3590,9 +3607,9 @@ private fun GameListRow(
                     CustomMeta.setNameAndRegion(ctx, sha1, editName, editRegion)
                     tick++
                     showEdit = false
-                }) { Text("Enregistrer") }
+                }) { Text(tr(R.string.common_save)) }
             },
-            dismissButton = { TextButton(onClick = { showEdit = false }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { showEdit = false }) { Text(tr(R.string.common_cancel)) } }
         )
     }
 }
@@ -3618,7 +3635,7 @@ private fun ShareTargetsDialog(req: ShareRequest, onDismiss: () -> Unit) {
             try {
                 ctx.startActivity(Intent.createChooser(req.intent, req.title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) {
-                Toast.makeText(ctx, "Aucune application pour partager ce fichier.", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, tr(R.string.no_share_app), Toast.LENGTH_LONG).show()
             }
             onDismiss()
         }
@@ -3657,7 +3674,7 @@ private fun ShareTargetsDialog(req: ShareRequest, onDismiss: () -> Unit) {
                                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
                                 try { ctx.startActivity(explicit) } catch (e: Exception) {
-                                    Toast.makeText(ctx, "Partage impossible : ${e.message}", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(ctx, tr(R.string.share_failed, e.message), Toast.LENGTH_LONG).show()
                                 }
                                 onDismiss()
                             }
@@ -3675,6 +3692,6 @@ private fun ShareTargetsDialog(req: ShareRequest, onDismiss: () -> Unit) {
             LaunchedEffect(Unit) { try { first.requestFocus() } catch (_: Exception) {} }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.common_cancel)) } }
     )
 }

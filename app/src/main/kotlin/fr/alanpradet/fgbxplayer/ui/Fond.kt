@@ -21,12 +21,13 @@ import fr.alanpradet.fgbxplayer.R
  * Un voile par-dessus garde les textes lisibles (sombre en thème noir, clair en thème blanc).
  */
 /** Fonds d'écran au choix (Paramètres > Fond d'écran). L'ordre est enregistré : nouveaux fonds TOUJOURS à la fin. */
-val WALLPAPERS: List<Pair<Int, String>> = listOf(
-    R.drawable.fond_1 to "Logo du Discord, bleu GBA",
-    R.drawable.fond_2 to "Bleu GBA, motifs",
-    R.drawable.fond_3 to "Violet Game Boy Color",
-    R.drawable.fond_4 to "Écran Game Boy vert",
-    R.drawable.fond_5 to "Nuit pixel",
+/** (image, nom traduit dans strings.xml) */
+val WALLPAPERS: List<Pair<Int, Int>> = listOf(
+    R.drawable.fond_1 to R.string.wallpaper_1,
+    R.drawable.fond_2 to R.string.wallpaper_2,
+    R.drawable.fond_3 to R.string.wallpaper_3,
+    R.drawable.fond_4 to R.string.wallpaper_4,
+    R.drawable.fond_5 to R.string.wallpaper_5,
 )
 
 @Composable

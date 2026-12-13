@@ -3,6 +3,19 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 13/12/2026 — Interface en anglais (Claude)
+- Branche à jour de l'upstream (`alanpradet-prog/gb-flash-player`, commit « Musique : Pokémon Rouge/Bleu… »).
+- Nouveau : `i18n/Lang.kt` (choix auto / français / anglais, `tr()`), `FgbxApplication.kt` (déclarée dans le
+  manifeste), `Prefs.language`, carte « Langue » en tête des Paramètres (recrée l'écran au changement).
+- ~310 textes déplacés dans `res/values/strings.xml` (anglais = défaut) et `res/values-fr/strings.xml` (français) :
+  App.kt, EmulatorActivity, libellés de progression du ViewModel, phases de recherche musique, noms de fonds/thèmes,
+  shaders, palettes, types de cartouche / save (`uiLabel` pour l'affichage, `label` français gardé pour le journal).
+- Logique inchangée : clés de filtres (« Tous », « Favoris ») et noms de fichiers (« Save 1 ») inchangés ; le seul test
+  sur un texte affiché (« Pas de save ») remplacé par le même test sur la donnée.
+- Reste à faire : traduire le journal (`log(…)` du ViewModel, messages des pilotes `hw/`, rapport du test mémoire)
+  si le propriétaire le souhaite. Compilation complète impossible ici (dépôt Google bloqué) : vérifié avec kotlinc
+  (aucune erreur nouvelle hors dépendances Android absentes) — **à compiler dans Android Studio**.
+
 ## 12/12/2026 — 0.9.5 : habillage de l'accueil (Claude)
 - 0.9.4 compilée et validée par le propriétaire (après correction d'un paramètre `shape` en double dans `GameCard`).
 - Accueil : bouton « Jouer » orange, tuiles d'actions 2 × 2 (`ActionTile`, icônes au trait `strokeIcon`), badge

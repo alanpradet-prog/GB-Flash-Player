@@ -20,6 +20,11 @@ import java.io.File
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
 
+    // [GB Flash Player] Langue de l'interface choisie dans les Paramètres (voir i18n/Lang.kt)
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(fr.alanpradet.fgbxplayer.i18n.Lang.wrap(newBase))
+    }
+
     private val emuLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val path = result.data?.getStringExtra(EmulatorActivity.EXTRA_ROM)
         result.data?.getStringExtra(EmulatorActivity.EXTRA_ERROR)?.let { vm.logFromUi("⚠ $it") }

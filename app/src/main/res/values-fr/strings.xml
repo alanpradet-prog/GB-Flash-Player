@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  [GB Flash Player] Textes de l'interface — FRANÇAIS.
+  La version anglaise (langue par défaut) est dans values/strings.xml : chaque texte doit exister dans LES DEUX
+  fichiers, avec le même nom. Dans le code : tr(R.string.nom) ou tr(R.string.nom, valeur1, valeur2…) (voir i18n/Lang.kt).
+  Valeurs : %1$s = texte, %1$d = nombre. Apostrophe à écrire \' .
+-->
+<resources>
+
+    <string name="about_credits">Licence : GNU GPL v3.\n\nLecteurs de cartouches\n• GBxCart RW : protocole porté de FlashGBX © Lesserkuma (GPL v3), y compris les définitions de cartouches flash (flashcarts).\n• ChisFlash Burner : protocole beggar_socket © tautcony.\n• Epilogue GB Operator : documentation officielle d\'Epilogue (epilogue.co/developers : SDK et protocole USB), captures USB du logiciel Playback faites par Mister Chocos, et gbopyrator (N0ciple) pour l\'ancien firmware 9.x.\n• USB série : usb-serial-for-android © mik3y (MIT).\n\nÉmulation\n• LibretroDroid © Filippo Scognamiglio / Swordfish90 (GPL v3) — version modifiée pour GB Flash Player (corrections audio : cadence, filtre anti-repliement, limiteur, Super Game Boy).\n• Cœur Gambatte © sinamas et contributeurs libretro (GPL v2).\n• Cœur mGBA © Vicki Pfau et contributeurs (MPL 2.0).\n• Oboe © Google (Apache 2.0) et libretro-common © équipe RetroArch / libretro (MIT).\n\nMusique des jeux\n• gbsplay © Tobias Diedrich, Christian Garbs et contributeurs (GPL v1 ou ultérieure) — version modifiée pour GB Flash Player (jeu entier, recherche automatique des morceaux).\n• GB2MID © turboboy215 (GPL v3) — liste des jeux et de leurs moteurs son, méthode de lecture des tables de musiques Game Freak (Pokémon 1re génération).\n\nBases de données et images\n• Jeux : projet No-Intro (no-intro.org), intégré via les bases FlashGBX.\n• Jaquettes : Libretro Thumbnails (thumbnails.libretro.com / libretro-thumbnails).\n\nInterface\n• Jetpack Compose / AndroidX © Google et Kotlin © JetBrains (Apache 2.0).\n• Coil © Coil Contributors (Apache 2.0).\n• Police Silkscreen © The Silkscreen Project Authors (SIL Open Font License 1.1).\n• Logo : Discord « Game Boy - Jeux, Homebrews, Mods ». Fonds d\'écran dessinés pour GB Flash Player.</string>
+    <string name="about_discord">Ce programme vous est proposé et distribué par l\'équipe du Discord : Game Boy - Jeux, Homebrews, Mods.</string>
+    <string name="about_official_test">Test « Cartouche officielle » : il est fait électriquement (aucune puce flash réinscriptible) et sur l\'en-tête du jeu (logo Nintendo, sommes de contrôle). Comme pour les autres lecteurs du marché, il est indicatif et non garanti : une contrefaçon sans puce flash, avec un en-tête copié à l\'identique, ne peut pas être distinguée par logiciel. Seul l\'examen du circuit imprimé de la cartouche permet une certitude.</string>
+    <string name="about_thanks">Remerciements\nUn grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests et leurs idées : ils ont permis d\'améliorer grandement les fonctionnalités et d\'aider à développer l\'application. 💛</string>
+    <string name="about_trademarks">Game Boy, Game Boy Color et Game Boy Advance sont des marques de Nintendo. Ce logiciel n\'est pas affilié à Nintendo. N\'utilise que des ROM issues de tes propres cartouches.</string>
+    <string name="about_version">Version Android — Éditeur : AlanPradet</string>
+
+    <string name="action_backup_rom">Backup ROM</string>
+    <string name="action_backup_rom_hint">Copier le jeu</string>
+    <string name="action_backup_rom_hint_long">Copier le jeu dans la bibliothèque</string>
+    <string name="action_backup_save">Backup save</string>
+    <string name="action_backup_save_hint">Copier la sauvegarde</string>
+    <string name="action_flash_rom">Flasher la ROM</string>
+    <string name="action_flash_save">Flasher la save</string>
+    <string name="action_flash_save_hint">Écrire sur la cartouche</string>
+    <string name="action_flash_save_hint_long">Écrire une save sur la cartouche</string>
+    <string name="action_memtest_hint">SRAM / FRAM : ta save est copiée puis remise en place</string>
+
+    <string name="actions_title">Actions</string>
+
+    <string name="busy_check_write">Vérif. cartouche + écriture save…</string>
+    <string name="busy_detect_cart">Détection de la cartouche…</string>
+    <string name="busy_flash_rom">Flash de la ROM…</string>
+    <string name="busy_flash_test">Test de la puce flash…</string>
+    <string name="busy_identify">Identification…</string>
+    <string name="busy_memtest">Test de la mémoire de sauvegarde…</string>
+    <string name="busy_prepare_game">Préparation de la partie…</string>
+    <string name="busy_read_rom">Lecture de la ROM…</string>
+    <string name="busy_read_save">Lecture de la sauvegarde…</string>
+    <string name="busy_write_save">Écriture de la sauvegarde…</string>
+
+    <string name="cart_inserted">Cartouche insérée</string>
+    <string name="cart_inserted_short">Insérée</string>
+
+    <string name="cartmode_agb">Game Boy Advance</string>
+    <string name="cartmode_dmg">Game Boy / Color</string>
+
+    <string name="cartridge">Cartouche</string>
+
+    <string name="change_cart_help">⚠ Pour changer de cartouche ou de type : ⏏ (en haut à droite), change la cartouche, puis reconnecte. GBA = 3,3 V.</string>
+
+    <string name="choose_cover">Choisir une jaquette</string>
+
+    <string name="common_cancel">Annuler</string>
+    <string name="common_clear">Effacer</string>
+    <string name="common_close">Fermer</string>
+    <string name="common_copy">Copier</string>
+    <string name="common_delete">Supprimer</string>
+    <string name="common_done">Terminé</string>
+    <string name="common_export">Exporter</string>
+    <string name="common_none">Aucun</string>
+    <string name="common_play">Jouer</string>
+    <string name="common_rename">Renommer</string>
+    <string name="common_reset">Réinitialiser</string>
+    <string name="common_retry">Réessayer</string>
+    <string name="common_save">Enregistrer</string>
+    <string name="common_share">Partager</string>
+
+    <string name="conflict_keep_local">Locale (émulateur)</string>
+    <string name="conflict_text">Une sauvegarde locale existe déjà pour « %1$s » (%2$d o, modifiée le %3$s).\n\nTu as peut-être joué sur l\'émulateur sans la cartouche.\n\nSave cartouche : %4$d o.\n\nLaquelle utiliser pour cette partie ?</string>
+    <string name="conflict_title">Sauvegarde différente</string>
+    <string name="conflict_use_cart">Cartouche (à jour)</string>
+
+    <string name="connect_help">Branche ton lecteur (GBxCart RW, Joey Jr, Epilogue GB Operator, ChisFlash Burner), puis « Connecter un lecteur » en haut à droite. ⚠ Lecteur déconnecté pour insérer ou retirer une cartouche. GBA = 3,3 V.</string>
+    <string name="connect_reader">Connecter un lecteur</string>
+
+    <string name="customize_hint">Jeu hors base — touche le titre pour modifier.</string>
+    <string name="customize_hint_long">Jeu hors base — infos enregistrées sur cet appareil. Touche le titre pour modifier.</string>
+    <string name="customize_menu">Personnaliser (nom, jaquette)</string>
+    <string name="customize_title">Personnaliser le jeu</string>
+
+    <string name="delete_game_text">« %1$s » et sa sauvegarde seront supprimés de l\'application.</string>
+    <string name="delete_q">Supprimer ?</string>
+    <string name="delete_save_q">Supprimer cette save ?</string>
+    <string name="delete_save_text">« %1$s » sera supprimée définitivement.</string>
+
+    <string name="disconnect_reader">Déconnecter le lecteur</string>
+
+    <string name="display_name">Nom affiché</string>
+
+    <string name="emu_ab_normal">Manette : A et B normaux</string>
+    <string name="emu_ab_swapped">Manette : A et B inversés</string>
+    <string name="emu_console_mode_menu">Mode console (plein écran)</string>
+    <string name="emu_console_reset">Console reset</string>
+    <string name="emu_continue">Continuer</string>
+    <string name="emu_core_missing_log">Émulateur : cœur %1$s introuvable pour ce processeur (%2$s). APK incomplet ou mal signé : réinstalle l\'APK officiel.</string>
+    <string name="emu_core_missing_toast">Cœur libretro introuvable pour ce processeur (%1$s). Réinstalle l\'APK officiel (signé) de GB Flash Player.</string>
+    <string name="emu_current">Actuel : %1$s</string>
+    <string name="emu_diag_unavailable">Diagnostic indisponible (%1$s)</string>
+    <string name="emu_empty">vide</string>
+    <string name="emu_gb_display">Affichage Game Boy</string>
+    <string name="emu_gb_display_hint">Pour les jeux Game Boy classiques (DMG). Les jeux Game Boy Color gardent leurs couleurs d\'origine.</string>
+    <string name="emu_later">Plus tard</string>
+    <string name="emu_layout_h">Disposition HORIZONTALE : glisse les boutons (hors de l\'écran de jeu) et l\'écran (← →)</string>
+    <string name="emu_layout_v">Disposition VERTICALE : glisse les boutons (hors de l\'écran de jeu) et l\'écran (↑ ↓)</string>
+    <string name="emu_load_btn">Charger</string>
+    <string name="emu_load_failed">Échec chargement</string>
+    <string name="emu_menu">Menu</string>
+    <string name="emu_menu_palette">"Affichage GB : %1$s  ▸"</string>
+    <string name="emu_menu_shader">"Shader : %1$s  ▸"</string>
+    <string name="emu_mode_console">Mode console : plein écran, sans boutons tactiles</string>
+    <string name="emu_mode_touch">Mode tactile : boutons à l\'écran</string>
+    <string name="emu_move_buttons">Déplacer les boutons</string>
+    <string name="emu_no_rom">Aucune ROM fournie.</string>
+    <string name="emu_none_lower">aucun</string>
+    <string name="emu_normal_speed">Vitesse normale</string>
+    <string name="emu_pad_connected">Manette connectée : %1$s</string>
+    <string name="emu_pad_detected">Manette détectée : %1$s</string>
+    <string name="emu_pad_disconnected">Périphérique de jeu déconnecté</string>
+    <string name="emu_reset_console">Reset console</string>
+    <string name="emu_restart_needed">"\n\nPour valider le changement, veuillez redémarrer l\'émulateur ou relancer votre partie. Ta progression est enregistrée avant le redémarrage."</string>
+    <string name="emu_restart_now">Redémarrer maintenant</string>
+    <string name="emu_rom_not_found">ROM introuvable.</string>
+    <string name="emu_save_btn">Sauver</string>
+    <string name="emu_save_phone_cart">Save → téléphone + cartouche</string>
+    <string name="emu_screen_h">"↔  ÉCRAN"</string>
+    <string name="emu_screen_v">"↕  ÉCRAN"</string>
+    <string name="emu_sgb_border_menu">"Super Game Boy : avec cadre  ▸"</string>
+    <string name="emu_sgb_border_off">Plein écran : le jeu seul, avec les couleurs Super Game Boy.</string>
+    <string name="emu_sgb_border_on">Cadre Super Game Boy affiché.</string>
+    <string name="emu_sgb_border_restart">Super Game Boy : avec cadre (redémarrage nécessaire)</string>
+    <string name="emu_sgb_display">Affichage Super Game Boy</string>
+    <string name="emu_sgb_full_menu">"Super Game Boy : plein écran  ▸"</string>
+    <string name="emu_sgb_full_restart">Super Game Boy : plein écran (redémarrage nécessaire)</string>
+    <string name="emu_sgb_menu">Super Game Boy (expérimental)</string>
+    <string name="emu_sgb_off">Super Game Boy désactivé.</string>
+    <string name="emu_sgb_off_restart">Super Game Boy désactivé (redémarrage nécessaire)</string>
+    <string name="emu_sgb_on">Super Game Boy activé.</string>
+    <string name="emu_sgb_on_restart">Super Game Boy activé (redémarrage nécessaire)</string>
+    <string name="emu_shader_hint">L\'effet s\'applique tout de suite et le dernier choix est mémorisé.</string>
+    <string name="emu_slot">Emplacement %1$d</string>
+    <string name="emu_slot_empty">Emplacement %1$d vide</string>
+    <string name="emu_sound_muted_menu">"Son  (coupé)"</string>
+    <string name="emu_sound_off">Son coupé</string>
+    <string name="emu_sound_on">Son activé</string>
+    <string name="emu_sound_on_menu">"Son  (activé)"</string>
+    <string name="emu_state_empty">État vide</string>
+    <string name="emu_state_load_failed">Échec load state : %1$s</string>
+    <string name="emu_state_loaded">État %1$d chargé</string>
+    <string name="emu_state_save_failed">Échec save state : %1$s</string>
+    <string name="emu_state_saved">État %1$d sauvegardé (%2$d Ko)</string>
+    <string name="emu_states">États</string>
+    <string name="emu_states_menu">États (sauver / charger)…</string>
+    <string name="emu_status_display">Affichage : %1$s</string>
+    <string name="emu_status_shader">Shader : %1$s</string>
+    <string name="emu_swap_ab_menu">Manette : A/B inversés</string>
+    <string name="emu_test_report">Rapport de test (à envoyer en capture d\'écran en cas de problème)</string>
+    <string name="emu_turbo_blocked">Turbo indisponible en Super Game Boy sur cet appareil</string>
+    <string name="emu_turbo_button">Turbo : bouton %1$s</string>
+    <string name="emu_turbo_button_note">(ce bouton ne servira plus au jeu)</string>
+    <string name="emu_turbo_hidden">Bouton Turbo masqué</string>
+    <string name="emu_turbo_onscreen">Bouton Turbo à l\'écran</string>
+    <string name="emu_turbo_pad_menu">Manette : bouton Turbo (%1$s)</string>
+    <string name="emu_turbo_press">Appuie sur le bouton de la manette\nà utiliser pour le Turbo</string>
+    <string name="emu_turbo_shown">Bouton Turbo affiché</string>
+    <string name="emu_turbo_x2">Turbo ×2</string>
+    <string name="emu_unavailable">Émulateur indisponible</string>
+
+    <string name="export_done">Export terminé (%1$d ROM + saves / jaquettes / noms).</string>
+    <string name="export_failed">Échec export : %1$s</string>
+    <string name="export_running">Export en cours…</string>
+    <string name="export_zip">Exporter (ZIP)</string>
+
+    <string name="fav_add">Ajouter aux favoris</string>
+    <string name="fav_remove">Retirer des favoris</string>
+
+    <string name="favorite">Favori</string>
+
+    <string name="filter_all">Tous</string>
+    <string name="filter_favorites">Favoris</string>
+
+    <string name="flash_confirm">Flasher</string>
+    <string name="flash_rom_text">« %1$s » va être écrite sur la cartouche. Le contenu actuel de la cartouche sera effacé.\n\nNe débranche rien pendant l\'opération. Cela ne marche qu\'avec une cartouche flashable.</string>
+    <string name="flash_rom_title">Flasher la ROM ?</string>
+
+    <string name="games_count">%1$d jeux</string>
+
+    <string name="gba_save_type">Type de sauvegarde GBA</string>
+
+    <string name="gbasave_eeprom">EEPROM 512 o / 8 Ko</string>
+    <string name="gbasave_flash128">Flash 128 Ko</string>
+    <string name="gbasave_flash64">Flash 64 Ko</string>
+    <string name="gbasave_none">Aucune</string>
+    <string name="gbasave_sram">SRAM 32 Ko</string>
+    <string name="gbasave_sram64">SRAM 64 Ko</string>
+
+    <string name="header_invalid">En-tête invalide</string>
+
+    <string name="image_unreadable">Image illisible : choisis un fichier PNG ou JPG.</string>
+
+    <string name="import_action">Importer</string>
+    <string name="import_done">Import terminé (%1$d ROM). Bibliothèque actualisée.</string>
+    <string name="import_failed">Échec import : %1$s</string>
+    <string name="import_running">Import en cours…</string>
+    <string name="import_save">Importer une save</string>
+
+    <string name="language_auto">Auto</string>
+    <string name="language_auto_hint">Auto : la langue de l\'appareil (français si l\'appareil est en français, sinon anglais).</string>
+
+    <string name="library_empty">Aucune ROM. Importe un fichier ou dump une cartouche.</string>
+    <string name="library_no_rom">Aucune ROM dans la bibliothèque.</string>
+
+    <string name="log_copied">Journal copié</string>
+    <string name="log_empty">Journal vide</string>
+    <string name="log_title">Journal</string>
+
+    <string name="mapper_battery">PILE</string>
+    <string name="mapper_rom_only">ROM seule</string>
+    <string name="mapper_unknown">Inconnu</string>
+
+    <string name="memtest_result">Résultat du test mémoire</string>
+    <string name="memtest_start">Lancer le test</string>
+    <string name="memtest_text">Le test vérifie la puce de sauvegarde (SRAM ou FRAM) de la cartouche :\n\n1. ta sauvegarde actuelle est d\'abord copiée dans un fichier (dossier saves/anciennes) ;\n2. des motifs de test sont écrits puis relus sur toute la mémoire ;\n3. ta sauvegarde est remise en place et vérifiée.\n\nNe débranche rien pendant le test. Les saves de type Flash ou EEPROM (GBA) ne sont pas testées.</string>
+    <string name="memtest_title">Tester la mémoire de sauvegarde</string>
+
+    <string name="more_options">Plus d\'options</string>
+
+    <string name="music_back_to_games">Retour aux jeux</string>
+    <string name="music_empty">Aucun jeu Game Boy / Game Boy Color dans la bibliothèque. Copie une cartouche ou importe une ROM.</string>
+    <string name="music_engine_unknown">Son moteur son n\'a pas été reconnu. Ça arrive avec certains jeux : la recherche sera améliorée.</string>
+    <string name="music_gba_later">"\nLes musiques GBA arriveront dans une prochaine version."</string>
+    <string name="music_no_jingle">Aucun jingle.</string>
+    <string name="music_no_track">Aucune piste.</string>
+    <string name="music_none_auto">Aucune musique trouvée automatiquement pour ce jeu.</string>
+    <string name="music_none_found">Pas de musique trouvée</string>
+    <string name="music_scan_explain">L\'appli fait tourner le jeu pour trouver ses morceaux. Cela se fait une seule fois par jeu (une à quelques minutes selon le jeu et l\'appareil).</string>
+    <string name="music_search_cancelled">Recherche annulée.</string>
+    <string name="music_searching">Recherche…</string>
+    <string name="music_tab_all">Tout</string>
+    <string name="music_tab_jingles">Jingles</string>
+    <string name="music_tab_songs">Musiques</string>
+    <string name="music_to_discover">À découvrir</string>
+    <string name="music_tracks_count">%1$d pistes</string>
+
+    <string name="name">Nom</string>
+
+    <string name="new_game_empty">Nouvelle partie (save vide)</string>
+
+    <string name="no_cart_identified">Aucune cartouche identifiée. ⚠ Pour changer de cartouche : ⏏ (en haut à droite), change la cartouche, puis reconnecte.</string>
+    <string name="no_cartridge">Aucune cartouche</string>
+    <string name="no_image_picker">Aucune application pour choisir une image sur cet appareil. Installe un gestionnaire de fichiers (par ex. « X-plore » ou « Files » depuis le Play Store), puis réessaie.</string>
+    <string name="no_reader">Aucun lecteur</string>
+    <string name="no_reader_connected">Aucun lecteur connecté</string>
+    <string name="no_result">Aucun résultat.</string>
+    <string name="no_save">Pas de save</string>
+    <string name="no_share_app">Aucune application pour partager ce fichier.</string>
+
+    <string name="op_in_progress">Opération en cours…</string>
+    <string name="op_warning">⚠ Ne débranche ni le lecteur ni la cartouche. Selon la taille du jeu et le lecteur, l\'opération peut prendre plusieurs minutes.</string>
+
+    <string name="origin_maybe">Peut-être officielle</string>
+    <string name="origin_official">Officielle</string>
+    <string name="origin_unofficial">Non officielle</string>
+
+    <string name="palette_bw">Noir et blanc pur</string>
+    <string name="palette_dmg">DMG — vert teinté</string>
+    <string name="palette_gbc">Couleurs GBC (auto)</string>
+    <string name="palette_gray">Gris d\'origine</string>
+    <string name="palette_light">Light — rétroéclairé</string>
+    <string name="palette_pocket">Pocket — gris clair</string>
+
+    <string name="pick_rom_none_type">Aucune ROM de ce type dans la bibliothèque.</string>
+    <string name="pick_rom_title">Choisir la ROM à flasher</string>
+
+    <string name="play_all">Tout lire</string>
+    <string name="play_from_cart">Jouer depuis la cartouche</string>
+
+    <string name="player_next">Suivant</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_play">Lecture</string>
+    <string name="player_previous">Précédent</string>
+    <string name="player_repeat">Répéter</string>
+    <string name="player_volume">Volume</string>
+
+    <string name="preparing">Préparation…</string>
+
+    <string name="quit_confirm">Quitter</string>
+    <string name="quit_stay">Rester</string>
+    <string name="quit_text">Tu vas revenir à l\'écran d\'accueil de l\'appareil.</string>
+    <string name="quit_title">Quitter GB Flash Player ?</string>
+
+    <string name="region">Région</string>
+
+    <string name="rename_save">Renommer la save</string>
+
+    <string name="reset_soundtrack">Réinitialiser la bande-son</string>
+    <string name="reset_soundtrack_text">%1$s : les pistes trouvées, leurs titres et les noms que tu as donnés seront effacés. La recherche des musiques recommencera à la prochaine ouverture du jeu.</string>
+
+    <string name="restore_zip">Récupérer (ZIP)</string>
+
+    <string name="rom_export">Exporter la ROM</string>
+    <string name="rom_hint_gbo">Pas encore dispo avec le GB Operator</string>
+    <string name="rom_hint_not_rewritable">Cartouche non réinscriptible</string>
+    <string name="rom_hint_official">Cartouche officielle : non réinscriptible</string>
+    <string name="rom_hint_rewritable">Cartouches réinscriptibles</string>
+    <string name="rom_share">Partager la ROM</string>
+
+    <string name="save_kb">Save %1$d Ko</string>
+
+    <string name="saves_hint">« Jouer » utilise la save cochée. Touche une save pour la choisir.</string>
+    <string name="saves_short">Saves</string>
+    <string name="saves_title">Sauvegardes</string>
+
+    <string name="scan_engine">Recherche du moteur son…</string>
+    <string name="scan_list">Lecture de la liste des musiques…</string>
+    <string name="scan_songs">Recherche des morceaux…</string>
+
+    <string name="search_game">Rechercher un jeu</string>
+    <string name="search_library">Rechercher dans la bibliothèque</string>
+    <string name="search_no_match">Aucun jeu ne correspond à ta recherche.</string>
+
+    <string name="settings_about">À propos</string>
+    <string name="settings_advanced">Outils avancés</string>
+    <string name="settings_advanced_show">Afficher les outils avancés</string>
+    <string name="settings_advanced_text">Ajoute « Tester la mémoire de sauvegarde » dans l\'accueil.</string>
+    <string name="settings_backup">Sauvegarde de l\'application</string>
+    <string name="settings_backup_text">Exporte ou restaure ROM, sauvegardes, jaquettes et noms personnalisés (fichier ZIP). Utile pour changer d\'appareil.</string>
+    <string name="settings_language">Langue</string>
+    <string name="settings_theme">Thème</string>
+    <string name="settings_wallpaper">Fond d\'écran</string>
+
+    <string name="shader_crt">CRT (écran à tube)</string>
+    <string name="shader_lcd">LCD (grille de pixels)</string>
+    <string name="shader_none">Aucun (le plus léger)</string>
+    <string name="shader_sharp">Net (pixels francs)</string>
+    <string name="shader_smooth">Lissé (bilinéaire)</string>
+
+    <string name="share_failed">Partage impossible : %1$s</string>
+    <string name="share_file_title">Partager « %1$s »</string>
+    <string name="share_log_title">Partager le journal</string>
+
+    <string name="sheet_back_hint">Retour : revenir à la bande</string>
+    <string name="sheet_file_added">Fichier : %1$s\nAjouté le %2$s</string>
+    <string name="sheet_soundtrack_tracks">" · Bande-son : %1$d pistes"</string>
+
+    <string name="shuffle">Aléatoire</string>
+
+    <string name="size_bytes">%1$d o</string>
+    <string name="size_kb">%1$d Ko</string>
+    <string name="size_mb">%1$d Mo</string>
+    <string name="size_mb_dec">%1$.1f Mo</string>
+
+    <string name="slot_empty">vide — nouvelle partie</string>
+    <string name="slot_info">"%1$d Ko  •  %2$s"</string>
+
+    <string name="soon">" (bientôt)"</string>
+
+    <string name="soundtrack">Bande-son</string>
+    <string name="soundtrack_from_copy">Jouée depuis ta copie de la cartouche</string>
+
+    <string name="tab_home">Accueil</string>
+    <string name="tab_library">Bibliothèque</string>
+    <string name="tab_music">Musique</string>
+    <string name="tab_settings">Paramètres</string>
+
+    <string name="theme_blue">Blanc et bleu</string>
+    <string name="theme_orange">Noir et orange</string>
+
+    <string name="track_default">Piste %1$02d</string>
+    <string name="track_rename_hint">Nom (vide = « Piste %1$02d »)</string>
+    <string name="track_rename_title">Renommer la piste %1$02d</string>
+
+    <string name="untitled">(sans titre)</string>
+
+    <string name="view_grid">Affichage en grille</string>
+    <string name="view_list">Affichage en liste</string>
+    <string name="view_shelf">Affichage en bande</string>
+
+    <string name="volt_33">"  (3,3 V)"</string>
+
+    <string name="wallpaper_1">Logo du Discord, bleu GBA</string>
+    <string name="wallpaper_2">Bleu GBA, motifs</string>
+    <string name="wallpaper_3">Violet Game Boy Color</string>
+    <string name="wallpaper_4">Écran Game Boy vert</string>
+    <string name="wallpaper_5">Nuit pixel</string>
+
+    <string name="which_cart_text">Choisis le type de la cartouche présente dans le lecteur. Un mauvais choix peut abîmer la cartouche (une GBA ne supporte que 3,3 V).</string>
+    <string name="which_cart_title">Quelle cartouche est insérée ?</string>
+    <string name="which_game_text">« %1$s » ne correspond à aucune ROM par son nom. Choisis le jeu :</string>
+    <string name="which_game_title">À quel jeu appartient cette save ?</string>
+</resources>

@@ -1,5 +1,12 @@
 # Historique des versions — GB Flash Player (Android)
 
+## Prochaine version (non publiée) — langue anglaise
+- **Interface en anglais** : Paramètres > **Langue** : Auto / Français / English. En Auto, l'appli est en français si
+  l'appareil est en français, sinon en anglais. Le changement s'applique tout de suite (l'écran se recharge).
+- Tous les écrans traduits (accueil, bibliothèque, musique, paramètres, émulateur, fenêtres). Le **journal**
+  (diagnostic) reste en français. Tailles en Ko/Mo (français) ou KB/MB (anglais).
+- Aucun changement de fonctionnement : mêmes actions, mêmes fichiers, mêmes réglages enregistrés.
+
 ## 0.9.5 — décembre 2026 (refonte, suite)
 - **Bibliothèque : 3 affichages** (bouton d'affichage : grille → liste → bande). Grille télé : 6 jeux par ligne,
   2 rangées entières à l'écran. **Bande** (style Switch) : les jaquettes défilent en bas, le jeu choisi est affiché en

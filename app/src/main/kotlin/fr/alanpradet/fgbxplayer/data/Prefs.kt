@@ -1,10 +1,15 @@
 package fr.alanpradet.fgbxplayer.data
 
+import fr.alanpradet.fgbxplayer.i18n.tr
+import fr.alanpradet.fgbxplayer.R
 import android.content.Context
 
-enum class AppTheme(val label: String) {
-    ORANGE("Noir et orange"),
-    BLUE("Blanc et bleu")
+enum class AppTheme(@androidx.annotation.StringRes val labelRes: Int) {
+    ORANGE(R.string.theme_orange),
+    BLUE(R.string.theme_blue);
+
+    /** Nom affiché (traduit). */
+    val label: String get() = tr(labelRes)
 }
 
 /** Préférences de l'application : thème, position des boutons de l'émulateur, réglage manette. */
@@ -20,6 +25,11 @@ class Prefs(ctx: Context) {
     var wallpaper: Int
         get() = sp.getInt("wallpaper", 0)
         set(v) { sp.edit().putInt("wallpaper", v).apply() }
+
+    /** Langue de l'interface : 0 = automatique (langue de l'appareil), 1 = français, 2 = anglais (voir i18n/Lang.kt). */
+    var language: Int
+        get() = sp.getInt("language", 0)
+        set(v) { sp.edit().putInt("language", v).commit() }
 
     /** Manette Bluetooth : inverse les rôles A / B. */
     var swapAB: Boolean

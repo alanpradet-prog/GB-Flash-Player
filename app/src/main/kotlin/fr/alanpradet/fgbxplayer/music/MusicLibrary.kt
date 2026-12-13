@@ -1,5 +1,7 @@
 package fr.alanpradet.fgbxplayer.music
 
+import fr.alanpradet.fgbxplayer.i18n.tr
+import fr.alanpradet.fgbxplayer.R
 import android.content.Context
 import fr.alanpradet.fgbxplayer.data.GameEntry
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +77,7 @@ object MusicLibrary {
             val tracks = (0 until ta.length()).map { i ->
                 val t = ta.getJSONArray(i)
                 val v = t.getInt(0)
-                MusicTrack(i + 1, v, t.getInt(1) == 1, t.getInt(2), names.optString(v.toString(), "Piste %02d".format(i + 1)))
+                MusicTrack(i + 1, v, t.getInt(1) == 1, t.getInt(2), names.optString(v.toString(), tr(R.string.track_default, i + 1)))
             }
             GameMusic(key, o.getBoolean("found"), eng, tracks, o.optBoolean("titlesTried", false))
         } catch (_: Exception) { null }
@@ -138,11 +140,11 @@ object MusicLibrary {
         synchronized(this@MusicLibrary) {
             cancelKey = null
             try {
-                setScan(key, ScanState("Recherche du moteur son…", 0))
+                setScan(key, ScanState(tr(R.string.scan_engine), 0))
                 val bytes = rom.readBytes()
                 val engine = IntArray(8)
                 val r = GbsNative.discover(bytes, engine) { step, total ->
-                    setScan(key, ScanState("Recherche du moteur son…", (step * 30 / maxOf(1, total)).coerceAtMost(30)))
+                    setScan(key, ScanState(tr(R.string.scan_engine), (step * 30 / maxOf(1, total)).coerceAtMost(30)))
                     cancelKey == key
                 }
                 if (r < 0) return@synchronized null
@@ -162,19 +164,19 @@ object MusicLibrary {
                     if (k > 0) {
                         known = true
                         n = GbsNative.listValues(bytes, engine, values.copyOf(k), MEASURE_SECONDS, out) { step, total ->
-                            setScan(key, ScanState("Lecture de la liste des musiques…", 30 + step * 70 / maxOf(1, total)))
+                            setScan(key, ScanState(tr(R.string.scan_list), 30 + step * 70 / maxOf(1, total)))
                             cancelKey == key
                         }
                     }
                 }
                 if (!known) n = GbsNative.listTracks(bytes, engine, MEASURE_SECONDS, out) { step, _ ->
                     // la liste s'arrête d'elle-même après le dernier morceau (souvent bien avant 256)
-                    setScan(key, ScanState("Recherche des morceaux…", 30 + (step * 70 / 128).coerceAtMost(69)))
+                    setScan(key, ScanState(tr(R.string.scan_songs), 30 + (step * 70 / 128).coerceAtMost(69)))
                     cancelKey == key
                 }
                 if (n < 0) return@synchronized null
                 val tracks = (0 until n).map { i ->
-                    MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], "Piste %02d".format(i + 1))
+                    MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], tr(R.string.track_default, i + 1))
                 }
                 // Titres connus d'avance (Pokémon Rouge / Bleu) : pas besoin d'aller les chercher en ligne
                 val builtIn = if (known) Gen1Titles.forValues(tracks.map { it.value }) else null
