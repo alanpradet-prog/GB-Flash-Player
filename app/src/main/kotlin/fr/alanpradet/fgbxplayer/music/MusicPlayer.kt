@@ -121,7 +121,7 @@ object MusicPlayer {
         if (st.current == null) return
         if (thread == null) { _state.value = st.copy(playing = true); startTrack(); return }
         paused = !paused
-        if (!paused) requestFocus()
+        if (!paused) { requestFocus(); appCtx?.let { MusicService.ensure(it) } }
         _state.value = st.copy(playing = !paused)
         synchronized(lock) { lock.notifyAll() }
     }
@@ -193,6 +193,7 @@ object MusicPlayer {
         paused = false
         synchronized(lock) { lock.notifyAll() }
         requestFocus()
+        appCtx?.let { MusicService.ensure(it) }   // lecture en arrière-plan + notification
         val t = Thread({ playLoop(gen, bytes, eng, rt, track, skipSec) }, "gbfp-musique")
         t.priority = Thread.MAX_PRIORITY
         thread = t

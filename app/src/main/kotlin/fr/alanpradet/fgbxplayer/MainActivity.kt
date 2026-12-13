@@ -69,14 +69,9 @@ class MainActivity : ComponentActivity() {
         vm.refreshLibrary()
     }
 
-    override fun onStop() {
-        super.onStop()
-        // [GB Flash Player] Musique : pause quand l'appli passe en arrière-plan (lecture en arrière-plan : plus tard)
-        fr.alanpradet.fgbxplayer.music.MusicPlayer.pause()
-    }
-
     private fun startEmulator(path: String) {
         fr.alanpradet.fgbxplayer.music.MusicPlayer.stop()   // [GB Flash Player] pas de musique pendant le jeu
+        fr.alanpradet.fgbxplayer.music.MusicService.dismiss(this)   // ni de notification de musique
         emuLauncher.launch(
             Intent(this, EmulatorActivity::class.java)
                 .putExtra(EmulatorActivity.EXTRA_ROM, path)

@@ -1,6 +1,12 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Musique en arrière-plan** : la lecture continue quand on quitte l'appli ou qu'on éteint l'écran. Une notification
+  permet de passer au morceau précédent ou suivant, de mettre en pause et de fermer. Les mêmes commandes sont disponibles
+  sur l'écran verrouillé et avec un casque Bluetooth. La musique se met en pause si on débranche le casque. Lancer un jeu
+  coupe la musique et retire la notification.
+- **Version de test installable à côté de l'officielle** : APK « …-test.apk » de la CI, nommé
+  « GB Flash Player (test) ». Ses données (bibliothèque, saves, réglages) sont séparées de celles de la version officielle.
 - **Jukebox** : nouvel onglet Musique (pochettes avec vinyle, accent menthe) et bandeau **Reprendre** pour relancer le dernier morceau là où il s'était arrêté.
 - **Musique DuckTales 2** : les 21 morceaux, avec leurs titres (moteur Make Software lu directement dans le jeu).
 - **Thème GBrewFR** dans Paramètres → Thème. Boutons mauves sur fond bleu nuit et piste en cours en vert menthe.

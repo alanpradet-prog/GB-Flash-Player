@@ -3,6 +3,24 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 13/12/2026 — Musique en arrière-plan (Claude, branche `music-background`)
+- Branche partie de `music` (upstream, commit « Jukebox : onglet renommé… »).
+- `music/MusicService.kt` : service au premier plan de type `mediaPlayback` qui suit `MusicPlayer.state`.
+  - Notification MediaStyle : précédent, lecture/pause, suivant, fermer.
+  - `MediaSession` pour l'écran verrouillé, le casque et la télécommande.
+  - Pause sur `AUDIO_BECOMING_NOISY` (casque débranché).
+  - En pause, le service quitte le premier plan. La notification reste et se balaie pour fermer.
+  - Sans morceau (sortie de l'onglet Jukebox), le service s'arrête.
+- `MusicPlayer` démarre le service quand un morceau commence ou reprend (`MusicService.ensure`).
+- `MainActivity.onStop` ne met plus la musique en pause. Le lancement d'un jeu ferme la notification.
+- Manifeste : permissions `FOREGROUND_SERVICE` et `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. Pas de demande de permission
+  de notification : sur Android 13+, les notifications liées à une MediaSession en sont dispensées.
+- Variante `beta` (`app/build.gradle.kts`) : identifiant `fr.alanpradet.fgbxplayer.beta`, nom « GB Flash Player (test) ».
+  Installable à côté de la version officielle, alors qu'un APK release signé avec une autre clé était refusé.
+  La CI la compile aussi et se lance désormais sur les branches `music*`.
+- Vérifié : compilation Kotlin du service (kotlinc). Aucune compilation Gradle locale (réseau). À tester sur appareil :
+  écran éteint, retour à l'appli par la notification, casque Bluetooth, Android TV (bouton Accueil), Android 14.
+
 ## 13/12/2026 — 0.9.6 : thème GBrewFR
 - Le thème GBrewFR reprend la palette de www.gbrew.fr et garde le logo de GB Flash Player.
 - À la demande du contributeur, remplacement de la bannière par un fond uni bleu nuit (#11111B),

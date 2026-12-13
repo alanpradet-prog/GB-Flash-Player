@@ -230,6 +230,8 @@
     <string name="music_engine_unknown">Its sound engine was not recognized. This happens with some games: the search will be improved.</string>
     <string name="music_no_jingle">No jingle.</string>
     <string name="music_no_track">No track.</string>
+    <string name="music_notif_channel">Music playback</string>
+    <string name="music_notif_close">Close</string>
     <string name="music_none_auto">No music found automatically for this game.</string>
     <string name="music_none_found">No music found</string>
     <string name="music_scan_explain">The app runs the game to find its songs. This is done only once per game (one to a few minutes depending on the game and the device).</string>

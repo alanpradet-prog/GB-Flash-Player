@@ -5,7 +5,7 @@ name: Android
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'music*' ]
     tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
@@ -42,7 +42,7 @@ jobs:
       - name: Compiler l'APK release
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon :app:assembleRelease :app:assembleBeta
 
       - name: Nommer l'APK
         id: apk
@@ -50,11 +50,19 @@ jobs:
           NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | tr ' ' '-')
           cp app/build/outputs/apk/release/app-release.apk "GB-Flash-Player-$NAME.apk"
           echo "file=GB-Flash-Player-$NAME.apk" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/apk/beta/app-beta.apk "GB-Flash-Player-$NAME-test.apk"
+          echo "beta=GB-Flash-Player-$NAME-test.apk" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.apk.outputs.file }}
           path: ${{ steps.apk.outputs.file }}
+
+      # Version de test, installable à côté de la version officielle (autre identifiant, nom « (test) »)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.beta }}
+          path: ${{ steps.apk.outputs.beta }}
 
       - name: Release (étiquettes v*)
         if: startsWith(github.ref, 'refs/tags/v')

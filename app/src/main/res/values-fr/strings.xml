@@ -229,6 +229,8 @@
     <string name="music_engine_unknown">Son moteur son n\'a pas été reconnu. Ça arrive avec certains jeux : la recherche sera améliorée.</string>
     <string name="music_no_jingle">Aucun jingle.</string>
     <string name="music_no_track">Aucune piste.</string>
+    <string name="music_notif_channel">Lecture de musique</string>
+    <string name="music_notif_close">Fermer</string>
     <string name="music_none_auto">Aucune musique trouvée automatiquement pour ce jeu.</string>
     <string name="music_none_found">Pas de musique trouvée</string>
     <string name="music_scan_explain">L\'appli fait tourner le jeu pour trouver ses morceaux. Cela se fait une seule fois par jeu (une à quelques minutes selon le jeu et l\'appareil).</string>
