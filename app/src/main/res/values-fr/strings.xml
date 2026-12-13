@@ -405,4 +405,5 @@
     <string name="jukebox_resume_play">Reprendre la lecture</string>
     <string name="jukebox_all">Toutes les bandes-son</string>
     <string name="jukebox_search">Rechercher une bande-son</string>
+    <string name="tab_jukebox">Jukebox</string>
 </resources>

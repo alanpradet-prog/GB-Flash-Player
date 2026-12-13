@@ -369,4 +369,9 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   colonnes) et « N ♪ » en menthe ; focus télé : contour blanc + lueur menthe ; onglet Musique en menthe dans la barre.
   La jaquette réelle du jeu remplace le dégradé de la maquette (le dégradé n'est que l'image d'attente). Liste et
   bande gardées (bouton d'affichage). Maquette : titre « Jukebox ». Textes fr/en.
+- 13/12 12 h 00 (retours d'Alan) : onglet renommé **Jukebox** dans la barre du bas. Bandeau Reprendre : **jaquette
+  du jeu** à la place du disque ; le bouton lecture **joue directement** depuis le Jukebox (sans ouvrir la page du
+  jeu), à la position gardée, puis devient pause ; le bandeau suit le morceau en cours. Toucher le bandeau ouvre la
+  bande-son. Musique coupée en quittant l'onglet Jukebox. **Téléphone en paysage** : l'en-tête (titre, Reprendre,
+  filtres) défile avec les pochettes au lieu de rester fixe (il ne restait qu'une rangée visible) ; télé inchangée.
 

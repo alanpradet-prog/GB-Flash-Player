@@ -406,4 +406,5 @@
     <string name="jukebox_resume_play">Resume playback</string>
     <string name="jukebox_all">All soundtracks</string>
     <string name="jukebox_search">Search for a soundtrack</string>
+    <string name="tab_jukebox">Jukebox</string>
 </resources>
