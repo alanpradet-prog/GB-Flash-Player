@@ -383,6 +383,15 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
             )
         },
         bottomBar = {
+          Column {
+            // Barre de musique sur tous les onglets dès qu'un morceau est chargé (lecture en arrière-plan), sauf dans
+            // la page du jeu en cours, qui a déjà la sienne
+            val player by fr.alanpradet.fgbxplayer.music.MusicPlayer.state.collectAsStateWithLifecycle()
+            val playingRom = player.rom?.absolutePath
+            if (player.current != null && !(tab == Tab.MUSIC && musicOpen != null && musicOpen == playingRom)) {
+                MiniPlayer(player, s.games.firstOrNull { it.rom.absolutePath == playingRom }, landscape, Modifier,
+                    onOpen = { musicOpen = playingRom; tab = Tab.MUSIC })
+            }
             // [GB Flash Player] Refonte V1 (0.9.4) : barre « verre » flottante à 4 onglets.
             // Téléphone portrait : icône + texte ; télé : plus fine, icône + texte côte à côte ; téléphone paysage : icônes seules.
             val barShape = RoundedCornerShape(barHeight / 4)
@@ -448,6 +457,7 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
                     }
                 }
             }
+          }
         }
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
@@ -1843,7 +1853,10 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
 
 /** Mini lecteur au-dessus de la barre du bas (maquette téléphone : 64 de haut ; télé : 54, avec plus de commandes). */
 @Composable
-private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: GameEntry?, landscape: Boolean, modifier: Modifier) {
+private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: GameEntry?, landscape: Boolean, modifier: Modifier,
+                       onOpen: (() -> Unit)? = null) {
+    // Barre affichée hors de la page du jeu : la jaquette et le titre ouvrent la bande-son en cours
+    val openable = if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier
     val MP = fr.alanpradet.fgbxplayer.music.MusicPlayer
     val ctx = LocalContext.current
     val showOutput = remember { fr.alanpradet.fgbxplayer.music.AudioOutput.available(ctx) }
@@ -1880,9 +1893,9 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
                 .background(glassColor(), shape).border(glassBorder(), shape).padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(5.dp))) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(5.dp)).then(openable)) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
             // Hauteurs de ligne fixées : par défaut (24) les 2 lignes ne tenaient pas dans les 40 de haut (titre du jeu rogné)
-            Column(Modifier.width(170.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.width(170.dp).then(openable), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(t.name, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(p.gameTitle, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -1914,8 +1927,8 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
                 .background(glassColor(), shape).border(glassBorder(), shape).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(6.dp))) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(6.dp)).then(openable)) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
+            Column(Modifier.weight(1f).then(openable), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(t.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 progressBar(Modifier.fillMaxWidth())
             }

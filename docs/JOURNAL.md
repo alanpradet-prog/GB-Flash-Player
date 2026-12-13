@@ -41,6 +41,9 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   `MusicPlayer.status` reste écrit en français. Il n'est traduit qu'à l'affichage, par remplacement de quelques mots.
 - `MusicScreen` ne coupe plus la musique quand on quitte l'onglet (suppression du `DisposableEffect` → `stop`), à la
   demande de Smalink. Seuls le lancement d'un jeu ou « Fermer » dans la notification l'arrêtent.
+- `MiniPlayer` aussi dans le `bottomBar` du Scaffold, au-dessus des onglets, quel que soit l'onglet. Il est masqué
+  quand la page du jeu en cours est ouverte, puisqu'elle a déjà le sien. Nouveau paramètre `onOpen` : la jaquette et le
+  titre ouvrent la bande-son. Cela a du sens maintenant que la lecture continue en arrière-plan.
 - Vérifié : compilation Kotlin du service (kotlinc). Aucune compilation Gradle locale (réseau). À tester sur appareil :
   écran éteint, retour à l'appli par la notification, casque Bluetooth, Android TV (bouton Accueil), Android 14.
 
