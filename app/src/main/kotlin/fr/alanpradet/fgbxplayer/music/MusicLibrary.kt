@@ -169,7 +169,12 @@ object MusicLibrary {
                 if (cancelKey == key) return@synchronized null
                 if (ded != null) return@synchronized saveRoute(ctx, key, ded)
                 if (gba) return@synchronized scanGba(ctx, key, bytes)   // GBA du commerce : agbplay (le même chez Smalink)
-                // moteurs de Smalink forcés : sa recherche SameBoy directement, sans nos moteurs
+                // moteurs de Smalink forcés, ou moteur son pour lequel sa recherche SameBoy fait mieux que la nôtre
+                // (vérifié par Smalink : DuckTales 2 / Make Software) : sa recherche d'abord
+                val smalinkFirst = choice == EngineChoice.AUTO &&
+                    (try { MusicDb.lookup(ctx, rom)?.engine } catch (_: Exception) { null }) in SMALINK_FIRST
+                if (smalinkFirst) lastResort(ctx, key, bytes)?.let { return@synchronized it }
+                if (cancelKey == key) return@synchronized null
                 if (choice == EngineChoice.SMALINK) {
                     lastResort(ctx, key, bytes)?.let { return@synchronized it }
                     if (cancelKey == key) return@synchronized null
@@ -185,7 +190,7 @@ object MusicLibrary {
                 if (r < 0) return@synchronized null
                 if (r == 0) {
                     // 3) dernier recours : recherche générique SameBoy de Smalink
-                    if (choice == EngineChoice.AUTO) lastResort(ctx, key, bytes)?.let { return@synchronized it }
+                    if (choice == EngineChoice.AUTO && !smalinkFirst) lastResort(ctx, key, bytes)?.let { return@synchronized it }
                     val m = GameMusic(key, false, engine, emptyList())
                     save(ctx, m, JSONObject())
                     return@synchronized m
@@ -220,7 +225,7 @@ object MusicLibrary {
                     cancelKey == key
                 }
                 if (n < 0) return@synchronized null
-                if (n == 0 && choice == EngineChoice.AUTO) lastResort(ctx, key, bytes)?.let { return@synchronized it }
+                if (n == 0 && choice == EngineChoice.AUTO && !smalinkFirst) lastResort(ctx, key, bytes)?.let { return@synchronized it }
                 val tracks = (0 until n).map { i ->
                     MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], tr(R.string.track_default, i + 1))
                 }
@@ -244,6 +249,9 @@ object MusicLibrary {
             }
         }
     }
+
+    /** Moteurs son (base GB2MID) pour lesquels la recherche SameBoy de Smalink passe avant la nôtre. */
+    private val SMALINK_FIRST = setOf("Make_Software")
 
     private fun choicePrefs(ctx: Context) = ctx.getSharedPreferences("musique_moteur", Context.MODE_PRIVATE)
 

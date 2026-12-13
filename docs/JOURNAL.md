@@ -333,3 +333,6 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   function: null », bogue de l'analyseur Kotlin de lint, pas du code) → `lint { checkReleaseBuilds = false ;
   abortOnError = false }`. Correction aussi d'une erreur de mon dernier envoi (enum utilisé comme valeur dans la
   fenêtre Réinitialiser).
+- 13/12 9 h 20 : retour de Smalink — notre moteur gâche DuckTales 2 (Make Software). En Automatique, les moteurs son
+  de la liste SMALINK_FIRST (base GB2MID ; pour l'instant Make_Software) passent d'abord par sa recherche SameBoy,
+  puis par la nôtre si elle ne trouve rien. Liste à compléter avec ses retours.
