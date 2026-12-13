@@ -509,4 +509,12 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   **Maquettes** (règle des 3 formats) ajoutées au canevas, en attente de validation : Bibliothèque V3 « jaquettes
   seules » (télé, paysage, portrait + variante télé « carte gardée »), barre de musique de la PR #3 (3 formats),
   Diagnostic en portrait.
+- 13/12 12 h 00 : maquettes validées (« c'est bon »). **Bibliothèque V3** : la grille n'affiche plus que les
+  jaquettes (télé 6 par ligne, paysage 7, portrait 3), OK / toucher ouvre la fiche (comme la bande), retour = la
+  sélection revient sur le jeu ; même espace au-dessus et au-dessous des filtres ; portrait : titre 22 + « N jeux »,
+  loupe qui ouvre le champ, boutons 44 (le « + » Importer est gardé, absent de la maquette mais indispensable).
+  `GameCard` supprimée (plus utilisée ; « Personnaliser » reste dans la liste). **Fondu** haut/bas sur la liste et la
+  grille de la Bibliothèque. **Jukebox** : plus de titre ni de nombre sous les pochettes (juste la pochette), ce qui
+  supprime aussi le glissement en descendant d'une rangée. **Diagnostic** en portrait selon la maquette
+  (lignes, 4 canaux égaux, moteur pleine largeur, 3 boutons égaux, note « toujours en français »).
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
@@ -1440,11 +1441,7 @@ private fun JukeboxSleeve(g: GameEntry, title: String, info: String, tv: Boolean
                     )
                 }
             }
-            Row(Modifier.width(cover), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f))
-                Text(info, fontSize = 11.sp, color = Mint, maxLines = 1)
-            }
+            // (plus de titre ni de nombre sous la pochette : le nom est sur la jaquette, comme dans la Bibliothèque)
         }
     }
 }
@@ -1509,6 +1506,104 @@ private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?,
     val export = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
     ) { uri -> if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } } catch (_: Exception) {} }
+    val doCopy = {
+        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("GB Flash Player diagnostic", text))
+    }
+    val doShare = {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_SUBJECT, "GB Flash Player — diagnostic musique ($title)")
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        try { ctx.startActivity(android.content.Intent.createChooser(send, tr(R.string.common_share))) } catch (_: Exception) {}
+    }
+    val doExport = {
+        val safe = title.replace(Regex("[^A-Za-z0-9 ._-]"), "").trim().ifBlank { "jeu" }
+        try { export.launch("Diagnostic musique - $safe.txt") } catch (_: Exception) {}
+    }
+    val portrait = androidx.compose.ui.platform.LocalConfiguration.current.orientation !=
+        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    if (portrait) {
+        // Téléphone portrait (maquette « Diagnostic_V2 ») : infos en lignes, 4 canaux égaux, moteur pleine largeur,
+        // Copier / Partager / Exporter de même largeur en bas
+        androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            val shape = RoundedCornerShape(20.dp)
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 24.dp).clip(shape)
+                    .background(Color(0xF51C1A26)).border(1.dp, Color.White.copy(alpha = 0.1f), shape)
+                    .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(IconDiag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                    Text(tr(R.string.diag_title), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.06f)).clickable(onClick = onClose),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Close, contentDescription = tr(R.string.common_close), tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp))
+                    }
+                }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // lignes « Libellé : valeur » du diagnostic (la 1re = version de l'appli)
+                    val lines = shownText.lines().filter { it.isNotBlank() }
+                    val cs = RoundedCornerShape(12.dp)
+                    Column(Modifier.fillMaxWidth().clip(cs).background(glassColor()).border(glassBorder(), cs).padding(horizontal = 14.dp, vertical = 2.dp)) {
+                        lines.forEachIndexed { i, l ->
+                            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.07f)))
+                            val k = l.indexOf(" : ")
+                            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                if (k > 0) {
+                                    Text(l.substring(0, k), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(108.dp))
+                                    Text(l.substring(k + 3), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                } else Text(l, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(tr(R.string.diag_channels), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (gba) Text(tr(R.string.diag_channels_gba), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(R.string.diag_ch1, R.string.diag_ch2, R.string.diag_ch3, R.string.diag_ch4).forEachIndexed { i, label ->
+                                val on = (mask shr i) and 1 == 0
+                                val bs = RoundedCornerShape(10.dp)
+                                val acc = MaterialTheme.colorScheme.primary
+                                Column(
+                                    Modifier.weight(1f).height(44.dp).tvFocusGlow(bs).clip(bs)
+                                        .background(if (on) acc.copy(alpha = 0.16f) else glassColor())
+                                        .border(1.dp, if (on) acc else Color.White.copy(alpha = 0.12f), bs)
+                                        .clickable { MP.muted.value = mask xor (1 shl i) },
+                                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text("${i + 1}", fontFamily = PixelFont, fontSize = 10.sp, lineHeight = 12.sp, color = if (on) acc else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(tr(label), fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold,
+                                        color = if (on) acc else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                    val bs = RoundedCornerShape(10.dp)
+                    Row(Modifier.fillMaxWidth().height(46.dp).tvFocusGlow(bs).clip(bs).background(glassColor()).border(glassBorder(), bs)
+                        .clickable(onClick = onReset), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.diag_engine_button), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(tr(R.string.common_copy) to doCopy, tr(R.string.common_share) to doShare, tr(R.string.common_export) to doExport).forEach { (l, f) ->
+                        val bs = RoundedCornerShape(10.dp)
+                        Box(Modifier.weight(1f).height(46.dp).tvFocusGlow(bs).clip(bs).background(glassColor()).border(glassBorder(), bs)
+                            .clickable { f() }, contentAlignment = Alignment.Center) {
+                            Text(l, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
+                    }
+                }
+                Text(tr(R.string.diag_fr_note), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(tr(R.string.diag_title)) },
@@ -3095,6 +3190,7 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
     // Refonte V1 (maquette) : recherche + filtres par console ; mêmes fonctions qu'avant (Importer, grille / liste)
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("Tous") }
+    var libSearching by rememberSaveable { mutableStateOf(false) }
     // Noms affichés calculés EN ARRIÈRE-PLAN (lecture de la base : sinon l'écran se fige)
     val names by produceState(initialValue = emptyMap<String, String>(), games) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -3132,7 +3228,7 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
     }
     val squareButton: @Composable (Modifier, ImageVector?, String, String?, () -> Unit) -> Unit = { mod, icon, desc, label, onClick ->
         val shape = RoundedCornerShape(6.dp)
-        val size = if (isLandscape) 38.dp else 40.dp
+        val size = if (isLandscape) 38.dp else 44.dp
         Box(
             mod.size(size).tvFocusGlow(6.dp).clip(shape).background(glassColor()).border(glassBorder(), shape)
                 .clickable(onClick = onClick),
@@ -3215,6 +3311,9 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
         )
     ) {
         val landscape = isLandscape
+        val tvLib = remember { fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctx) }
+        // maquette V3 : même espace au-dessus et au-dessous des filtres (télé 18, téléphone paysage 10, portrait 14)
+        val libGap = if (!landscape) 14.dp else if (tvLib) 18.dp else 10.dp
         if (landscape) {
             // Paysage / télé (maquette) : titre 20, « N jeux » 10, recherche, affichage ; filtres en dessous ; écarts 10
             Row(
@@ -3227,20 +3326,24 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                 searchField(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { viewButton(); importButton() }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(libGap))
             Row(Modifier.haloRoom().horizontalScroll(rememberScrollState()).padding(16.dp)) { filters() }
         } else {
-            // Téléphone (maquette) : « N jeux » 10 au-dessus du titre 26 ; recherche 44 ; filtres 32 ; écarts 14
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary)
-                    Text(tr(R.string.tab_library), fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
+            // Téléphone (maquette V3) : titre 22 et « N jeux » dessous ; loupe 44 (ouvre le champ), affichage, « + » ;
+            // filtres ; écarts 14
+            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr(R.string.tab_library), fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.primary)
                 }
+                squareButton(Modifier, IconSearch, tr(R.string.search_game), null) { libSearching = !libSearching || query.isNotEmpty(); if (!libSearching) query = "" }
                 viewButton()
                 importButton()
             }
-            Spacer(Modifier.height(14.dp))
-            searchField(Modifier.fillMaxWidth())
+            if (libSearching || query.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                SearchBox(query, { query = it }, false, Modifier.fillMaxWidth(), autoEdit = query.isEmpty())
+            }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.haloRoom().horizontalScroll(rememberScrollState()).padding(16.dp)) { filters() }
         }
@@ -3252,10 +3355,12 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
         } else if (shown.isEmpty()) {
             Text(tr(R.string.search_no_match), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (listMode) {
+            val libList = androidx.compose.foundation.lazy.rememberLazyListState()
             androidx.compose.foundation.lazy.LazyColumn(
+                state = libList,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (landscape) 10.dp else 14.dp, bottom = 8.dp),
-                modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = libGap, bottom = 8.dp),
+                modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp).softEdges(libList.canScrollBackward, libList.canScrollForward)
             ) {
                 items(shown.size, key = { shown[it].name }) { i ->
                     val g = shown[i]
@@ -3272,34 +3377,36 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                 }
             }
         } else {
-            // Grille scrollable de cartes (jaquette + infos)
+            // Maquette « Bibliothèque V3 » : plus que les jaquettes ; OK / toucher ouvre la fiche du jeu (comme la bande).
+            // Télé 6 par ligne (écart 18), téléphone paysage 7 (écart 12), portrait 3 (écart 12).
+            val wLib = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+            val libGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            val gridFocus = remember { FocusRequester() }
+            val back = shown.indexOfFirst { it.name == lastSheet }
+            LaunchedEffect(lastSheet) {
+                if (back >= 0) {
+                    libGrid.scrollToItem(back)
+                    kotlinx.coroutines.delay(80)
+                    try { gridFocus.requestFocus() } catch (_: Exception) {}
+                    lastSheet = null
+                }
+            }
             LazyVerticalGrid(
-                // Écrans larges : 5 colonnes ; écrans « atypiques » (Retroid, quasi carrés, petits) :
-                // colonnes adaptatives pour que les fiches restent lisibles.
-                // Maquette : 5 colonnes en paysage, 2 au téléphone ; écart 10
-                // Maquette « 2 rangées complètes » (télé) : 6 vignettes, écart 14 ; téléphone : 2 colonnes, écart 10
-                columns = if (landscape) {
-                    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 760) GridCells.Fixed(6)
-                    else GridCells.Adaptive(minSize = 120.dp)
-                } else if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) GridCells.Fixed(2)
-                else GridCells.Adaptive(minSize = 170.dp),
-                verticalArrangement = Arrangement.spacedBy(if (landscape) 14.dp else 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (landscape) 14.dp else 10.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (landscape) 10.dp else 14.dp, bottom = 8.dp),
-                modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp)
+                state = libGrid,
+                columns = if (landscape) { if (tvLib) GridCells.Fixed(6) else GridCells.Fixed(7) }
+                    else if (wLib < 600) GridCells.Fixed(3) else GridCells.Adaptive(minSize = 130.dp),
+                verticalArrangement = Arrangement.spacedBy(if (tvLib) 18.dp else 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (tvLib) 18.dp else 12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = libGap, bottom = 8.dp),
+                modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp).softEdges(libGrid.canScrollBackward, libGrid.canScrollForward)
             ) {
-                items(shown, key = { it.name }) { g ->
-                    GameCard(
-                        entry = g,
-                        compact = landscape,
-                        onPlay = { onPlay(g.rom) },
-                        onExportRom = { pendingExport = g.rom; exporter.launch(g.rom.name) },
-                        onShareRom = { vm.share(g.rom) },
-                        onOpenSaves = { savesFor = g.name },
-                        onDelete = { toDelete = g },
-                        favorite = g.name in favorites,
-                        onToggleFavorite = { toggleFavorite(g.name) }
-                    )
+                items(shown.size, key = { shown[it].name }) { i ->
+                    val g = shown[i]
+                    val shape = RoundedCornerShape(8.dp)
+                    Box(
+                        Modifier.aspectRatio(1f).then(if (i == back) Modifier.focusRequester(gridFocus) else Modifier)
+                            .tvFocusGlow(shape).clip(shape).clickable { sheetFor = g.name }
+                    ) { GameCoverBox(g, rememberGameTitle(g), Modifier.fillMaxSize()) }
                 }
             }
         }
@@ -3497,218 +3604,6 @@ private fun SavesDialog(
                 TextButton(onClick = { vm.deleteSave(entry, slot.name); deleting = null; tick++ }) { Text(tr(R.string.common_delete)) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(tr(R.string.common_cancel)) } }
-        )
-    }
-}
-
-@Composable
-private fun GameCard(
-    entry: GameEntry,
-    compact: Boolean,
-    onPlay: () -> Unit,
-    onExportRom: () -> Unit,
-    onShareRom: () -> Unit,
-    onOpenSaves: () -> Unit,
-    onDelete: () -> Unit,
-    favorite: Boolean? = null,
-    onToggleFavorite: () -> Unit = {},
-) {
-    val ctx = LocalContext.current
-    val sha1 = remember(entry.rom.absolutePath) { BoxArt.headerSha1(entry.rom).orEmpty() }
-    val isGba = entry.rom.extension.equals("gba", true)
-    val dbEntry = remember(sha1) {
-        if (sha1.isBlank()) null else BoxArt.lookupBySha1(ctx, sha1, isGba)
-    }
-    var customTick by remember { mutableStateOf(0) }
-    val custom = remember(sha1, customTick) {
-        if (sha1.isBlank()) null else CustomMeta.get(ctx, sha1)
-    }
-    var cover by remember(entry.rom.absolutePath, customTick) {
-        mutableStateOf(
-            CustomMeta.imageFile(ctx, sha1)
-                ?: BoxArt.cachedPath(ctx, entry.rom)
-        )
-    }
-    val title = remember(sha1, customTick, dbEntry) {
-        custom?.name?.takeIf { it.isNotBlank() }
-            ?: dbEntry?.displayName?.takeIf { it.isNotBlank() }
-            ?: BoxArt.displayName(ctx, entry.rom, entry.name)
-    }
-    val unofficial = dbEntry == null && sha1.isNotBlank()
-    var showEdit by remember { mutableStateOf(false) }
-    var editName by remember { mutableStateOf("") }
-    var editRegion by remember { mutableStateOf("") }
-    val pickImage = rememberCoverPicker { uri ->
-        if (sha1.isNotBlank()) {
-            if (CustomMeta.setImage(ctx, sha1, uri) == null)
-                Toast.makeText(ctx, tr(R.string.image_unreadable), Toast.LENGTH_LONG).show()
-            customTick++
-        }
-    }
-    LaunchedEffect(entry.rom.absolutePath, customTick) {
-        if (cover == null && custom?.imageFile == null) {
-            cover = BoxArt.getOrFetch(ctx, entry.rom)
-        }
-    }
-
-    // ── Navigation TV « bloc par bloc » ──
-    // Les flèches passent de jeu en jeu (la carte entière est sélectionnée). OK entre dans la carte :
-    // les flèches circulent alors entre jaquette, nom, Jouer et corbeille. Retour ressort au niveau carte.
-    // Sur téléphone / tactile : comportement inchangé (tous les éléments directement accessibles).
-    val tv = remember { fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctx) }
-    var entered by remember { mutableStateOf(!tv) }
-    val cardFocus = remember { FocusRequester() }
-    val firstInner = remember { FocusRequester() }
-    // Les éléments internes ne sont sélectionnables que « dans » la carte (lu au moment du déplacement)
-    val inner = Modifier.focusProperties { canFocus = entered }
-    val cardNav = if (!tv) Modifier else Modifier
-        .onFocusChanged { if (!it.hasFocus) entered = false }   // sortie de la carte (vers un autre jeu)
-        .onPreviewKeyEvent { e ->
-            when {
-                !entered && e.key in listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter) -> {
-                    if (e.type == KeyEventType.KeyUp) {
-                        entered = true
-                        try { firstInner.requestFocus() } catch (_: Exception) { entered = false }
-                    }
-                    true
-                }
-                entered && e.key == Key.Back -> {
-                    if (e.type == KeyEventType.KeyUp) {
-                        entered = false
-                        try { cardFocus.requestFocus() } catch (_: Exception) {}
-                    }
-                    true   // Retour ne quitte pas l'écran : il ressort seulement de la carte
-                }
-                else -> false
-            }
-        }
-        .tvFocusGlow(RoundedCornerShape(if (compact) 4.dp else 4.5.dp))
-        .focusRequester(cardFocus)
-        .focusProperties { canFocus = !entered }
-        .focusable()
-
-    // Vignette = maquette « Bibliothèque … — jaquettes carrées » validée, À LA LETTRE.
-    // Encart CARRÉ (la jaquette le remplit exactement), badge console en haut à gauche, rien d'autre sur l'image.
-    // Sous l'image : titre (2 lignes) + bouton rond ▶ orange + ⋮ à côté.
-    // Téléphone : rayon 18, marge 10, écart 8, titre 13, ▶ 30, image rayon 12.
-    // Paysage / télé : rayon 16, marge 8, écart 6, titre 12, ▶ 26, image rayon 10.
-    var menu by remember { mutableStateOf(false) }
-    val cardShape = RoundedCornerShape(if (compact) 8.dp else 9.dp)
-    val coverShape = RoundedCornerShape(if (compact) 5.dp else 6.dp)
-    val playSize = if (compact) 24.dp else 30.dp
-    Column(
-        // Pas de .clip() : il coupait le halo des boutons
-        Modifier.fillMaxWidth().then(cardNav).background(glassColor(), cardShape).border(glassBorder(), cardShape)
-            .padding(if (compact) 8.dp else 10.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .then(inner)
-                .tvFocusGlow(coverShape)
-                .clip(coverShape)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-                .clickable(onClick = onPlay),
-            contentAlignment = Alignment.Center
-        ) {
-            val file = cover
-            if (file != null) {
-                AsyncImage(
-                    model = ImageRequest.Builder(ctx).data(file).crossfade(true).build(),
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                NoCoverArt(title, Modifier.fillMaxSize(), gba = isGba)
-            }
-            ConsoleBadge(entry.rom.extension, Modifier.align(Alignment.TopStart).padding(if (compact) 6.dp else 8.dp))
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                title,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = if (compact) 12.sp else 13.sp,
-                lineHeight = if (compact) 15.sp else 16.sp,
-                maxLines = 2,
-                minLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Box(
-                Modifier.size(playSize).focusRequester(firstInner).then(inner).tvFocusGlow(CircleShape).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary).clickable(onClick = onPlay),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = tr(R.string.common_play), tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(playSize / 2 + 2.dp))
-            }
-            Box {
-                Box(
-                    Modifier.width(20.dp).height(playSize).then(inner).tvFocusGlow(4.dp).clip(RoundedCornerShape(4.dp))
-                        .clickable { menu = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(IconMore, contentDescription = tr(R.string.more_options), tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp))
-                }
-                GameMenu(
-                    expanded = menu, onDismiss = { menu = false }, unofficial = unofficial,
-                    onOpenSaves = onOpenSaves, onExportRom = onExportRom, onShareRom = onShareRom,
-                    onCustomize = {
-                        editName = title
-                        editRegion = custom?.region.orEmpty()
-                        showEdit = true
-                    },
-                    onDelete = onDelete,
-                    favorite = favorite, onToggleFavorite = onToggleFavorite
-                )
-            }
-        }
-    }
-    if (showEdit && sha1.isNotBlank()) {
-        AlertDialog(
-            onDismissRequest = { showEdit = false },
-            title = { Text(tr(R.string.customize_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        tr(R.string.customize_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedTextField(
-                        value = editName,
-                        onValueChange = { editName = it },
-                        singleLine = true,
-                        label = { Text(tr(R.string.display_name)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = editRegion,
-                        onValueChange = { editRegion = it },
-                        singleLine = true,
-                        label = { Text(tr(R.string.region)) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedButton(
-                        onClick = { pickImage() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(tr(R.string.choose_cover)) }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    CustomMeta.setNameAndRegion(ctx, sha1, editName, editRegion)
-                    customTick++
-                    showEdit = false
-                }) { Text(tr(R.string.common_save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEdit = false }) { Text(tr(R.string.common_cancel)) }
-            }
         )
     }
 }

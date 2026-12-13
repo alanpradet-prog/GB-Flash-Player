@@ -431,4 +431,5 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="romdir_type_title">Chemin du dossier</string>
     <string name="romdir_type_text">Pas de sélecteur de dossiers sur cet appareil : tape le chemin du dossier (par exemple /storage/emulated/0/RetroArch/roms).</string>
     <string name="common_ok">OK</string>
+    <string name="diag_fr_note">Copie, partage et export toujours en français</string>
 </resources>

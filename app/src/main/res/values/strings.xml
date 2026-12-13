@@ -432,4 +432,5 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="romdir_type_title">Folder path</string>
     <string name="romdir_type_text">No folder picker on this device: type the folder path (for example /storage/emulated/0/RetroArch/roms).</string>
     <string name="common_ok">OK</string>
+    <string name="diag_fr_note">Copy, share and export are always in French</string>
 </resources>
