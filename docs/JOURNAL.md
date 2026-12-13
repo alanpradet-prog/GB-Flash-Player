@@ -11,6 +11,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   - Pause sur `AUDIO_BECOMING_NOISY` (casque débranché).
   - En pause, le service quitte le premier plan. La notification reste et se balaie pour fermer.
   - Sans morceau (sortie de l'onglet Jukebox), le service s'arrête.
+- Petite icône de la notification : le logo Game Boy en silhouette (`ic_notif_music.xml`).
 - Jaquette dans la notification (`setLargeIcon`) et la MediaSession (`ALBUM_ART`). Ordre de recherche :
   1. image personnalisée (`CustomMeta`) ;
   2. cache Libretro ;
