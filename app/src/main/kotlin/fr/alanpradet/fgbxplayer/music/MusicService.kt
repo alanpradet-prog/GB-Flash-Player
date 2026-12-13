@@ -4,7 +4,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -15,14 +14,19 @@ import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.media.MediaMetadata
+import android.media.MediaDescription
+import android.media.browse.MediaBrowser
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Bundle
 import android.os.IBinder
+import android.service.media.MediaBrowserService
 import fr.alanpradet.fgbxplayer.MainActivity
 import fr.alanpradet.fgbxplayer.R
 import fr.alanpradet.fgbxplayer.data.BoxArt
 import fr.alanpradet.fgbxplayer.data.CustomMeta
+import fr.alanpradet.fgbxplayer.data.Library
 import fr.alanpradet.fgbxplayer.i18n.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,8 +47,12 @@ import java.io.File
  *
  * Le service ne fait que suivre [MusicPlayer.state] : c'est toujours MusicPlayer qui joue. En lecture, il est au
  * premier plan ; en pause, la notification reste (on peut la balayer) ; sans morceau, il s'arrête.
+ *
+ * Android Auto : c'est aussi un MediaBrowserService. La voiture affiche la liste des jeux dont la bande-son est déjà
+ * trouvée (pochettes), puis leurs morceaux ; elle ne peut pas afficher l'écran Jukebox lui-même (règle d'Android Auto).
+ * Les commandes (volant, carte de musique à côté de Waze…) passent par la même MediaSession que la notification.
  */
-class MusicService : Service() {
+class MusicService : MediaBrowserService() {
 
     companion object {
         private const val CHANNEL = "musique"
@@ -78,6 +86,7 @@ class MusicService : Service() {
     private lateinit var session: MediaSession
     private var job: Job? = null
     private var foreground = false
+    private var hadTrack = false
     private var noisyRegistered = false
 
     /** Casque débranché / Bluetooth coupé : pause, comme toute appli de musique. */
@@ -87,26 +96,169 @@ class MusicService : Service() {
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    // Android Auto (et les commandes multimédia du système) se connectent par onBind ; le reste de l'appli démarre
+    // le service avec startForegroundService (ensure)
+    override fun onBind(intent: Intent?): IBinder? =
+        if (intent?.action == SERVICE_INTERFACE) super.onBind(intent) else null
 
     override fun onCreate() {
         super.onCreate()
-        running = true
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, tr(R.string.music_notif_channel), NotificationManager.IMPORTANCE_LOW)
             .apply { setShowBadge(false) })
         session = MediaSession(this, "GB Flash Player").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { if (!MusicPlayer.state.value.playing) MusicPlayer.toggle() }
+                override fun onPlay() {
+                    observe()
+                    // rien de chargé (ex. démarrage dans la voiture) : reprend le dernier morceau écouté
+                    if (MusicPlayer.state.value.current == null) playResume()
+                    else if (!MusicPlayer.state.value.playing) MusicPlayer.toggle()
+                }
                 override fun onPause() = MusicPlayer.pause()
                 override fun onSkipToNext() = MusicPlayer.next()
                 override fun onSkipToPrevious() = MusicPlayer.previous()
                 override fun onStop() = MusicPlayer.stop(keepQueue = true)
+                override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) {
+                    observe()
+                    if (mediaId != null) playFromId(mediaId)
+                }
+                override fun onPlayFromSearch(query: String?, extras: Bundle?) {
+                    observe()
+                    playFromSearch(query.orEmpty())
+                }
             })
             setSessionActivity(openAppIntent())
+            // État de départ : la voiture sait qu'on peut lancer un morceau
+            setPlaybackState(PlaybackState.Builder().setActions(BASE_ACTIONS).setState(PlaybackState.STATE_NONE, 0, 0f).build())
             isActive = true
         }
+        sessionToken = session.sessionToken
     }
+
+    // ================================================================== Android Auto : navigation
+    private val ROOT = "racine"
+    private val GAME = "jeu:"
+    private val TRACK = "piste:"
+    private val BASE_ACTIONS = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP or
+            PlaybackState.ACTION_PLAY_FROM_MEDIA_ID or PlaybackState.ACTION_PLAY_FROM_SEARCH
+
+    /** Applis autorisées à parcourir la bibliothèque : l'appli, Android Auto, l'interface système, l'assistant. */
+    private val trusted = setOf(
+        "com.google.android.projection.gearhead", "com.google.android.carassistant", "com.android.systemui",
+        "com.google.android.googlequicksearchbox", "com.google.android.apps.automotive.media",
+    )
+
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot? {
+        if (clientPackageName != packageName && clientPackageName !in trusted) return BrowserRoot("vide", null)
+        // Android Auto : jeux en grille (pochettes), morceaux en liste
+        val extras = Bundle().apply {
+            putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true)
+            putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 2)
+            putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1)
+        }
+        return BrowserRoot(ROOT, extras)
+    }
+
+    override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowser.MediaItem>>) {
+        result.detach()
+        Thread({
+            val items = try {
+                when {
+                    parentId == ROOT -> gameItems()
+                    parentId.startsWith(GAME) -> trackItems(File(parentId.removePrefix(GAME)))
+                    else -> mutableListOf()
+                }
+            } catch (_: Exception) { mutableListOf() }
+            result.sendResult(items)
+        }, "gbfp-auto").start()
+    }
+
+    /** Un jeu dont la bande-son est déjà trouvée (la recherche, trop longue, ne se lance pas depuis la voiture). */
+    private data class Found(val rom: File, val title: String, val key: String, val music: GameMusic) {
+        /** Les musiques d'abord (comme l'onglet « Musiques » du Jukebox), sinon tout. */
+        val queue: List<MusicTrack> get() = music.tracks.filter { !it.jingle }.ifEmpty { music.tracks }
+    }
+
+    private fun found(rom: File): Found? {
+        if (!rom.isFile) return null
+        val key = MusicLibrary.keyCached(rom)
+        val m = MusicLibrary.load(this, key) ?: return null
+        if (!m.found || m.tracks.isEmpty()) return null
+        return Found(rom, BoxArt.displayName(this, rom, rom.nameWithoutExtension), key, m)
+    }
+
+    private fun foundGames(): List<Found> = Library(this).list()
+        .filter { MusicLibrary.supported(it) }
+        .mapNotNull { try { found(it.rom) } catch (_: Exception) { null } }
+        .sortedBy { it.title.lowercase() }
+
+    private fun gameItems(): MutableList<MediaBrowser.MediaItem> = foundGames().map { g ->
+        val d = MediaDescription.Builder()
+            .setMediaId(GAME + g.rom.absolutePath)
+            .setTitle(g.title)
+            .setSubtitle(tr(R.string.music_tracks_count, g.queue.size))
+            .apply { coverOf(g.rom, 256)?.let { setIconBitmap(it) } }
+            .build()
+        MediaBrowser.MediaItem(d, MediaBrowser.MediaItem.FLAG_BROWSABLE)
+    }.toMutableList()
+
+    private fun trackItems(rom: File): MutableList<MediaBrowser.MediaItem> {
+        val g = found(rom) ?: return mutableListOf()
+        return g.queue.mapIndexed { i, t ->
+            val d = MediaDescription.Builder()
+                .setMediaId(TRACK + i + "|" + rom.absolutePath)
+                .setTitle(t.name)
+                .setSubtitle(g.title)
+                .build()
+            MediaBrowser.MediaItem(d, MediaBrowser.MediaItem.FLAG_PLAYABLE)
+        }.toMutableList()
+    }
+
+    /** Jaquette (personnalisée, sinon Libretro déjà téléchargée) en petit, pour la liste de la voiture. */
+    private fun coverOf(rom: File, max: Int): Bitmap? = try {
+        val f = BoxArt.headerSha1(rom)?.let { CustomMeta.imageFile(this, it) } ?: BoxArt.cachedPath(this, rom)
+        f?.let { decodeScaled(it, max) }
+    } catch (_: Exception) { null }
+
+    private fun play(g: Found, index: Int, startSec: Int = 0) =
+        MusicPlayer.play(this, g.key, g.title, g.rom, g.music, g.queue, index.coerceIn(0, g.queue.size - 1), startSec = startSec)
+
+    private fun playFromId(id: String) = Thread({
+        try {
+            when {
+                id.startsWith(TRACK) -> {
+                    val rest = id.removePrefix(TRACK)
+                    val i = rest.substringBefore('|').toIntOrNull() ?: 0
+                    found(File(rest.substringAfter('|')))?.let { play(it, i) }
+                }
+                id.startsWith(GAME) -> found(File(id.removePrefix(GAME)))?.let { play(it, 0) }
+            }
+        } catch (_: Exception) {}
+    }, "gbfp-auto").start()
+
+    /** « Ok Google, mets … sur GB Flash Player » : le premier jeu dont le nom contient la demande ; sinon reprise. */
+    private fun playFromSearch(query: String) = Thread({
+        try {
+            val q = query.trim()
+            val g = if (q.isEmpty()) null else foundGames().firstOrNull { it.title.contains(q, true) || it.rom.name.contains(q, true) }
+            if (g != null) play(g, 0) else playResume()
+        } catch (_: Exception) {}
+    }, "gbfp-auto").start()
+
+    /** Reprend le dernier morceau écouté (bandeau « Reprendre » du Jukebox). */
+    private fun playResume() = Thread({
+        try {
+            MusicPlayer.loadResume(this)
+            val r = MusicPlayer.resume.value
+            val g = r?.let { found(File(it.romPath)) } ?: foundGames().firstOrNull()
+            if (g != null) {
+                val i = r?.takeIf { it.romPath == g.rom.absolutePath }?.let { rr -> g.queue.indexOfFirst { it.number == rr.number } } ?: 0
+                val start = if (r != null && r.romPath == g.rom.absolutePath && i >= 0) r.positionSec else 0
+                play(g, maxOf(0, i), start)
+            }
+        } catch (_: Exception) {}
+    }, "gbfp-auto").start()
 
     /** Suit le lecteur (relancé si le service redémarre juste après un arrêt). */
     private fun observe() {
@@ -174,10 +326,12 @@ class MusicService : Service() {
     }
 
     private fun update(s: Snapshot) {
-        if (!s.hasTrack) { shutdown(); return }
+        // plus de morceau (sortie du Jukebox…) : arrêt ; mais rien encore chargé (la voiture vient de demander un
+        // morceau, il arrive) : on attend
+        if (!s.hasTrack) { if (hadTrack) shutdown(); return }
+        hadTrack = true
         session.setPlaybackState(PlaybackState.Builder()
-            .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-                    PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP)
+            .setActions(BASE_ACTIONS)
             .setState(if (s.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
                 MusicPlayer.state.value.positionSec * 1000L, if (s.playing) 1f else 0f)
             .build())
@@ -254,6 +408,7 @@ class MusicService : Service() {
 
     private fun shutdown() {
         job?.cancel(); job = null   // plus aucune mise à jour : la notification ne doit pas réapparaître
+        hadTrack = false
         running = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         foreground = false

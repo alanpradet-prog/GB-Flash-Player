@@ -1,6 +1,13 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Android Auto** : GB Flash Player apparaît dans les applis de musique de la voiture.
+  - On y trouve les jeux dont la bande-son est déjà trouvée, avec leurs pochettes, puis leurs musiques.
+  - Les commandes au volant et la carte de musique à côté de la navigation (Waze, Maps) fonctionnent.
+  - « Lecture » sans rien de chargé reprend le dernier morceau écouté.
+  - La recherche des musiques d'un nouveau jeu se fait dans l'appli, pas dans la voiture.
+  - Tant que l'appli n'est pas sur le Play Store, Android Auto ne l'affiche qu'avec ses « Sources inconnues » activées
+    (mode développeur d'Android Auto).
 - **Musique en arrière-plan** : la lecture continue quand on quitte l'appli ou qu'on éteint l'écran. Une notification
   permet de passer au morceau précédent ou suivant, de mettre en pause et de fermer. Les mêmes commandes sont disponibles
   sur l'écran verrouillé et avec un casque Bluetooth. La musique se met en pause si on débranche le casque. Lancer un jeu

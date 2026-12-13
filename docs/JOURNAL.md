@@ -3,6 +3,27 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 13/12/2026 — Android Auto (Claude, branche `android-auto`)
+- Branche partie de `music-background`, qui contient `MusicService`.
+- `MusicService` devient un `MediaBrowserService` (classe d'Android, sans nouvelle bibliothèque).
+  - `onGetRoot` : racine pour l'appli, Android Auto, l'interface système et l'assistant ; racine vide pour les autres.
+    Les jeux s'affichent en grille, les morceaux en liste.
+  - `onLoadChildren` : les jeux de `Library.list()` dont la bande-son est déjà en cache (`MusicLibrary.load`, `found`),
+    puis leurs musiques (sans les jingles, sauf si le jeu n'a que ça). Lecture sur un fil à part, `result.detach()`.
+  - Lecture : `onPlayFromMediaId`, `onPlayFromSearch` (nom du jeu, sinon reprise), `onPlay` sans morceau chargé
+    (reprise du dernier morceau, `MusicPlayer.resume`).
+  - Le service peut être seulement lié par la voiture, sans avoir été démarré.
+    - `running` ne passe plus à vrai dans `onCreate`.
+    - `update` n'arrête le service que si un morceau était chargé avant (`hadTrack`).
+- Manifeste :
+  - service exporté avec l'intent-filter `android.media.browse.MediaBrowserService` ;
+  - `com.google.android.gms.car.application` → `res/xml/automotive_app_desc.xml` (`media`) ;
+  - petite icône des notifications dans la voiture.
+- Limites :
+  - pas de recherche de bande-son depuis la voiture (une à plusieurs minutes par jeu) ;
+  - hors Play Store, Android Auto n'affiche l'appli qu'avec les « Sources inconnues » de son mode développeur.
+- À tester : Desktop Head Unit (DHU) ou voiture ; démarrage de la lecture depuis la voiture, appli fermée.
+
 ## 13/12/2026 — Musique en arrière-plan (Claude, branche `music-background`)
 - Branche partie de `music` (upstream, commit « Jukebox : onglet renommé… »).
 - `music/MusicService.kt` : service au premier plan de type `mediaPlayback` qui suit `MusicPlayer.state`.
