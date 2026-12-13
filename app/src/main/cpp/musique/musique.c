@@ -606,10 +606,81 @@ uint16_t mus_find_bank_var(const uint8_t *rom, size_t romsize, uint16_t target) 
 	return 0;
 }
 
+/*
+ * Moteur Make Software (DuckTales 2…) : d'après GB2MID (MAKE.C, © turboboy215, GPL v3) le chargeur de morceau
+ * « ld hl,table ; rst 20 ; ld hl,$ff8d ; ld [hl],e ; inc hl ; ld [hl],d ; ld a,[de] » (octets 73 23 72 1A) donne la
+ * table des morceaux. La banque commence par « jp init ; jp mise à jour », et la mise à jour lit la demande de son
+ * (« ldh a,[XX] ; cp $80 »). Morceaux = entrées 1… de la table, jusqu'à l'entrée vide (même pointeur que l'entrée 0).
+ */
+int mus_make_songs(const uint8_t *rom, size_t romsize, mus_engine *e, int *values, int max) {
+	static const uint8_t magic[4] = { 0x73, 0x23, 0x72, 0x1A };
+	for (size_t b = 1; (b + 1) * 0x4000 <= romsize; b++) {
+		const uint8_t *k = rom + b * 0x4000;
+		if (k[0] != 0xC3 || k[3] != 0xC3) continue;
+		for (int i = 6; i + 4 < 0x4000; i++) {
+			if (memcmp(k + i, magic, 4)) continue;
+			uint16_t table = k[i - 6] | (k[i - 5] << 8);
+			if (table < 0x4000 || table >= 0x8000) continue;
+			uint16_t upd = k[4] | (k[5] << 8);
+			if (upd < 0x4000 || upd >= 0x7FF0) continue;
+			const uint8_t *u = rom + b * 0x4000 + (upd - 0x4000);
+			uint16_t req = 0;
+			if (u[0] == 0xF0 && u[2] == 0xFE && u[3] == 0x80) req = 0xFF00 | u[1];
+			else if (u[0] == 0xFA && u[3] == 0xFE && u[4] == 0x80) req = u[1] | (u[2] << 8);
+			if (!req) continue;
+			const uint8_t *t = rom + b * 0x4000 + (table - 0x4000);
+			uint16_t empty = t[0] | (t[1] << 8);
+			int n = 0;
+			for (int s = 1; s < 128 && n < max && (size_t)((table - 0x4000) + 2 * s + 1) < 0x4000; s++) {
+				uint16_t p = t[2 * s] | (t[2 * s + 1] << 8);
+				if (p < 0x4000 || p >= 0x8000 || p == empty) break;
+				values[n++] = s;
+			}
+			if (n < 2) continue;
+			memset(e, 0, sizeof *e);
+			e->irq = MUS_IRQ_DRIVER; e->occurrence = (int)b; e->target = 0x4000; e->update = 0x4003; e->bank_var = req;
+			return n;
+		}
+	}
+	return 0;
+}
+
+/* Liste des morceaux d'un moteur « pilote » : chaque morceau est joué seul (le jeu ne tourne pas). */
+static int driver_list(const uint8_t *rom, size_t romsize, const char *tmpdir, const mus_engine *e, const int *values, int nvalues,
+                       mus_track *out, int max, int seconds, mus_progress_fn progress, void *priv) {
+	int n = 0;
+	for (int k = 0; k < nvalues && n < max; k++) {
+		if (progress && progress(priv, k, nvalues)) return -1;
+		struct gbs *g = open_game(rom, romsize, tmpdir);
+		if (!g) continue;
+		int16_t buf[4096]; struct gbs_output_buffer ob;
+		setup_output(g, &ob, buf, sizeof buf, RATE_ANALYSE, null_sound, NULL);
+		gbs_set_analysis(g, 1);
+		gbs_init(g, 0);
+		gbs_driver_mode(g, (uint8_t)e->occurrence, e->target, e->update, e->bank_var, (uint8_t)values[k]);
+		double acc[64] = {0}; int cnt[64] = {0};
+		int frames = seconds * 1000 / FRAME_MS;
+		for (int f = 0; f < frames; f++) {
+			if (!gbs_step(g, FRAME_MS)) break;
+			int sec = f * FRAME_MS / 1000;
+			if (sec < 64) { acc[sec] += (double)gbs_activity(g) * ACT_SCALE; cnt[sec]++; }
+		}
+		gbs_close(g);
+		double rms[64]; for (int s = 0; s < seconds && s < 64; s++) rms[s] = cnt[s] ? acc[s] / cnt[s] : 0;
+		if (sounding(rms, 6) == 0) continue;
+		int last = 0; for (int s = 0; s < seconds; s++) if (rms[s] > LOUD) last = s + 1;
+		out[n].value = values[k]; out[n].seconds = last;
+		out[n].jingle = last <= 12 && last < seconds - 1;
+		n++;
+	}
+	return n;
+}
+
 int mus_list_values(const uint8_t *rom, size_t romsize, const char *tmpdir, const mus_engine *e, const int *values, int nvalues,
                     mus_track *out, int max, int classify_seconds, mus_progress_fn progress, void *priv) {
 	if (classify_seconds < 8) classify_seconds = 8;
 	if (classify_seconds > 60) classify_seconds = 60;
+	if (e->irq == MUS_IRQ_DRIVER) return driver_list(rom, romsize, tmpdir, e, values, nvalues, out, max, classify_seconds, progress, priv);
 	hj_session *ses = hj_session_open(rom, romsize, tmpdir, e);
 	if (!ses) return 0;
 	int n = 0;
@@ -659,6 +730,12 @@ mus_player *mus_player_open(const uint8_t *rom, size_t romsize, const char *tmpd
 	memset(&p->c, 0, sizeof p->c); p->c.e = &p->e; p->c.value = value; p->c.g = p->g;
 	memcpy(p->bank0, rom, romsize < 0x4000 ? romsize : 0x4000); p->c.rom = p->bank0;
 	setup_output(p->g, &p->ob, p->tmp, sizeof p->tmp, rate, pl_sound, p);
+	if (e->irq == MUS_IRQ_DRIVER) {   /* moteur à « demande de son » (Make Software) : le jeu ne tourne pas */
+		gbs_init(p->g, 0);
+		gbs_driver_mode(p->g, (uint8_t)e->occurrence, e->target, e->update, e->bank_var, (uint8_t)value);
+		p->c.fired = 1;
+		return p;
+	}
 	gbs_set_call_hook(p->g, hj_hook, &p->c);
 	gbs_init(p->g, 0); gbs_boot_regs(p->g); gbs_set_joy_off(p->g, e->joy_off);
 	/* avance rapide jusqu'au démarrage du morceau (le son d'avant est jeté) */

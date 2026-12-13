@@ -202,6 +202,7 @@ void gbs_restore(struct gbs* const gbs, const void *snap);
 void gbs_snapshot_free(void *snap);
 void gbs_set_joy_off(struct gbs* const gbs, uint32_t f);
 uint32_t gbs_vbl_count(struct gbs* const gbs);
+void gbs_driver_mode(struct gbs* const gbs, uint8_t bank, uint16_t init, uint16_t update, uint16_t req, uint8_t value);
 void gbs_set_mute(struct gbs* const gbs, int mask);
 void gbs_lcd_ignore(struct gbs* const gbs);
 int gbs_rom_patch(struct gbs* const gbs, uint16_t addr, const uint8_t *code, size_t len);

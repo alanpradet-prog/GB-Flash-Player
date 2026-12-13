@@ -39,4 +39,10 @@ object GbsNative {
 
     /** Diagnostic : coupe des canaux du morceau en cours (bit 0 = carré 1, 1 = carré 2, 2 = onde, 3 = bruit). */
     @JvmStatic external fun mute(handle: Long, mask: Int)
+
+    /**
+     * Moteur Make Software (DuckTales 2…) : liste exacte des morceaux lue dans la ROM (méthode GB2MID). Remplit [engine]
+     * (9 entiers, mode « pilote » : le jeu ne tourne pas) et [values]. Retourne leur nombre (0 = pas ce moteur).
+     */
+    @JvmStatic external fun makeSongs(rom: ByteArray, engine: IntArray, values: IntArray): Int
 }

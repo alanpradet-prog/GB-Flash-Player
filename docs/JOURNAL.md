@@ -353,3 +353,11 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   comme en grille et en liste. DuckTales 2 : 17 morceaux trouvés (Zophar en liste 21, dont plusieurs jingles) ; la
   recherche SameBoy ne donne ni numéro de morceau ni durée → titres non appliqués (pas de correspondance sûre).
   Maquette proposée pour l'onglet Musique (« discothèque » menthe, pochettes avec vinyle, bandeau Reprendre).
+- 13/12 11 h 00 : **DuckTales 2 complet (21 morceaux)**. Moteur Make Software lu exactement, sans faire tourner le
+  jeu (mode « pilote ») : table des morceaux trouvée par la signature de GB2MID (73 23 72 1A, MAKE.C), banque avec
+  « jp init ; jp mise à jour », la mise à jour lit la demande de son (ldh a,[FF8F] ; cp $80). Un petit programme
+  écrit à 0x40-0x60 de la ROM appelle init, pose le numéro du morceau et appelle la mise à jour à chaque vblank
+  (`gbs_driver_mode`, `mus_make_songs`, JNI `makeSongs`, irq = 5). Résultat : 21 morceaux, jingles détectés
+  (12, 13, 14, 17, 18, 20, 21), dans l'ordre de Zophar → titres appliqués. Notre moteur repasse donc avant la
+  recherche SameBoy pour Make_Software (SMALINK_FIRST vide). ALGO 9 (nouvelle recherche des bandes-son).
+

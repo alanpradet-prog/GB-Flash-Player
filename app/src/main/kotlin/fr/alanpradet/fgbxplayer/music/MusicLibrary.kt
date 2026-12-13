@@ -40,7 +40,7 @@ data class ScanState(val phase: String, val percent: Int)
  */
 object MusicLibrary {
     /** Version de l'algorithme : une nouvelle version relance la recherche des jeux déjà analysés. */
-    private const val ALGO = 8
+    private const val ALGO = 9
     /** Méthode de recherche des titres (2 : correspondance par numéro de morceau, titres des Pokémon GBA). */
     private const val TITLES_VER = 2
     /** Durée de chaque mesure pendant la liste des morceaux (secondes). */
@@ -183,6 +183,27 @@ object MusicLibrary {
                     save(ctx, none, JSONObject())
                     return@synchronized none
                 }
+                // Moteur Make Software (DuckTales 2…) : liste exacte lue dans la ROM, le jeu ne tourne pas
+                run {
+                    val mk = IntArray(128); val me = IntArray(9)
+                    val km = try { GbsNative.makeSongs(bytes, me, mk) } catch (_: Throwable) { 0 }
+                    if (km >= 2) {
+                        val out = IntArray(3 * 128)
+                        val nm = GbsNative.listValues(bytes, me, mk.copyOf(km), MEASURE_SECONDS, out) { step, total ->
+                            setScan(key, ScanState(tr(R.string.scan_list), step * 100 / maxOf(1, total)))
+                            cancelKey == key
+                        }
+                        if (nm < 0) return@synchronized null
+                        if (nm > 0) {
+                            val tracks = (0 until nm).map { i ->
+                                MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], tr(R.string.track_default, i + 1))
+                            }
+                            val m = GameMusic(key, true, me, tracks)
+                            save(ctx, m, JSONObject())
+                            return@synchronized m
+                        }
+                    }
+                }
                 val engine = IntArray(9)
                 val r = GbsNative.discover(bytes, engine) { step, total ->
                     setScan(key, ScanState(tr(R.string.scan_engine), (step * 30 / maxOf(1, total)).coerceAtMost(30)))
@@ -252,7 +273,7 @@ object MusicLibrary {
     }
 
     /** Moteurs son (base GB2MID) pour lesquels la recherche SameBoy de Smalink passe avant la nôtre. */
-    private val SMALINK_FIRST = setOf("Make_Software")
+    private val SMALINK_FIRST = emptySet<String>()   // Make_Software (DuckTales 2) : lu exactement par notre moteur depuis le 13/12
 
     private fun choicePrefs(ctx: Context) = ctx.getSharedPreferences("musique_moteur", Context.MODE_PRIVATE)
 

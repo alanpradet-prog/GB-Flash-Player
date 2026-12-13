@@ -171,3 +171,22 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_mute(JNIEnv *env, jclass clazz, jl
 	mus_player *pl = (mus_player *)(intptr_t)handle;
 	if (pl) mus_player_mute(pl, mask);
 }
+
+/* Moteur Make Software : engine (9 entiers) rempli, values = numéros des morceaux. Retourne leur nombre (0 = pas ce moteur). */
+JNIEXPORT jint JNICALL
+Java_fr_alanpradet_fgbxplayer_music_GbsNative_makeSongs(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine, jintArray values) {
+	(void)clazz;
+	size_t n; uint8_t *r = copy_rom(env, rom, &n);
+	if (!r) return 0;
+	mus_engine e; int out[128];
+	int k = mus_make_songs(r, n, &e, out, 128);
+	free(r);
+	if (k > 0) {
+		jint ev[9] = { e.target, e.occurrence, e.reg, e.orig_value, e.start_frame, e.update, e.irq, e.bank_var, (jint)e.joy_off };
+		jsize elen = (*env)->GetArrayLength(env, engine);
+		(*env)->SetIntArrayRegion(env, engine, 0, elen < 9 ? elen : 9, ev);
+		jsize cap = (*env)->GetArrayLength(env, values); if (k > cap) k = cap;
+		(*env)->SetIntArrayRegion(env, values, 0, k, (jint *)out);
+	}
+	return k;
+}

@@ -38,6 +38,11 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 /* Moteur Game Freak 1re génération (Pokémon Rouge / Bleu / Jaune) : lit la table des sons de chaque banque
  * (méthode de GB2MID, © turboboy215, GPL v3) et renvoie les musiques : (banque << 8) | numéro. */
 int mus_gamefreak1_songs(const uint8_t *rom, size_t romsize, const int *banks, int nbanks, int *values, int max);
+/* irq = MUS_IRQ_DRIVER : moteur « pilote » (le jeu ne tourne pas) — occurrence = banque, target = init, update = mise
+ * à jour, bank_var = adresse de la demande de son (voir gbs_driver_mode). */
+#define MUS_IRQ_DRIVER 5
+/* Moteur Make Software (DuckTales 2…) : complète [e] et liste les numéros de morceaux. 0 = pas ce moteur. */
+int mus_make_songs(const uint8_t *rom, size_t romsize, mus_engine *e, int *values, int max);
 /* Variable RAM de la banque de sons, trouvée dans le code juste avant [target] (0 = pas trouvée). */
 /* Aiguillage vblank Game Freak 1re génération (voir musique.c) : longueur, 0 = pas trouvé. */
 int mus_gf1_dispatch(const uint8_t *rom, size_t romsize, uint16_t bank_var, uint16_t *start, uint16_t *calls, int maxcalls);

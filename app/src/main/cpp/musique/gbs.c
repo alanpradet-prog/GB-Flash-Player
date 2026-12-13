@@ -1492,6 +1492,29 @@ void gbs_snapshot_free(void *snap)
 void gbs_set_joy_off(struct gbs* const gbs, uint32_t f) { gbs->gbhw.joy_off = f; }
 uint32_t gbs_vbl_count(struct gbs* const gbs) { return gbs->gbhw.vbl_count; }
 /* [GB Flash Player] écrit du code dans la banque 0 (copie privée de la ROM), entre 0x48 et 0xFF seulement */
+/* [GB Flash Player] mode « pilote » : le jeu ne tourne pas ; un petit programme appelle l'initialisation du moteur son
+ * (banque [bank], adresse [init]), écrit le numéro du morceau [value] à l'adresse de demande [req], puis appelle la
+ * mise à jour [update] à chaque vblank. Pour les moteurs qui lisent une « demande de son » en mémoire (Make Software). */
+void gbs_driver_mode(struct gbs* const gbs, uint8_t bank, uint16_t init, uint16_t update, uint16_t req, uint8_t value)
+{
+	struct gbcpu *c = &gbs->gbhw.gbcpu;
+	uint8_t *r = gbs->rom;
+	const uint8_t vec[] = { 0xcd, update & 0xff, update >> 8, 0xd9,      /* 0x40 : call update ; reti */
+	                        0x76, 0x18, 0xfd,                              /* 0x44 : halt ; jr -3 */
+	                        0x00 };
+	const uint8_t start[] = { 0x31, 0x00, 0xd0,                            /* 0x48 : ld sp,D000 */
+	                          0x3e, bank, 0xea, 0x00, 0x20,                /* ld a,bank ; ld [2000],a */
+	                          0xcd, init & 0xff, init >> 8,                /* call init */
+	                          0x3e, value, 0xea, req & 0xff, req >> 8,     /* ld a,value ; ld [req],a */
+	                          0x3e, 0x01, 0xe0, 0xff,                      /* ld a,1 ; ldh [IE],a */
+	                          0xfb, 0xc3, 0x44, 0x00 };                    /* ei ; jp 0x44 */
+	memcpy(r + 0x40, vec, sizeof vec);
+	memcpy(r + 0x48, start, sizeof start);
+	gbs->gbhw.lcd_seen = 0;
+	REGS16_W(c->regs, PC, 0x48);
+	c->ime = 0; c->halted = 0;
+}
+
 /* [GB Flash Player] canaux coupés (bit 0 = carré 1 … bit 3 = bruit) : diagnostic */
 void gbs_set_mute(struct gbs* const gbs, int mask) { for (int i = 0; i < 4; i++) gbs->gbhw.ch[i].mute = (mask >> i) & 1; }
 void gbs_lcd_ignore(struct gbs* const gbs) { gbs->gbhw.lcd_ignore = 1; gbs->gbhw.lcd_seen = 0; }
