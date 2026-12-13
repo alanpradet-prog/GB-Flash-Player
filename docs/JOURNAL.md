@@ -3,6 +3,32 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 13/12/2026 — Dossiers des ROM configurables (Claude, branche `change-location`)
+- Branche partie de `music` (upstream, commit « Jukebox télé : en-tête condensé… »).
+- Demande de Smalink : lire les ROM GB, GBC et GBA dans des dossiers choisis (ex. RetroArch) pour avoir le Jukebox sur sa
+  collection. Les saves ne sont volontairement pas concernées : l'appli range plusieurs saves par jeu (`saves/<jeu>/`),
+  alors que RetroArch attend un seul `<jeu>.srm` à plat. Le partage des saves avec RetroArch sera un chantier à part.
+- `Prefs.romDir(ext)` et `setRomDir` (clés `rom_dir_gb`, `rom_dir_gbc`, `rom_dir_gba`), vides par défaut.
+- `Library` :
+  - `romDirFor(ext)` : le dossier choisi s'il est lisible, sinon `roms/` de l'appli ;
+  - `romWriteDirFor(ext)` : `roms/` si le dossier choisi n'accepte pas l'écriture (carte SD) ;
+  - `romFiles()` ;
+  - `list()` ne lit, pour chaque console, que son dossier : un dossier choisi remplace `roms/` pour cette console.
+- `AppViewModel` :
+  - les ROM lues sur la cartouche ou importées vont dans le dossier de leur console (`romTarget`), avec une alerte dans
+    le journal si on retombe sur `roms/` ;
+  - la recherche d'une ROM déjà présente parcourt tous les dossiers.
+- La sauvegarde .zip ne contient que les ROM de `roms/` de l'appli. Les fichiers de diagnostic restent dans l'appli.
+- `StorageAccess` :
+  - permission « Accès à tous les fichiers » (`MANAGE_EXTERNAL_STORAGE`) sur Android 11+, permission Stockage sur 8–10 ;
+  - conversion du dossier choisi dans le sélecteur d'Android en chemin.
+  Toute l'appli (bibliothèque, émulateur, musique) lit les ROM comme des fichiers, d'où l'accès complet plutôt que le
+  sélecteur de documents seul.
+- Paramètres → « Dossiers des ROM » : pour chaque console, Changer / Réinitialiser, chemin affiché, alerte si le dossier
+  a disparu. Sans sélecteur de dossiers (certaines TV), le chemin se tape à la main.
+- Supprimer un jeu de la bibliothèque supprime aussi le fichier dans le dossier choisi, comme avant dans `roms/`.
+- À tester : RetroArch sur téléphone et sur TV, carte SD, Android 8–10.
+
 ## 13/12/2026 — 0.9.6 : thème GBrewFR
 - Le thème GBrewFR reprend la palette de www.gbrew.fr et garde le logo de GB Flash Player.
 - À la demande du contributeur, remplacement de la bannière par un fond uni bleu nuit (#11111B),

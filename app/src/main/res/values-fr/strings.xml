@@ -412,4 +412,19 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="jukebox_all">Toutes les bandes-son</string>
     <string name="jukebox_search">Rechercher une bande-son</string>
     <string name="tab_jukebox">Jukebox</string>
+    <string name="settings_romdirs">Dossiers des ROM</string>
+    <string name="settings_romdirs_text">Lire les ROM dans un autre dossier, par exemple ceux de RetroArch. Rien n\'est déplacé : l\'appli lit simplement ce dossier (Réinitialiser revient au dossier de l\'appli). Les saves restent toujours dans l\'appli.</string>
+    <string name="romdir_default">Dossier de l\'appli (par défaut)</string>
+    <string name="romdir_missing">Dossier introuvable ou illisible : %1$s (le dossier de l\'appli est utilisé en attendant)</string>
+    <string name="romdir_change">Changer</string>
+    <string name="romdir_set">%1$d ROM %2$s trouvée(s) dans ce dossier.</string>
+    <string name="romdir_unreadable">Ce dossier ne peut pas être lu : %1$s</string>
+    <string name="romdir_not_local">Ce dossier n\'est pas sur le stockage de l\'appareil (cloud…). Choisis un dossier de la mémoire interne ou de la carte SD.</string>
+    <string name="romdir_access_title">Accès aux fichiers</string>
+    <string name="romdir_access_text">Pour lire des ROM en dehors de l\'appli, Android doit lui donner l\'accès aux fichiers de l\'appareil. Sur Android 11 et plus, active « Autoriser l\'accès pour gérer tous les fichiers » pour GB Flash Player dans l\'écran qui s\'ouvre, puis reviens.</string>
+    <string name="romdir_access_allow">Autoriser</string>
+    <string name="romdir_access_denied">Accès aux fichiers non accordé : le dossier n\'a pas été changé.</string>
+    <string name="romdir_type_title">Chemin du dossier</string>
+    <string name="romdir_type_text">Pas de sélecteur de dossiers sur cet appareil : tape le chemin du dossier (par exemple /storage/emulated/0/RetroArch/roms).</string>
+    <string name="common_ok">OK</string>
 </resources>
