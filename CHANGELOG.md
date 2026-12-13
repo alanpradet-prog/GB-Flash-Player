@@ -1,6 +1,7 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Saves** : un jeu GBA et un jeu GB du même nom n'écrasent plus la save l'un de l'autre (dossier « (GBA) » à part).
 - **Licences** : « À propos » donne l'adresse du code source (GPL v3) et un bouton **Licences open source**. Ce
   bouton affiche les auteurs, licences et sources de chaque composant repris, et le texte complet de chaque licence :
   GPL v1/v2/v3, LGPL v3, MPL 2.0, Apache 2.0, OFL de la police Silkscreen, MIT, et les licences du module musique.

@@ -596,4 +596,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - 13/12 17 h 25 : AGENTS.md — règle des **PR des contributeurs** : acceptées si elles servent l'appli, question à Alan
   en cas de doute ou si elles changent une décision d'Alan ; tout changement **visuel** = maquette 3 formats validée
   avant intégration.
+- 13/12 20 h 50 : **saves GB / GBA du même nom** (relevé par Smalink) : `Library.gameDir` donne à la GBA son propre
+  dossier `saves/<nom> (GBA)/`. Rien n'est déplacé : un ancien `saves/<nom>/` avec des saves est gardé par la GBA
+  seulement si aucune ROM GB / GBC ne porte ce nom (il est alors marqué `.gba`, et un futur jeu GB du même nom
+  prend `saves/<nom> (GB)/`). La suppression d'un jeu efface son vrai dossier.
 

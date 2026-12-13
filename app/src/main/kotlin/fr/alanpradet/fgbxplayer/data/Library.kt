@@ -33,6 +33,8 @@ class Library(ctx: Context) {
 
     companion object {
         const val DEFAULT_SAVE = "Save 1"
+        /** Marque d'un ancien dossier saves/<nom>/ gardé par un jeu GBA (voir [gameDir]). */
+        private const val GBA_MARK = ".gba"
         const val STATE_SLOTS = 10
         /** Extensions reconnues comme sauvegardes à l'import. */
         val SAVE_EXTS = setOf("sav", "srm", "sa1", "ram", "dsv", "bak")
@@ -78,7 +80,41 @@ class Library(ctx: Context) {
             .map { GameEntry(it.nameWithoutExtension, it, saveFile(it)) }
 
     // ------------------------------------------------------------------ sous-dossier du jeu
-    fun gameDir(rom: File): File = File(savesDir, rom.nameWithoutExtension).apply { mkdirs() }
+    /**
+     * Dossier des saves d'un jeu. GB et GBC partagent saves/<nom>/ (même cartouche, voulu). La GBA a le sien,
+     * saves/<nom> (GBA)/, sinon Tetris.gb et Tetris.gba écraseraient la save l'un de l'autre (relevé par Smalink).
+     * Saves déjà existantes : rien n'est déplacé. Un ancien dossier saves/<nom>/ est gardé par la GBA seulement s'il
+     * n'y a aucune ROM GB / GBC du même nom ; il est alors marqué « .gba » et un futur jeu GB du même nom prend
+     * saves/<nom> (GB)/. Dans le doute, chacun garde ce qu'il avait.
+     */
+    fun gameDir(rom: File): File = File(savesDir, gameDirName(rom)).apply { mkdirs() }
+
+    private fun gameDirName(rom: File): String {
+        val base = rom.nameWithoutExtension
+        val shared = File(savesDir, base)
+        val gbaMark = File(shared, GBA_MARK)
+        if (!rom.extension.equals("gba", true)) {
+            // GB / GBC : le dossier commun, sauf s'il appartient déjà à un jeu GBA du même nom
+            return if (gbaMark.isFile) "$base (GB)" else base
+        }
+        val own = "$base (GBA)"
+        if (File(savesDir, own).isDirectory) return own
+        if (gbaMark.isFile) return base
+        val hasOld = (shared.listFiles() ?: emptyArray()).any { it.isFile && it.extension.equals("srm", true) } ||
+            (File(shared, "states").listFiles()?.isNotEmpty() == true)
+        if (hasOld && !hasGbRomNamed(base)) {
+            // ancienne save de ce jeu GBA (aucun jeu GB / GBC du même nom) : on la garde là, marquée GBA
+            try { gbaMark.writeText("gba") } catch (_: Exception) {}
+            return base
+        }
+        return own
+    }
+
+    /** Une ROM GB ou GBC porte ce nom (dans le dossier de l'appli ou les dossiers choisis) ? */
+    private fun hasGbRomNamed(base: String): Boolean =
+        (romFiles() + (romsDir.listFiles()?.toList() ?: emptyList())).any { f ->
+            f.isFile && f.nameWithoutExtension == base && f.extension.lowercase() in setOf("gb", "gbc")
+        }
 
     private fun marker(rom: File) = File(gameDir(rom), ".active")
 
@@ -202,7 +238,7 @@ class Library(ctx: Context) {
     // ------------------------------------------------------------------ suppression
     fun delete(e: GameEntry) {
         e.rom.delete()   // (dossier choisi en lecture seule : la ROM reste, seules les saves de l'appli partent)
-        File(savesDir, e.rom.nameWithoutExtension).deleteRecursively()
+        gameDir(e.rom).deleteRecursively()
         File(savesDir, e.rom.nameWithoutExtension + ".srm").delete()
         File(savesDir, e.rom.nameWithoutExtension + ".state").delete()
     }
