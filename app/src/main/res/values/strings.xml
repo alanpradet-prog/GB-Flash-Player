@@ -347,7 +347,6 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="share_file_title">Share “%1$s”</string>
     <string name="share_log_title">Share the log</string>
 
-    <string name="sheet_back_hint">Back: return to the shelf</string>
     <string name="sheet_file_added">File: %1$s\nAdded on %2$s</string>
     <string name="sheet_soundtrack_tracks">" · Soundtrack: %1$d tracks"</string>
 

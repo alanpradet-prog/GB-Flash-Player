@@ -346,7 +346,6 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="share_file_title">Partager « %1$s »</string>
     <string name="share_log_title">Partager le journal</string>
 
-    <string name="sheet_back_hint">Retour : revenir à la bande</string>
     <string name="sheet_file_added">Fichier : %1$s\nAjouté le %2$s</string>
     <string name="sheet_soundtrack_tracks">" · Bande-son : %1$d pistes"</string>
 

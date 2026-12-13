@@ -584,16 +584,23 @@ private fun GameBand(
         }
     }
     val current = games.getOrNull(sel)
-    Column(Modifier.fillMaxSize().padding(top = 22.dp, bottom = bottomSpace)) {
+    // Téléphone en paysage (écran bas) : titre sur une ligne et jaquettes plus petites, sinon le titre est coupé
+    val ctxB = LocalContext.current
+    val shortScreen = remember { !fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctxB) } &&
+        androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val bigSize = if (shortScreen) 104.dp else 132.dp
+    val smallSize = if (shortScreen) 88.dp else 112.dp
+    Column(Modifier.fillMaxSize().padding(top = if (shortScreen) 12.dp else 22.dp, bottom = bottomSpace)) {
         Box(Modifier.padding(horizontal = 32.dp)) { header() }
         Column(
-            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp).padding(bottom = 18.dp),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp).padding(bottom = if (shortScreen) 8.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom)
         ) {
             if (current != null) {
                 Text(consoleLabel(current.rom.extension), fontFamily = PixelFont, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
-                Text(rememberGameTitle(current), fontSize = 34.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(rememberGameTitle(current), fontSize = if (shortScreen) 22.sp else 34.sp,
+                    lineHeight = if (shortScreen) 25.sp else 37.sp, fontWeight = FontWeight.Bold,
+                    maxLines = if (shortScreen) 1 else 2, overflow = TextOverflow.Ellipsis)
                 Text(info(current), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
@@ -614,7 +621,7 @@ private fun GameBand(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
             verticalAlignment = Alignment.Bottom,
             // fin de liste : assez de marge pour que le dernier jeu puisse venir en première place
-            contentPadding = PaddingValues(start = 32.dp + 16.dp, end = if (tvBand) 32.dp + 16.dp else (screenW - 132.dp).coerceAtLeast(48.dp),
+            contentPadding = PaddingValues(start = 32.dp + 16.dp, end = if (tvBand) 32.dp + 16.dp else (screenW - bigSize).coerceAtLeast(48.dp),
                 top = 16.dp, bottom = 6.dp + 16.dp),
             flingBehavior = if (tvBand) androidx.compose.foundation.gestures.ScrollableDefaults.flingBehavior()
                 else androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(rowState),
@@ -623,7 +630,7 @@ private fun GameBand(
             items(games.size, key = { games[it].name }) { i ->
                 val g = games[i]
                 val selected = i == sel
-                val size by androidx.compose.animation.core.animateDpAsState(if (selected) 132.dp else 112.dp, label = "bande")
+                val size by androidx.compose.animation.core.animateDpAsState(if (selected) bigSize else smallSize, label = "bande")
                 val shape = RoundedCornerShape(7.dp)
                 Box(
                     Modifier.size(size)
@@ -729,7 +736,6 @@ private fun GameSheet(
                 sheetButton(if (favorite) IconStarFull else IconStar, tr(R.string.favorite), false, w, onToggleFavorite)
                 sheetButton(IconTrash, tr(R.string.common_delete), false, w, onDelete)
             }
-            Text(tr(R.string.sheet_back_hint), fontSize = 12.sp, color = Color(0xFF8E8A9E))
         }
     }
     val coverShape = RoundedCornerShape(11.dp)

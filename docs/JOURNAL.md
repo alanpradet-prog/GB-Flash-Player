@@ -503,4 +503,10 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   télé (les 2 rangées tiennent entièrement) ; **fondu doux** des pochettes en haut et en bas de la liste quand il reste
   à défiler de ce côté (`softEdges`). AGENTS.md : règle des **3 maquettes** (télé, portrait, paysage téléphone) avant
   toute modification d'interface, et règle d'équilibre visuel.
+- 13/12 11 h 50 : Alan valide les comportements des PR (musique qui continue, plus d'appui long, barre de musique).
+  Fiche du jeu : texte « Retour : revenir à la bande » retiré (chaîne `sheet_back_hint` supprimée). Bande sur
+  téléphone en paysage : titre sur une ligne (22) et jaquettes 88/104 pour que le titre ne soit plus coupé.
+  **Maquettes** (règle des 3 formats) ajoutées au canevas, en attente de validation : Bibliothèque V3 « jaquettes
+  seules » (télé, paysage, portrait + variante télé « carte gardée »), barre de musique de la PR #3 (3 formats),
+  Diagnostic en portrait.
 
