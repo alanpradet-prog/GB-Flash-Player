@@ -384,11 +384,11 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
         },
         bottomBar = {
           Column {
-            // Barre de musique sur tous les onglets dès qu'un morceau est chargé (lecture en arrière-plan), sauf dans
-            // la page du jeu en cours, qui a déjà la sienne
+            // Barre de musique dans tout le Jukebox (liste des jeux, page d'un autre jeu) dès qu'un morceau est chargé ;
+            // pas dans la page du jeu en cours, qui a déjà la sienne. Dans les autres onglets : la notification suffit.
             val player by fr.alanpradet.fgbxplayer.music.MusicPlayer.state.collectAsStateWithLifecycle()
             val playingRom = player.rom?.absolutePath
-            if (player.current != null && !(tab == Tab.MUSIC && musicOpen != null && musicOpen == playingRom)) {
+            if (player.current != null && tab == Tab.MUSIC && musicOpen != playingRom) {
                 MiniPlayer(player, s.games.firstOrNull { it.rom.absolutePath == playingRom }, landscape, Modifier,
                     onOpen = { musicOpen = playingRom; tab = Tab.MUSIC })
             }

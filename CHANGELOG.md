@@ -13,8 +13,8 @@
   restent en français.
 - **La musique continue quand on change d'onglet** (avant : quitter le Jukebox la coupait). Seul le lancement d'un jeu
   l'arrête. Pour l'arrêter sinon : pause, ou « Fermer » dans la notification.
-- **Barre de musique sur tous les onglets** (au-dessus des onglets) dès qu'un morceau est chargé. Toucher la jaquette
-  ou le titre ouvre la bande-son du jeu.
+- **Barre de musique dans tout le Jukebox** (liste des jeux comprise) dès qu'un morceau est chargé. Toucher la jaquette
+  ou le titre ouvre la bande-son du jeu. Dans les autres onglets, on garde la notification.
 - **Bouton Sortie audio** dans la barre de musique et l'en-tête du Jukebox (téléphone et tablette, pas sur la télé).
   Il ouvre la même fenêtre système que le bouton de la notification : choix d'une enceinte, d'un casque Bluetooth ou
   d'un appareil Cast quand Android le propose.
