@@ -795,7 +795,9 @@ private fun MusicScreen(games: List<GameEntry>, openPath: String?, onOpenChange:
     val close = { lastOpened = openPath; onOpenChange(null) }
     androidx.activity.compose.BackHandler(enabled = open != null) { close() }
     // Musique lancée depuis le Jukebox (bandeau Reprendre) : coupée quand on quitte l'onglet
-    DisposableEffect(Unit) { onDispose { fr.alanpradet.fgbxplayer.music.MusicPlayer.stop(keepQueue = false) } }
+    // (sauf rotation de l'écran : l'activité est recréée, la musique continue)
+    val act = ctx as? android.app.Activity
+    DisposableEffect(Unit) { onDispose { if (act?.isChangingConfigurations != true) fr.alanpradet.fgbxplayer.music.MusicPlayer.stop(keepQueue = false) } }
     val content: @Composable () -> Unit = {
         if (open != null) MusicAlbum(open, landscape, onBack = close)
         else MusicGamesPicker(musicGames, games.size - musicGames.size, landscape, mode, ::toggleMode,
@@ -957,8 +959,9 @@ private fun MusicGamesPicker(
     val player by MP.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val tvDevice = remember { fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctx) }
-    // Téléphone en paysage : l'écran est bas → l'en-tête (et « Reprendre ») défile avec les pochettes
-    val scrollHeader = landscape && !tvDevice
+    // Téléphone en paysage : écran bas → en-tête compact (titre et Reprendre sur une ligne fine), seules les pochettes défilent
+    val scrollHeader = false
+    val compactHead = landscape && !tvDevice
     val totals = rememberJukeboxTotals(games)
     var searching by rememberSaveable { mutableStateOf(false) }
     // Bandeau « Reprendre » : le morceau en cours s'il y en a un, sinon le dernier écouté
@@ -1015,15 +1018,35 @@ private fun MusicGamesPicker(
         val r = resume
         val g = cardGame
         if (g != null && live != null) JukeboxResume(g, player.gameTitle, live.number, live.name, player.positionSec,
-            player.durationSec, player.playing, landscape, mod, cardOpen, cardPlay)
+            player.durationSec, player.playing, landscape && !compactHead, mod, cardOpen, cardPlay, compactHead)
         else if (g != null && r != null) JukeboxResume(g, r.gameTitle, r.number, r.name, r.positionSec, r.durationSec,
-            false, landscape, mod, cardOpen, cardPlay)
+            false, landscape && !compactHead, mod, cardOpen, cardPlay, compactHead)
     }
     // En-tête complet (maquette) : titre, « Reprendre », filtres, recherche, affichage
     val header: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (landscape) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (compactHead) 8.dp else if (landscape) 10.dp else 14.dp)) {
+            if (compactHead) {
+                // téléphone en paysage : une ligne fine (égaliseur + Jukebox + nombres | Reprendre), puis filtres
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(IconEqualizer, contentDescription = null, tint = Mint, modifier = Modifier.size(18.dp))
+                    Column {
+                        Text(tr(R.string.jukebox_title), fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(tr(R.string.jukebox_count, totals.first, totals.second), fontSize = 11.sp, lineHeight = 13.sp,
+                            color = MintMuted, maxLines = 1)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    resumeCard(Modifier.widthIn(max = 380.dp))
+                }
+                Row(Modifier.haloRoom().fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    filters()
+                    Spacer(Modifier.weight(1f))
+                    JukeboxSearchPill(query, { query = it })
+                    viewBtn()
+                }
+            } else if (landscape) {
+                // télé : titre en haut, à la hauteur du bandeau Reprendre (en-tête condensé : 2 rangées entières de pochettes)
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     heading()
                     Spacer(Modifier.weight(1f))
                     resumeCard(Modifier.widthIn(max = 420.dp))
@@ -1054,7 +1077,7 @@ private fun MusicGamesPicker(
             }
             if (games.isEmpty()) Text(tr(R.string.music_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (shown.isEmpty()) Text(tr(R.string.search_no_match), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (mode != 1) Text(tr(R.string.jukebox_all), fontFamily = PixelFont, fontSize = 11.sp, color = MintMuted,
+            else if (mode != 1 && !landscape) Text(tr(R.string.jukebox_all), fontFamily = PixelFont, fontSize = 11.sp, color = MintMuted,
                 modifier = Modifier.padding(top = if (landscape) 2.dp else 0.dp))
         }
     }
@@ -1076,9 +1099,9 @@ private fun MusicGamesPicker(
     Column(
         Modifier.fillMaxSize().padding(
             start = if (landscape) 32.dp else 16.dp, end = if (landscape) 32.dp else 16.dp,
-            top = if (landscape) 22.dp else 20.dp
+            top = if (compactHead) 10.dp else if (landscape) 14.dp else 20.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compactHead) 6.dp else if (landscape) 4.dp else 14.dp)
     ) {
         if (!scrollHeader) header()
         if (shown.isEmpty()) { if (scrollHeader) header(); return@Column }
@@ -1123,8 +1146,9 @@ private fun MusicGamesPicker(
                       else if (wDp < 600) GridCells.Fixed(2) else GridCells.Adaptive(minSize = 163.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalArrangement = Arrangement.spacedBy(if (landscape) 18.dp else 14.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
-            modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp)
+            // place pour la lueur menthe (22) et le contour de la pochette sélectionnée : rien n'est coupé en haut
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 48.dp),
+            modifier = Modifier.fillMaxSize().haloRoom(24.dp, 24.dp)
         ) {
             if (scrollHeader) item(key = "entete", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
             items(shown.size, key = { shown[it].name }) { i ->
@@ -1144,7 +1168,6 @@ private fun MusicGamesPicker(
 // --- Jukebox : couleurs de la maquette
 private val Mint = Color(0xFF5EE6C8)
 private val MintMuted = Color(0xFFA9B8B6)
-private val MintInk = Color(0xFF062019)
 private val SleeveLabels = listOf(0xFFD8DEE8, 0xFFF2D35B, 0xFFA7D38B, 0xFF9AD6A8, 0xFF8FB3F0, 0xFFF08A6E).map { Color(it) }
 
 private val IconEqualizer by lazy {
@@ -1229,48 +1252,55 @@ private fun JukeboxSearchPill(query: String, onQuery: (String) -> Unit) {
         placeholder = tr(R.string.jukebox_search), height = 34.dp, radius = 17.dp, textColor = Color(0xFFC9CDD3))
 }
 
-/** Bandeau « Reprendre » : morceau en cours (ou dernier écouté) avec la jaquette du jeu, sa position et lecture / pause. */
+/**
+ * Bandeau « Reprendre » : morceau en cours (ou dernier écouté) avec la jaquette du jeu, sa position et lecture / pause.
+ * Couleurs du thème (comme le lecteur de la page d'un jeu) ; [compact] = téléphone en paysage.
+ */
 @Composable
 private fun JukeboxResume(game: GameEntry, gameTitle: String, number: Int, name: String, positionSec: Int, durationSec: Int,
-                          playing: Boolean, tv: Boolean, modifier: Modifier, onOpen: () -> Unit, onPlay: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+                          playing: Boolean, tv: Boolean, modifier: Modifier, onOpen: () -> Unit, onPlay: () -> Unit,
+                          compact: Boolean = false) {
+    val accent = MaterialTheme.colorScheme.primary
+    val onAccent = MaterialTheme.colorScheme.onPrimary
+    val shape = RoundedCornerShape(if (compact) 10.dp else 14.dp)
     Row(
-        modifier.clip(shape).background(glassColor()).border(1.dp, Mint.copy(alpha = 0.35f), shape)
+        modifier.clip(shape).background(glassColor()).border(1.dp, accent.copy(alpha = 0.35f), shape)
             .focusProperties { canFocus = false }.clickable(onClick = onOpen)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = if (compact) 10.dp else 16.dp, vertical = if (compact) 6.dp else if (tv) 9.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp)
     ) {
         // jaquette du jeu (à la place du disque de la maquette, demandé le 13/12)
-        val art = if (tv) 74.dp else 64.dp
-        val artShape = RoundedCornerShape(7.dp)
+        val art = if (compact) 40.dp else if (tv) 60.dp else 64.dp
+        val artShape = RoundedCornerShape(if (compact) 5.dp else 7.dp)
         Box(
             Modifier.size(art)
                 .drawBehind {
-                    drawRoundRect(Mint.copy(alpha = 0.5f), topLeft = androidx.compose.ui.geometry.Offset(-2.dp.toPx(), -2.dp.toPx()),
+                    drawRoundRect(accent.copy(alpha = 0.5f), topLeft = androidx.compose.ui.geometry.Offset(-2.dp.toPx(), -2.dp.toPx()),
                         size = androidx.compose.ui.geometry.Size(size.width + 4.dp.toPx(), size.height + 4.dp.toPx()),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(9.dp.toPx()))
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius((if (compact) 7.dp else 9.dp).toPx()))
                 }
                 .clip(artShape)
         ) { GameCoverBox(game, gameTitle, Modifier.fillMaxSize()) }
-        Column(Modifier.weight(1f, fill = false).widthIn(min = 140.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr(R.string.jukebox_resume), fontFamily = PixelFont, fontSize = 10.sp, color = Mint)
-            Text("%02d · %s".format(number, name), fontSize = if (tv) 17.sp else 15.sp, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(gameTitle + " · " + fmtTime(positionSec) + " / " + fmtTime(durationSec), fontSize = 12.sp, color = MintMuted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f, fill = false).widthIn(min = 140.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
+            if (!compact) Text(tr(R.string.jukebox_resume), fontFamily = PixelFont, fontSize = 10.sp, color = accent)
+            Text("%02d · %s".format(number, name), fontSize = if (compact) 13.sp else if (tv) 16.sp else 15.sp, fontWeight = FontWeight.Bold,
+                lineHeight = if (compact) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(gameTitle + " · " + fmtTime(positionSec) + " / " + fmtTime(durationSec), fontSize = if (compact) 11.sp else 12.sp,
+                lineHeight = if (compact) 13.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val f = if (durationSec > 0) (positionSec.toFloat() / durationSec).coerceIn(0f, 1f) else 0f
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.12f))) {
-                Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Mint))
+            Box(Modifier.fillMaxWidth().height(if (compact) 3.dp else 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.12f))) {
+                Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(accent))
             }
         }
-        val b = if (tv) 46.dp else 42.dp
+        val b = if (compact) 34.dp else if (tv) 46.dp else 42.dp
         Box(
-            Modifier.size(b).tvFocusGlow(CircleShape).clip(CircleShape).background(Mint).clickable(onClick = onPlay),
+            Modifier.size(b).tvFocusGlow(CircleShape).clip(CircleShape).background(accent).clickable(onClick = onPlay),
             contentAlignment = Alignment.Center
         ) {
             Icon(if (playing) IconPause else IconPlayLine,
                 contentDescription = if (playing) tr(R.string.player_pause) else tr(R.string.jukebox_resume_play),
-                tint = MintInk, modifier = Modifier.size(18.dp))
+                tint = onAccent, modifier = Modifier.size(if (compact) 16.dp else 18.dp))
         }
     }
 }
@@ -1574,8 +1604,9 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
     // --- valeurs de la maquette : téléphone / télé
     val pad = if (landscape) PaddingValues(start = 32.dp, end = 32.dp, top = 22.dp, bottom = 0.dp)
               else PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp)
-    // Le lecteur n'existe QUE dans la page du jeu : quitter la page (retour, autre onglet) coupe la musique.
-    DisposableEffect(entry.rom.absolutePath) { onDispose { MP.stop(keepQueue = false) } }
+    // Le lecteur suit la page du jeu ; au retour au Jukebox il continue (bandeau Reprendre), quitter l'onglet le coupe.
+    // Retour au Jukebox : la musique continue (le bandeau Reprendre devient le lecteur) ; elle s'arrête quand on
+    // quitte l'onglet Jukebox (voir MusicScreen).
     val playingHere = player.current != null && player.gameKey == key
     val miniSpace = if (playingHere) (if (landscape) 62.dp else 72.dp) else 0.dp
     Box(Modifier.fillMaxSize()) {
@@ -3822,11 +3853,13 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
         )
         Text(tr(R.string.about_version))
         Text(tr(R.string.about_discord))
-        // [GB Flash Player] Remerciements aux testeurs
-        Text(
-            tr(R.string.about_thanks),
-            modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
-        )
+        // [GB Flash Player] Développement (développeur principal et participants), puis testeurs
+        listOf(R.string.about_developers, R.string.about_testers).forEach { res ->
+            Text(
+                tr(res),
+                modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
+            )
+        }
         // [GB Flash Player] Télécommande : chaque paragraphe est sélectionnable, sinon la page ne défile pas
         // jusqu'en bas (le défilement suit le focus, et un simple texte n'en reçoit pas).
         val aboutText = (
