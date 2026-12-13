@@ -204,7 +204,7 @@ class MusicService : MediaBrowserService() {
             .setMediaId(GAME + g.rom.absolutePath)
             .setTitle(g.title)
             .setSubtitle(tr(R.string.music_tracks_count, g.queue.size))
-            .setIconBitmap(coverOf(g.rom, 256) ?: placeholder(g.title, g.rom, 256))
+            .setIconBitmap(coverOf(g.rom, 256) ?: noCover(g.title, g.rom, 256))
             .build()
         MediaBrowser.MediaItem(d, MediaBrowser.MediaItem.FLAG_BROWSABLE)
     }.toMutableList()
@@ -316,50 +316,16 @@ class MusicService : MediaBrowserService() {
                         ?: BoxArt.getOrFetch(this@MusicService, rom)   // pas encore téléchargée : comme la page du jeu
                     f?.let { decodeScaled(it, 512) }
                 } catch (_: Exception) { null }
-                    ?: try { placeholder(rom.nameWithoutExtension.substringBefore(" ("), rom, 512) } catch (_: Exception) { null }
+                    ?: noCover(MusicPlayer.state.value.gameTitle.ifBlank { rom.nameWithoutExtension }, rom, 512)
             }
             if (artRom == path) artFlow.value = bmp
         }
     }
 
-    /**
-     * [GB Flash Player] Jeu sans jaquette : cartouche dessinée aux couleurs de l'appli, avec les initiales du jeu et sa
-     * console (sinon Android Auto affiche un triangle d'avertissement à la place de l'image).
-     */
-    private fun placeholder(title: String, rom: File, size: Int): Bitmap {
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val c = android.graphics.Canvas(bmp)
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-        val k = size / 256f
-        val ext = rom.extension.lowercase()
-        val accent = when (ext) { "gba" -> 0xFF5EE6C8.toInt(); "gbc" -> 0xFFFFB74D.toInt(); else -> 0xFFF08423.toInt() }   // menthe du Jukebox / orange
-        c.drawColor(0xFF18161F.toInt())
-        // cartouche : corps arrondi, coin haut droit coupé, rainures en haut
-        p.color = accent
-        val body = android.graphics.Path().apply {
-            moveTo(64 * k, 24 * k); lineTo(178 * k, 24 * k); lineTo(196 * k, 42 * k); lineTo(196 * k, 222 * k)
-            quadTo(196 * k, 232 * k, 186 * k, 232 * k); lineTo(70 * k, 232 * k); quadTo(60 * k, 232 * k, 60 * k, 222 * k)
-            lineTo(60 * k, 28 * k); quadTo(60 * k, 24 * k, 64 * k, 24 * k); close()
-        }
-        c.drawPath(body, p)
-        p.color = 0x33000000
-        for (i in 0..3) c.drawRect((84 + i * 24) * k, 32 * k, (96 + i * 24) * k, 44 * k, p)
-        // étiquette : initiales
-        p.color = 0xFF0E0D12.toInt()
-        c.drawRoundRect(78 * k, 58 * k, 178 * k, 168 * k, 8 * k, 8 * k, p)
-        val words = title.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-        val initials = (if (words.size >= 2) "" + words[0][0] + words[1][0] else words.firstOrNull()?.take(2) ?: "?").uppercase()
-        p.color = accent
-        p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-        p.textAlign = android.graphics.Paint.Align.CENTER
-        p.textSize = 52 * k
-        c.drawText(initials, 128 * k, 113 * k - (p.ascent() + p.descent()) / 2, p)
-        // console, sous l'étiquette
-        p.color = 0xFF0E0D12.toInt()
-        p.textSize = 26 * k
-        c.drawText(ext.uppercase().ifEmpty { "GB" }, 128 * k, 208 * k, p)
-        return bmp
-    }
+    /** Jeu sans jaquette : la jaquette dessinée du Jukebox (dégradé, titre en écriture pixel, cartouche). */
+    private fun noCover(title: String, rom: File, size: Int): Bitmap? = try {
+        fr.alanpradet.fgbxplayer.ui.noCoverBitmap(this, title, rom.extension.equals("gba", ignoreCase = true), size)
+    } catch (_: Exception) { null }
 
     /** Image réduite (≤ [max] px) : une notification refuse les très grandes images. */
     private fun decodeScaled(f: File, max: Int): Bitmap? {
