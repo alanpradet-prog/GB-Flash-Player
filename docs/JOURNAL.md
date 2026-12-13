@@ -615,4 +615,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   joint aux fichiers de la compilation. Docs : README, AGENTS, PUBLIER_UNE_VERSION.
 - 13/12 22 h 50 : `outils/signature/3_comparer_avec_une_autre_cle.bat` (lecture seule) : affiche l'empreinte SHA-256 de
   la clé de GB Flash Player et d'une autre clé (ex. celle de l'appli IPTV d'Alan) pour prouver qu'elles sont différentes.
+- 13/12 23 h 10 : **signature sur le PC** (les secrets GitHub posaient problème) : `app/build.gradle.kts` lit
+  `%USERPROFILE%\GBFP_cles` (clé, lignée, fichier « MOTS DE PASSE » écrit par le script 4). `playRelease` (.aab) est
+  signé avec la clé de publication ; `assembleDiscordRelease` est suivi de `signerAvecRotation` (apksigner, lignée,
+  rotation à partir d'Android 9). Sans ce dossier : signature debug comme avant. Rien de secret dans le dépôt.
 

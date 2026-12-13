@@ -3,6 +3,19 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// [GB Flash Player] Signature de publication SUR LE PC (13/12) : si le dossier %USERPROFILE%\GBFP_cles existe
+// (clé gbfp-release.jks + lignée + fichier « MOTS DE PASSE »), Android Studio signe tout seul :
+//  - la version Google Play (.aab, variante playRelease) avec la clé de publication ;
+//  - l'APK Discord (discordRelease) avec la rotation debug → publication (mise à jour sans désinstaller).
+// Sans ce dossier (autre PC, GitHub) : signature debug, comme avant. Aucune clé ni mot de passe dans le dépôt.
+val clesDir = File(System.getProperty("user.home"), "GBFP_cles")
+val releaseKs = File(clesDir, "gbfp-release.jks")
+val lineageFile = File(clesDir, "gbfp-lineage.bin")
+val releasePass: String? = File(clesDir, "MOTS DE PASSE - A GARDER PRECIEUSEMENT.txt").takeIf { it.isFile }
+    ?.readLines()?.firstOrNull { it.startsWith("Mot de passe") }?.substringAfter(" : ")?.trimEnd()
+    ?: System.getenv("RELEASE_KEYSTORE_PASSWORD")
+val clePublication = releaseKs.isFile && !releasePass.isNullOrEmpty()
+
 android {
     namespace = "fr.alanpradet.fgbxplayer"
     compileSdk = 36
@@ -19,6 +32,15 @@ android {
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         // Nom affiché sous l'icône (la variante « beta » a le sien, voir plus bas)
         manifestPlaceholders["appLabel"] = "@string/app_name"
+    }
+
+    signingConfigs {
+        if (clePublication) create("publication") {
+            storeFile = releaseKs
+            storePassword = releasePass
+            keyAlias = "gbfp"
+            keyPassword = releasePass
+        }
     }
 
     buildTypes {
@@ -79,6 +101,35 @@ android {
         jniLibs { useLegacyPackaging = true }       // LibretroDroid charge les cœurs depuis nativeLibraryDir
     }
 }
+
+// Version Google Play signée avec la clé de publication (si elle est sur ce PC)
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        if (clePublication && variant.flavorName == "play")
+            variant.signingConfig.setConfig(android.signingConfigs.getByName("publication"))
+    }
+}
+
+// APK Discord : re-signé avec la rotation (v1/v2 clé debug pour Android 8, v3 lignée à partir d'Android 9)
+val signerAvecRotation = tasks.register<Exec>("signerAvecRotation") {
+    val apk = layout.buildDirectory.file("outputs/apk/discord/release/app-discord-release.apk")
+    val sdk = androidComponents.sdkComponents.sdkDirectory
+    onlyIf { clePublication && lineageFile.isFile && apk.get().asFile.isFile }
+    doFirst {
+        val bt = sdk.get().asFile.resolve("build-tools").listFiles()?.filter { it.isDirectory }?.maxByOrNull { it.name }
+            ?: error("build-tools introuvable")
+        val tool = bt.resolve(if (System.getProperty("os.name").startsWith("Windows")) "apksigner.bat" else "apksigner")
+        val debugKs = File(System.getProperty("user.home"), ".android/debug.keystore")
+        environment("RELEASE_PASS", releasePass ?: "")
+        commandLine(tool.absolutePath, "sign",
+            "--ks", debugKs.absolutePath, "--ks-key-alias", "androiddebugkey", "--ks-pass", "pass:android", "--key-pass", "pass:android",
+            "--next-signer", "--ks", releaseKs.absolutePath, "--ks-key-alias", "gbfp", "--ks-pass", "env:RELEASE_PASS", "--key-pass", "env:RELEASE_PASS",
+            "--lineage", lineageFile.absolutePath, "--rotation-min-sdk-version", "28",
+            "--v1-signing-enabled", "true", "--v2-signing-enabled", "true", "--v3-signing-enabled", "true",
+            apk.get().asFile.absolutePath)
+    }
+}
+tasks.matching { it.name == "assembleDiscordRelease" }.configureEach { finalizedBy(signerAvecRotation) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
