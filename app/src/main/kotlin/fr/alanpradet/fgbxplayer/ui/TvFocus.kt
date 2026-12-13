@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -121,3 +122,32 @@ fun Modifier.tvFocusGlow(cornerRadius: Dp = 6.dp): Modifier = tvFocusGlow(Rounde
 
 /** Pour les boutons Material (forme « pilule » par défaut). */
 fun Modifier.tvFocusPill(): Modifier = tvFocusGlow(CircleShape)
+
+/**
+ * [GB Flash Player] Télécommande : appui LONG sur OK. Compose ne déclenche pas toujours onLongClick avec une touche,
+ * alors on gère OK nous-mêmes : relâché vite = [onClick], maintenu (la touche se répète) = [onLong] une seule fois.
+ * À placer AVANT combinedClickable (au doigt, c'est combinedClickable qui gère l'appui long).
+ */
+fun Modifier.tvOkLongPress(onClick: () -> Unit, onLong: () -> Unit): Modifier = composed {
+    var fired by remember { mutableStateOf(false) }
+    var down by remember { mutableStateOf(false) }
+    this.onPreviewKeyEvent { e ->
+        val k = e.nativeKeyEvent
+        val ok = k.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k.keyCode == android.view.KeyEvent.KEYCODE_ENTER ||
+            k.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+        if (!ok) return@onPreviewKeyEvent false
+        when (k.action) {
+            android.view.KeyEvent.ACTION_DOWN -> {
+                if (k.repeatCount == 0) { down = true; fired = false }
+                else if (down && !fired) { fired = true; onLong() }
+                true
+            }
+            android.view.KeyEvent.ACTION_UP -> {
+                if (down && !fired) onClick()
+                down = false; fired = false
+                true
+            }
+            else -> false
+        }
+    }
+}

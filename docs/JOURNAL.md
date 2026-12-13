@@ -262,3 +262,6 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Mario Land DX : le mp3 « bip » envoyé venait d'un programme de test pas recompilé ; refait, il est bon.
   Pokémon Rouge officiel FR : absent de la base GB2MID (CRC faux dans la base) → pris en charge par la
   détection Game Freak hors base (envoi précédent).
+- 13/12 6 h 45 : **appui long sur la jaquette (Musique) ne marchait pas à la télécommande** : Compose ne
+  déclenche pas onLongClick avec la touche OK. Nouveau `tvOkLongPress` (TvFocus.kt) : OK relâché vite = ouvrir,
+  OK maintenu = « Réinitialiser la bande-son » (grille, liste, bande, grande jaquette de la bande-son).

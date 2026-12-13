@@ -554,6 +554,7 @@ private fun GameBand(
                         .then(if (i == target) Modifier.focusRequester(itemFocus) else Modifier)
                         .onFocusChanged { if (it.isFocused) sel = i }
                         .tvFocusGlow(shape).clip(shape)
+                        .then(if (onLongPress != null) Modifier.tvOkLongPress({ if (sel == i || !tvBand) onOpen(g) else sel = i }, { onLongPress(g) }) else Modifier)
                         .combinedClickable(
                             onClick = { if (sel == i || !tvBand) onOpen(g) else sel = i },
                             onLongClick = onLongPress?.let { f -> { f(g) } }
@@ -993,6 +994,7 @@ private fun MusicGamesPicker(
                     Row(
                         Modifier.fillMaxWidth().then(if (i == target) Modifier.focusRequester(itemFocus) else Modifier)
                             .tvFocusGlow(shape).clip(shape).background(glassColor()).border(glassBorder(), shape)
+                            .tvOkLongPress({ onOpen(g) }, { resetGame = g })
                             .combinedClickable(onClick = { onOpen(g) }, onLongClick = { resetGame = g })
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1032,7 +1034,8 @@ private fun MusicGamesPicker(
                     Modifier.fillMaxWidth().then(if (i == target) Modifier.focusRequester(itemFocus) else Modifier)
                         .tvFocusGlow(cardShape).clip(cardShape)
                         .background(glassColor()).border(glassBorder(), cardShape)
-                        .combinedClickable(onClick = { onOpen(g) }, onLongClick = { resetGame = g })
+                        .tvOkLongPress({ onOpen(g) }, { resetGame = g })
+                            .combinedClickable(onClick = { onOpen(g) }, onLongClick = { resetGame = g })
                         .padding(if (compact) 8.dp else 10.dp),
                     verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
                 ) {
@@ -1177,6 +1180,7 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
             val cs = RoundedCornerShape(9.dp)
             Box(Modifier.size(if (landscape) 96.dp else 92.dp).tvFocusGlow(cs).clip(cs)
                 .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), cs)
+                .tvOkLongPress({}, { askReset = true })
                 .combinedClickable(onClick = {}, onLongClick = { askReset = true })) {
                 GameCoverBox(entry, title, Modifier.fillMaxSize())
             }
