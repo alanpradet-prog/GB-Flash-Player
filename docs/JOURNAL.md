@@ -619,4 +619,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   `%USERPROFILE%\GBFP_cles` (clé, lignée, fichier « MOTS DE PASSE » écrit par le script 4). `playRelease` (.aab) est
   signé avec la clé de publication ; `assembleDiscordRelease` est suivi de `signerAvecRotation` (apksigner, lignée,
   rotation à partir d'Android 9). Sans ce dossier : signature debug comme avant. Rien de secret dans le dépôt.
+- 13/12 23 h 25 : `2_secrets_github.bat` devient **automatique** (`secrets_github_auto.ps1`, GitHub CLI) : installe gh
+  si besoin, connexion GitHub dans le navigateur, puis envoie les 4 secrets (clés en base64, mot de passe lu dans le
+  fichier « MOTS DE PASSE ») et affiche la liste. Plus rien à taper. La signature sur le PC reste en plus.
 
