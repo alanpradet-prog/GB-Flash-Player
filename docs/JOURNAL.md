@@ -32,6 +32,10 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   - plus ancien : réglages Bluetooth.
   Ce n'est pas un vrai Google Cast intégré : les appareils Cast n'apparaissent que si Android les propose lui-même.
   Masqué sur Android TV.
+- La fenêtre « Réinitialiser la bande-son » (choix du moteur) ne s'ouvre plus par appui long, ni sur les pochettes du
+  Jukebox ni sur la jaquette de la page du jeu. Elle s'ouvre depuis le Diagnostic (`onReset`). Les boutons
+  Copier, Partager et Exporter sont dans un `FlowRow` : en `Row`, « Exporter » était écrasé en hauteur sur un téléphone
+  de 412 dp.
 - Vérifié : compilation Kotlin du service (kotlinc). Aucune compilation Gradle locale (réseau). À tester sur appareil :
   écran éteint, retour à l'appli par la notification, casque Bluetooth, Android TV (bouton Accueil), Android 14.
 

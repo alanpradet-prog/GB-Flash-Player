@@ -397,6 +397,8 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="which_game_title">À quel jeu appartient cette save ?</string>
     <string name="theme_gbrewfr">GBrewFR</string>
     <string name="wallpaper_gbrewfr">GBrewFR uni</string>
+    <string name="diag_engine_section">Moteur de musique</string>
+    <string name="diag_engine_button">Choisir le moteur et réinitialiser…</string>
     <string name="engine_choice_title">Moteur pour la nouvelle recherche</string>
     <string name="engine_auto">Automatique (conseillé)</string>
     <string name="engine_specialized">Moteurs spécialisés (SameBoy, Game Music Emu, hUGEDriver, Maxmod)</string>

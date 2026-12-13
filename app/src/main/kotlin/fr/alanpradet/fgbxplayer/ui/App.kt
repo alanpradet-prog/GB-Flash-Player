@@ -919,9 +919,7 @@ private fun MusicGamesPicker(
             okF && (query.isBlank() || (names[g.name] ?: g.name).contains(query, true) || g.name.contains(query, true))
         }
     }
-    // Appui long sur la jaquette : réinitialiser la bande-son du jeu (elle sera recherchée de nouveau)
-    var resetGame by remember { mutableStateOf<GameEntry?>(null) }
-    resetGame?.let { g -> ResetSoundtrackDialog(g) { resetGame = null } }
+    // (Réinitialiser la bande-son / choix du moteur : dans le Diagnostic de la page du jeu, plus par appui long)
     // Le bouton d'affichage garde la sélection quand on change d'affichage
     val viewFocus = remember { FocusRequester() }
     var refocus by remember { mutableStateOf(false) }
@@ -948,7 +946,6 @@ private fun MusicGamesPicker(
             info = { g -> rememberMusicInfo(g) },
             focusName = games.firstOrNull { it.rom.absolutePath == focusPath }?.name,
             onFocused = onFocused,
-            onLongPress = { resetGame = it },
             onOpen = onOpen
         )
         return
@@ -1141,8 +1138,7 @@ private fun MusicGamesPicker(
                     Row(
                         Modifier.fillMaxWidth().then(if (i == target) Modifier.focusRequester(itemFocus) else Modifier)
                             .tvFocusGlow(shape).clip(shape).background(glassColor()).border(glassBorder(), shape)
-                            .tvOkLongPress({ onOpen(g) }, { resetGame = g })
-                            .combinedClickable(onClick = { onOpen(g) }, onLongClick = { resetGame = g })
+                            .clickable { onOpen(g) }
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -1175,9 +1171,8 @@ private fun MusicGamesPicker(
                 val g = shown[i]
                 JukeboxSleeve(
                     g, rememberGameTitle(g), rememberMusicInfo(g, short = true), landscape,
-                    (if (i == target) Modifier.focusRequester(itemFocus) else Modifier)
-                        .tvOkLongPress({ onOpen(g) }, { resetGame = g }),
-                    onLongPress = { resetGame = g }
+                    (if (i == target) Modifier.focusRequester(itemFocus) else Modifier),
+                    onLongPress = {}
                 ) { onOpen(g) }
             }
         }
@@ -1395,7 +1390,7 @@ private fun JukeboxSleeve(g: GameEntry, title: String, info: String, tv: Boolean
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?, music: fr.alanpradet.fgbxplayer.music.GameMusic?,
-                                  onClose: () -> Unit) {
+                                  onReset: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val ML = fr.alanpradet.fgbxplayer.music.MusicLibrary
     val MP = fr.alanpradet.fgbxplayer.music.MusicPlayer
@@ -1454,7 +1449,12 @@ private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?,
                             label = { Text(tr(label)) }, modifier = Modifier.tvFocusGlow(8.dp))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Moteur de la bande-son (Automatique / spécialisés / GB Flash Player) : choisi en réinitialisant
+                Text(tr(R.string.diag_engine_section), fontWeight = FontWeight.SemiBold)
+                OutlinedButton(onClick = onReset, modifier = Modifier.tvFocusGlow(7.dp)) { Text(tr(R.string.diag_engine_button)) }
+                // Boutons à la ligne si l'écran est étroit (avant : « Exporter » écrasé en hauteur sur téléphone)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("GB Flash Player diagnostic", text))
@@ -1584,10 +1584,10 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
     val player by MP.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(0) }
     var renameTrack by remember { mutableStateOf<fr.alanpradet.fgbxplayer.music.MusicTrack?>(null) }
-    // Appui long sur la jaquette : réinitialiser puis relancer la recherche tout de suite
+    // Diagnostic → « Choisir le moteur et réinitialiser » : réinitialiser puis relancer la recherche tout de suite
     var askReset by remember { mutableStateOf(false) }
     var showDiag by remember { mutableStateOf(false) }
-    if (showDiag) MusicDiagnosticDialog(entry, title, key, music) { showDiag = false }
+    if (showDiag) MusicDiagnosticDialog(entry, title, key, music, onReset = { showDiag = false; askReset = true }) { showDiag = false }
     // Liste prête (fin de la recherche ou ouverture) : la sélection va sur la 1re piste, pas sur la barre du bas
     val firstTrack = remember { FocusRequester() }
     LaunchedEffect(music?.key, music?.found, music?.tracks?.size) {
@@ -1639,10 +1639,8 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                 contentAlignment = Alignment.Center
             ) { Icon(IconBack, contentDescription = tr(R.string.music_back_to_games), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
             val cs = RoundedCornerShape(9.dp)
-            Box(Modifier.size(if (landscape) 96.dp else 92.dp).tvFocusGlow(cs).clip(cs)
-                .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), cs)
-                .tvOkLongPress({}, { askReset = true })
-                .combinedClickable(onClick = {}, onLongClick = { askReset = true })) {
+            Box(Modifier.size(if (landscape) 96.dp else 92.dp).clip(cs)
+                .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), cs)) {
                 GameCoverBox(entry, title, Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

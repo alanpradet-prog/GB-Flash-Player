@@ -398,6 +398,8 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="which_game_title">Which game does this save belong to?</string>
     <string name="theme_gbrewfr">GBrewFR</string>
     <string name="wallpaper_gbrewfr">GBrewFR solid</string>
+    <string name="diag_engine_section">Music engine</string>
+    <string name="diag_engine_button">Choose the engine and reset…</string>
     <string name="engine_choice_title">Engine for the new search</string>
     <string name="engine_auto">Automatic (recommended)</string>
     <string name="engine_specialized">Specialised engines (SameBoy, Game Music Emu, hUGEDriver, Maxmod)</string>
