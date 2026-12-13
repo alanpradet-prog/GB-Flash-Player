@@ -42,16 +42,18 @@ jobs:
       - name: Compiler l'APK release
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:assembleRelease :app:assembleBeta
+          ./gradlew --no-daemon :app:assembleDiscordRelease :app:assembleDiscordBeta :app:bundlePlayRelease
 
       - name: Nommer l'APK
         id: apk
         run: |
           NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts | tr ' ' '-')
-          cp app/build/outputs/apk/release/app-release.apk "GB-Flash-Player-$NAME.apk"
+          cp app/build/outputs/apk/discord/release/app-discord-release.apk "GB-Flash-Player-$NAME.apk"
           echo "file=GB-Flash-Player-$NAME.apk" >> "$GITHUB_OUTPUT"
-          cp app/build/outputs/apk/beta/app-beta.apk "GB-Flash-Player-$NAME-test.apk"
+          cp app/build/outputs/apk/discord/beta/app-discord-beta.apk "GB-Flash-Player-$NAME-test.apk"
           echo "beta=GB-Flash-Player-$NAME-test.apk" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab "GB-Flash-Player-$NAME-GooglePlay.aab"
+          echo "aab=GB-Flash-Player-$NAME-GooglePlay.aab" >> "$GITHUB_OUTPUT"
 
       # Signature de publication : clé de release + rotation depuis la clé de debug (lignée), pour que tout le monde
       # mette à jour SANS désinstaller. v1/v2 restent signés avec la clé de debug (Android 8 la vérifie encore),
@@ -79,6 +81,11 @@ jobs:
               "$APK"
             "$BT/apksigner" verify --verbose --print-certs "$APK" | grep -E "Verified using|Signer|certificate SHA-256" || true
           done
+          # Google Play : le fichier .aab est signé avec la clé de publication (clé d'importation ; Google le
+          # re-signe ensuite avec la clé de signature de l'appli, la même, transmise une fois dans la Play Console).
+          jarsigner -keystore "$RUNNER_TEMP/release.jks" -storepass:env RELEASE_PASS -keypass:env RELEASE_PASS \
+            -sigalg SHA256withRSA -digestalg SHA-256 "${{ steps.apk.outputs.aab }}" gbfp
+          jarsigner -verify "${{ steps.apk.outputs.aab }}" | tail -1
           rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/lineage.bin"
 
       - uses: actions/upload-artifact@v4
@@ -91,6 +98,12 @@ jobs:
         with:
           name: ${{ steps.apk.outputs.beta }}
           path: ${{ steps.apk.outputs.beta }}
+
+      # Version Google Play (.aab) : téléchargeable depuis la page de la compilation (jamais publiée dans la Release)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.aab }}
+          path: ${{ steps.apk.outputs.aab }}
 
       - name: Release (étiquettes v*)
         if: startsWith(github.ref, 'refs/tags/v')

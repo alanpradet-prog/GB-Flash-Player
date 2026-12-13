@@ -23,8 +23,9 @@ l'appli (À propos → Licences open source).
 
 ## Compiler
 1. **Android Studio** (récent), *File → Open* ce dossier. JDK 17+, SDK 36, NDK + CMake 3.22.1 (installés automatiquement).
-2. Variante **release** (*Build Variants*), puis *Build → Build App Bundle(s) / APK(s) → Build APK(s)*.
-3. APK : `app/build/outputs/apk/release/app-release.apk`.
+2. Variante **discordRelease** (*Build Variants*), puis *Build → Build App Bundle(s) / APK(s) → Build APK(s)*.
+3. APK : `app/build/outputs/apk/discord/release/app-discord-release.apk`.
+   La version **Google Play** (variante `playRelease`, fichier `.aab`) est produite et signée par GitHub Actions.
 
 Publier une version : [docs/PUBLIER_UNE_VERSION.md](docs/PUBLIER_UNE_VERSION.md).
 Agents IA / reprise du projet : [AGENTS.md](AGENTS.md).

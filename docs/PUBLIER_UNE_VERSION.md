@@ -19,7 +19,7 @@ Il suffit d'avoir augmenté `versionCode` / `versionName` avant.
   *New repository secret* `DEBUG_KEYSTORE_BASE64` = contenu de `debug.keystore` encodé en base64
   (PowerShell : `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore")) | Set-Clipboard`).
   Sans ce secret, l'APK de GitHub est signé avec une autre clé : les testeurs devraient désinstaller avant de l'installer.
-- APK local : variante **release** → `app/build/outputs/apk/release/app-release.apk`. Si le nom contient « -unsigned », ne pas le diffuser.
+- APK local : variante **discordRelease** → `app/build/outputs/apk/discord/release/app-discord-release.apk`. Si le nom contient « -unsigned », ne pas le diffuser.
 
 ## Clé de publication et rotation (depuis le 13/12)
 Les versions diffusées passent de la clé de debug à une **vraie clé de publication**, sans désinstallation grâce à la
@@ -41,3 +41,14 @@ v3 avec la lignée à partir d'Android 9.
 ## Testeurs et dépôt privé
 Les Releases d'un dépôt privé ne sont visibles que des **collaborateurs**. Options : inviter les testeurs (*Settings →
 Collaborators*, rôle Read), continuer à poster l'APK sur Discord, ou publier les APK dans un dépôt public séparé.
+
+## Google Play
+- GitHub Actions produit à chaque compilation **`GB-Flash-Player-<version>-GooglePlay.aab`** (variante `playRelease`,
+  sans « Accès à tous les fichiers »), signé avec la clé de publication : il se télécharge sur la page de la
+  compilation (*Actions* → la compilation → *Artifacts*). Il n'est jamais joint à la Release publique.
+- Play Console, une seule fois : *Signature d'application* → **utiliser sa propre clé** → exporter `gbfp-release.jks`
+  avec l'outil PEPK de Google (la Console donne la commande exacte et la clé de chiffrement) → envoyer le fichier .zip.
+  Clé d'importation = la même clé. Ainsi les testeurs Android 9+ passent de l'APK Discord à la version Play sans
+  désinstaller.
+- Chaque version : augmenter `versionCode` (Play refuse un numéro déjà utilisé), télécharger le .aab de la compilation
+  de l'étiquette, l'envoyer dans la Play Console.

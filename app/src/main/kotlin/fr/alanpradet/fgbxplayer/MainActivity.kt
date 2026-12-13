@@ -2,6 +2,7 @@ package fr.alanpradet.fgbxplayer
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,6 +49,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 15+ (targetSdk 35 et plus) affiche toujours l'appli sous les barres du système : même rendu sur
+        // toutes les versions, icônes claires (fond sombre), et les écrans gardent leurs marges (barre du haut, du bas).
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         lifecycleScope.launch {
             vm.launchEmulator.collectLatest { rom -> startEmulator(rom.absolutePath) }

@@ -606,4 +606,11 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   `2_secrets_github.bat` (base64 dans le presse-papiers, un secret à la fois). CI : nouvelle étape qui re-signe
   les APK (debug pour v1/v2, lignée + `--rotation-min-sdk-version 28` pour v3) si les secrets existent.
   Doc : docs/PUBLIER_UNE_VERSION.md. À faire par Alan sur son PC.
+- 13/12 22 h 30 : **préparation Google Play** (choix d'Alan : sa clé de publication comme clé de l'appli sur Play ;
+  version Play sans « Accès à tous les fichiers » ; il teste l'affichage sur l'APK). `targetSdk 36` (exigence Play
+  depuis le 31/08/2026), `enableEdgeToEdge` (icônes claires, barres transparentes) + marge de la barre du système sous
+  la barre du bas et sur les côtés du Jukebox. Deux canaux : `discord` (par défaut, APK) et `play` (.aab, manifeste
+  qui retire MANAGE_EXTERNAL_STORAGE, `BuildConfig.PLAY` ; rubrique « Dossiers des ROM » masquée à partir d'Android
+  11). CI : `assembleDiscordRelease`, `assembleDiscordBeta`, `bundlePlayRelease`, AAB signé (jarsigner, clé `gbfp`) et
+  joint aux fichiers de la compilation. Docs : README, AGENTS, PUBLIER_UNE_VERSION.
 

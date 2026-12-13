@@ -109,8 +109,11 @@ docs/                      protocoles, état des lecteurs, tests, feuille de rou
 - **GB Operator** : n'utiliser que les commandes de `docs/PROTOCOLE_GB_OPERATOR.md`.
 
 ## Compiler / publier
-- Ouvrir le dossier dans **Android Studio**, variante **release**, *Build → Build APK(s)* →
-  `app/build/outputs/apk/release/app-release.apk` (signé avec la clé debug locale, voir `docs/PUBLIER_UNE_VERSION.md`).
+- Deux canaux (flavors) : **discord** (APK hors Play, avec « Accès à tous les fichiers ») et **play** (.aab Google
+  Play, sans cette permission ; `BuildConfig.PLAY`). targetSdk 36 (exigence Play), affichage bord à bord.
+- Ouvrir le dossier dans **Android Studio**, variante **discordRelease**, *Build → Build APK(s)* →
+  `app/build/outputs/apk/discord/release/app-discord-release.apk` (clé debug locale : usage perso uniquement, les
+  versions diffusées viennent de GitHub Actions, voir `docs/PUBLIER_UNE_VERSION.md`).
 - **Publier** : augmenter `versionCode`/`versionName`, ajouter l'entrée `CHANGELOG.md`, puis double-clic sur
   **`publier_sur_github.bat`** (commit + push + étiquette `vX.Y.Z`). GitHub Actions (`.github/workflows/android.yml`)
   compile alors l'APK et crée la **Release** ; les testeurs (collaborateurs du dépôt privé) la téléchargent.

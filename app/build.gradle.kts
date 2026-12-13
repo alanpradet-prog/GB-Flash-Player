@@ -10,7 +10,8 @@ android {
     defaultConfig {
         applicationId = "fr.alanpradet.fgbxplayer"
         minSdk = 26
-        targetSdk = 34
+        // Google Play : nouvelles applis et mises à jour en Android 16 (API 36) depuis le 31/08/2026
+        targetSdk = 36
         versionCode = 96
         versionName = "0.9.6 Beta"
         // arm64 (téléphones, Retroid…) + armeabi-v7a (Android TV 32 bits, ex. TCL). Les cœurs libretro doivent exister
@@ -39,11 +40,28 @@ android {
             matchingFallbacks += listOf("release")   // modules :music et :libretrodroid : variante release
         }
     }
+    // [GB Flash Player] Deux canaux de diffusion (13/12) :
+    //  - « discord » : APK diffusé hors Play (Discord, Releases GitHub), avec « Accès à tous les fichiers »
+    //    pour lire les dossiers de ROM choisis (RetroArch…) sur Android 11 et plus ;
+    //  - « play » : version Google Play (fichier .aab), SANS cette permission (refusée par Google pour ce type
+    //    d'appli) : les dossiers de ROM choisis n'y sont proposés que jusqu'à Android 10.
+    flavorDimensions += "canal"
+    productFlavors {
+        create("discord") {
+            dimension = "canal"
+            isDefault = true
+            buildConfigField("boolean", "PLAY", "false")
+        }
+        create("play") {
+            dimension = "canal"
+            buildConfigField("boolean", "PLAY", "true")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     // [GB Flash Player] L'analyse « lint » de la compilation release plante sur MusicLibrary.kt (bogue de lint
     // lui-même : « Unexpected owner function: null », pas une erreur du code) : elle ne bloque plus la compilation.
     lint {

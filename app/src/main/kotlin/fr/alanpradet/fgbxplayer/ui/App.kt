@@ -441,7 +441,8 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
             )
         },
         bottomBar = {
-          Column {
+          // (barre du système en dessous, Android 15+ : la barre de l'appli reste au-dessus)
+          Column(Modifier.navigationBarsPadding()) {
             // Barre de musique dans tout le Jukebox (liste des jeux, page d'un autre jeu) dès qu'un morceau est chargé ;
             // pas dans la page du jeu en cours, qui a déjà la sienne. Dans les autres onglets : la notification suffit.
             val player by fr.alanpradet.fgbxplayer.music.MusicPlayer.state.collectAsStateWithLifecycle()
@@ -522,7 +523,9 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
         }
     ) { pad ->
         // Jukebox : la page descend sous la barre du bas (voile jusqu'en bas, pochettes qui passent sous la barre)
-        val padNow = if (tab == Tab.MUSIC) PaddingValues(top = pad.calculateTopPadding()) else pad
+        val ldir = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val padNow = if (tab == Tab.MUSIC) PaddingValues(start = pad.calculateStartPadding(ldir), top = pad.calculateTopPadding(),
+            end = pad.calculateEndPadding(ldir)) else pad
         val bottomPx = with(androidx.compose.ui.platform.LocalDensity.current) { pad.calculateBottomPadding().toPx() }
         Box(Modifier.padding(padNow).fillMaxSize()) {
             when (tab) {
@@ -4029,6 +4032,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
  */
 @Composable
 private fun RomFoldersSection(vm: AppViewModel) {
+    // Version Google Play : pas d'« Accès à tous les fichiers » (refusé par Google) → dossiers de ROM choisis
+    // impossibles à lire à partir d'Android 11 : la rubrique n'y est pas proposée.
+    if (fr.alanpradet.fgbxplayer.BuildConfig.PLAY && android.os.Build.VERSION.SDK_INT >= 30) return
     val ctx = LocalContext.current
     val prefs = remember { fr.alanpradet.fgbxplayer.data.Prefs(ctx) }
     val SA = fr.alanpradet.fgbxplayer.data.StorageAccess
