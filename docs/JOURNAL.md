@@ -542,3 +542,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   MusicPlayer : calcul dans un fil à part (la lecture n'attend pas), cache en mémoire ; listenPlan = 1 tour
   (2 si < 30 s) puis fondu linéaire de 8 s ; PlayerState.loopLength pour la durée affichée. Autres moteurs :
   LOOP_LENGTH_SEC (180 s) inchangé.
+  Ajout Maxmod (homebrews GBA) : `Maxmod.measure` (maxmod.c) avance seulement le séquenceur (mppProcessTickMain,
+  sans mmMix) en additionnant samples_per_tick, jusqu'à relire une ligne dans le même état (position, ligne,
+  ploop_times) : couvre la fin de liste (repeat_position) et les sauts Bxx/Cxx en arrière. Maxmod n'a qu'un état
+  global : mesure faite dans le constructeur, avant start(), et gardée en cache (Maxmod.passMs la relit).
+  Pas testé sur un vrai module (mmutil non disponible ici) : compilation vérifiée, CI.
