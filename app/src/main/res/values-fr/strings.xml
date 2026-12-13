@@ -388,4 +388,8 @@
     <string name="which_game_title">À quel jeu appartient cette save ?</string>
     <string name="theme_gbrewfr">GBrewFR</string>
     <string name="wallpaper_gbrewfr">GBrewFR uni</string>
+    <string name="engine_choice_title">Moteur pour la nouvelle recherche</string>
+    <string name="engine_auto">Automatique (conseillé)</string>
+    <string name="engine_smalink">Moteurs de Smalink (dédiés, puis recherche SameBoy)</string>
+    <string name="engine_alan">Moteur d\'Alan (recherche automatique)</string>
 </resources>

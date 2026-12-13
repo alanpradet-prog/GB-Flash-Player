@@ -324,3 +324,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   le jeu ; MusicPlayer ouvre la source du module pour ces jeux. Base GB2MID : une seule copie (la sienne,
   assets/gb2mid.tsv du module) ; l'ancienne `musique/gb2mid_jeux.tsv` retirée. Tests du module sur PC : OK
   (Maxmod, Tetris, Make, hUGE, Hudson, LADX/libgme). ALGO 8. Crédits À propos (fr/en) : SameBoy, libgme, Maxmod, hUGE.
+- 13/12 9 h 00 : précisions de Smalink (SameBoy = jeux de la base GB2MID sans moteur défini ; hUGE ancien/récent
+  choisi automatiquement ; GBA : agbplay commerce, Maxmod homebrews Butano ; surcharge possible dans ses
+  Diagnostics). Ajout du **choix du moteur par jeu** dans la fenêtre de l'appui long (Réinitialiser) : Automatique /
+  Moteurs de Smalink (dédiés puis SameBoy, sans les nôtres) / Moteur d'Alan (sans ceux de Smalink). Choix retenu
+  pour le jeu (préférences « musique_moteur »), même après une réinitialisation. Textes fr/en.

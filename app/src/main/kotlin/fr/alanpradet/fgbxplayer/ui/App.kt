@@ -1092,11 +1092,35 @@ private fun ResetSoundtrackDialog(g: GameEntry, onDone: (Boolean) -> Unit) {
     val ML = fr.alanpradet.fgbxplayer.music.MusicLibrary
     val title = rememberGameTitle(g)
     val scope = rememberCoroutineScope()
+    val EC = fr.alanpradet.fgbxplayer.music.EngineChoice
+    // moteur à utiliser pour la prochaine recherche (retenu pour ce jeu)
+    var choice by remember { mutableStateOf(EC.AUTO) }
+    LaunchedEffect(g.rom.absolutePath) {
+        choice = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ML.choiceOf(ctx, ML.keyCached(g.rom)) }
+    }
     AlertDialog(
         onDismissRequest = { onDone(false) },
         title = { Text(tr(R.string.reset_soundtrack)) },
         text = {
-            Text(tr(R.string.reset_soundtrack_text, title))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr(R.string.reset_soundtrack_text, title))
+                Text(tr(R.string.engine_choice_title), fontWeight = FontWeight.SemiBold)
+                listOf(EC.AUTO to R.string.engine_auto, EC.SMALINK to R.string.engine_smalink, EC.ALAN to R.string.engine_alan)
+                    .forEach { (c, label) ->
+                        val sel = choice == c
+                        val shape = RoundedCornerShape(6.dp)
+                        Row(
+                            Modifier.fillMaxWidth().tvFocusGlow(shape).clip(shape)
+                                .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else Color.Transparent)
+                                .clickable { choice = c }.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RadioButton(selected = sel, onClick = null)
+                            Text(tr(label), fontSize = 14.sp)
+                        }
+                    }
+            }
         },
         confirmButton = {
             TextButton(onClick = {
@@ -1104,6 +1128,7 @@ private fun ResetSoundtrackDialog(g: GameEntry, onDone: (Boolean) -> Unit) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         val k = ML.keyCached(g.rom)
                         ML.cancel(k)
+                        ML.setChoice(ctx, k, choice)
                         ML.forget(ctx, k)
                     }
                     onDone(true)

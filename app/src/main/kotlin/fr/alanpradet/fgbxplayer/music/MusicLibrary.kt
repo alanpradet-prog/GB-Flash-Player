@@ -23,6 +23,12 @@ data class GameMusic(val key: String, val found: Boolean, val engine: IntArray, 
                      val titlesTried: Boolean = false,
                      val route: String = "")   // "" = nos moteurs ; sinon moteur de Smalink (voir Specialized)
 
+/**
+ * Moteur choisi pour un jeu (appui long sur la jaquette → Réinitialiser) : AUTO = ordre normal ; SMALINK = seulement
+ * les moteurs de Smalink (dédiés, puis recherche SameBoy) ; ALAN = seulement nos moteurs.
+ */
+enum class EngineChoice { AUTO, SMALINK, ALAN }
+
 /** État d'une recherche en cours. */
 data class ScanState(val phase: String, val percent: Int)
 
@@ -156,11 +162,21 @@ object MusicLibrary {
                 setScan(key, ScanState(tr(R.string.scan_engine), 0))
                 val bytes = rom.readBytes()
                 val gba = rom.extension.equals("gba", true)
+                val choice = choiceOf(ctx, key)
                 // 1) profils dédiés de Smalink (Zelda LADX / Oracles, Tetris, GB Studio, homebrews GBA Butano)
-                val ded = try { Specialized.dedicated(ctx, bytes, md5Of(bytes), gba) } catch (_: Exception) { null }
+                val ded = if (choice == EngineChoice.ALAN) null
+                    else try { Specialized.dedicated(ctx, bytes, md5Of(bytes), gba) } catch (_: Exception) { null }
                 if (cancelKey == key) return@synchronized null
                 if (ded != null) return@synchronized saveRoute(ctx, key, ded)
-                if (gba) return@synchronized scanGba(ctx, key, bytes)
+                if (gba) return@synchronized scanGba(ctx, key, bytes)   // GBA du commerce : agbplay (le même chez Smalink)
+                // moteurs de Smalink forcés : sa recherche SameBoy directement, sans nos moteurs
+                if (choice == EngineChoice.SMALINK) {
+                    lastResort(ctx, key, bytes)?.let { return@synchronized it }
+                    if (cancelKey == key) return@synchronized null
+                    val none = GameMusic(key, false, IntArray(9), emptyList())
+                    save(ctx, none, JSONObject())
+                    return@synchronized none
+                }
                 val engine = IntArray(9)
                 val r = GbsNative.discover(bytes, engine) { step, total ->
                     setScan(key, ScanState(tr(R.string.scan_engine), (step * 30 / maxOf(1, total)).coerceAtMost(30)))
@@ -169,7 +185,7 @@ object MusicLibrary {
                 if (r < 0) return@synchronized null
                 if (r == 0) {
                     // 3) dernier recours : recherche générique SameBoy de Smalink
-                    lastResort(ctx, key, bytes)?.let { return@synchronized it }
+                    if (choice == EngineChoice.AUTO) lastResort(ctx, key, bytes)?.let { return@synchronized it }
                     val m = GameMusic(key, false, engine, emptyList())
                     save(ctx, m, JSONObject())
                     return@synchronized m
@@ -204,7 +220,7 @@ object MusicLibrary {
                     cancelKey == key
                 }
                 if (n < 0) return@synchronized null
-                if (n == 0) lastResort(ctx, key, bytes)?.let { return@synchronized it }
+                if (n == 0 && choice == EngineChoice.AUTO) lastResort(ctx, key, bytes)?.let { return@synchronized it }
                 val tracks = (0 until n).map { i ->
                     MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], tr(R.string.track_default, i + 1))
                 }
@@ -227,6 +243,16 @@ object MusicLibrary {
                 setScan(key, null)
             }
         }
+    }
+
+    private fun choicePrefs(ctx: Context) = ctx.getSharedPreferences("musique_moteur", Context.MODE_PRIVATE)
+
+    /** Moteur choisi pour ce jeu (gardé même quand la bande-son est réinitialisée). */
+    fun choiceOf(ctx: Context, key: String): EngineChoice =
+        runCatching { EngineChoice.valueOf(choicePrefs(ctx).getString(key, null) ?: "") }.getOrDefault(EngineChoice.AUTO)
+
+    fun setChoice(ctx: Context, key: String, c: EngineChoice) {
+        choicePrefs(ctx).edit().apply { if (c == EngineChoice.AUTO) remove(key) else putString(key, c.name) }.apply()
     }
 
     private fun md5Of(b: ByteArray) = MessageDigest.getInstance("MD5").digest(b).joinToString("") { "%02x".format(it) }
