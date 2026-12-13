@@ -85,6 +85,8 @@ jobs:
           done
           # Google Play : le fichier .aab est signé avec la clé de publication (clé d'importation ; Google le
           # re-signe ensuite avec la clé de signature de l'appli, la même, transmise une fois dans la Play Console).
+          # (le .aab sort de Gradle déjà signé avec la clé de debug : on retire cette signature, Google n'en veut qu'une)
+          zip -q -d "${{ steps.apk.outputs.aab }}" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
           jarsigner -keystore "$RUNNER_TEMP/release.jks" -storepass:env RELEASE_PASS -keypass:env RELEASE_PASS \
             -sigalg SHA256withRSA -digestalg SHA-256 "${{ steps.apk.outputs.aab }}" gbfp
           jarsigner -verify -verbose -certs "${{ steps.apk.outputs.aab }}" | grep -m2 -E "CN=|jar verified" || true
