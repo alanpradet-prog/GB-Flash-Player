@@ -381,4 +381,10 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   si on quitte vraiment la page). **Reprendre** aux couleurs du **thème** (bouton, barre, contour, comme le lecteur de
   la page d'un jeu). **Télé** : la lueur et le contour de la pochette sélectionnée n'étaient plus coupés en haut de la
   grille (marge de 24 autour des pochettes).
+- 13/12 12 h 40 : **retour d'une bande-son vers le Jukebox** : la musique continue (le bandeau Reprendre sert de
+  lecteur) ; elle s'arrête seulement en quittant l'onglet Jukebox. **À propos** : rubrique « Développement »
+  (AlanPradet développeur principal ; participent au développement : Smalink — moteurs de musique spécialisés,
+  musique GBA, thème GBrewFR, traduction anglaise, idée du diagnostic ; Mister Chocos — captures USB du GB Operator
+  et nombreux tests) et rubrique « Testeurs » (Binc, Mister Chocos, GBrew/Smalink, Mugen) à la place des
+  remerciements (texte `about_thanks` retiré). fr/en.
 

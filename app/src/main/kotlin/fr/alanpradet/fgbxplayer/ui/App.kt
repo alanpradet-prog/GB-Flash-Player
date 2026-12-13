@@ -1603,10 +1603,9 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
     // --- valeurs de la maquette : téléphone / télé
     val pad = if (landscape) PaddingValues(start = 32.dp, end = 32.dp, top = 22.dp, bottom = 0.dp)
               else PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp)
-    // Le lecteur n'existe QUE dans la page du jeu : quitter la page (retour, autre onglet) coupe la musique.
-    // Rotation de l'écran : l'activité est recréée, la musique ne doit pas s'arrêter
-    val act = ctx as? android.app.Activity
-    DisposableEffect(entry.rom.absolutePath) { onDispose { if (act?.isChangingConfigurations != true) MP.stop(keepQueue = false) } }
+    // Le lecteur suit la page du jeu ; au retour au Jukebox il continue (bandeau Reprendre), quitter l'onglet le coupe.
+    // Retour au Jukebox : la musique continue (le bandeau Reprendre devient le lecteur) ; elle s'arrête quand on
+    // quitte l'onglet Jukebox (voir MusicScreen).
     val playingHere = player.current != null && player.gameKey == key
     val miniSpace = if (playingHere) (if (landscape) 62.dp else 72.dp) else 0.dp
     Box(Modifier.fillMaxSize()) {
@@ -3853,11 +3852,13 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
         )
         Text(tr(R.string.about_version))
         Text(tr(R.string.about_discord))
-        // [GB Flash Player] Remerciements aux testeurs
-        Text(
-            tr(R.string.about_thanks),
-            modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
-        )
+        // [GB Flash Player] Développement (développeur principal et participants), puis testeurs
+        listOf(R.string.about_developers, R.string.about_testers).forEach { res ->
+            Text(
+                tr(res),
+                modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
+            )
+        }
         // [GB Flash Player] Télécommande : chaque paragraphe est sélectionnable, sinon la page ne défile pas
         // jusqu'en bas (le défilement suit le focus, et un simple texte n'en reçoit pas).
         val aboutText = (
