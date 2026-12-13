@@ -143,7 +143,7 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="emu_sgb_off_restart">Super Game Boy disabled (restart required)</string>
     <string name="emu_sgb_on">Super Game Boy enabled.</string>
     <string name="emu_sgb_on_restart">Super Game Boy enabled (restart required)</string>
-    <string name="emu_shader_hint">The effect applies immediately and the last choice is remembered.</string>
+    <string name="emu_shader_hint">The effect applies immediately. The choice is remembered separately for Game Boy / Color and for GBA.</string>
     <string name="emu_slot">Slot %1$d</string>
     <string name="emu_slot_empty">Slot %1$d empty</string>
     <string name="emu_sound_muted_menu">"Sound  (muted)"</string>

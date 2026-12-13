@@ -155,8 +155,9 @@ class EmulatorActivity : ComponentActivity() {
         lib = Library(this)
         isGba = romFile.extension.equals("gba", true)
         saveFile = lib.saveFile(romFile)
-        shaderMode = prefs.shaderMode.coerceIn(0, SHADERS.size - 1)
-        integerScale = prefs.integerScale
+        // Shader et pixels entiers : un réglage pour la Game Boy / Color, un autre pour la GBA
+        shaderMode = (if (isGba) prefs.shaderModeGba else prefs.shaderMode).coerceIn(0, SHADERS.size - 1)
+        integerScale = if (isGba) prefs.integerScaleGba else prefs.integerScale
         gbPalette = prefs.gbPalette.coerceIn(0, GB_PALETTES.size - 1)
         // Super Game Boy (expérimental) : mGBA, uniquement si l'option est cochée et le cœur présent
         useSgb = !isGba && prefs.sgbMode && resolveCore(true) != null
@@ -539,7 +540,7 @@ class EmulatorActivity : ComponentActivity() {
                             selected = shaderMode,
                             onSelect = { i ->
                                 shaderMode = i
-                                prefs.shaderMode = i
+                                if (isGba) prefs.shaderModeGba = i else prefs.shaderMode = i
                                 try { retro?.shader = SHADERS[i].config } catch (_: Exception) {}
                                 status = tr(R.string.emu_status_shader, SHADERS[i].label)
                             },
@@ -662,7 +663,7 @@ class EmulatorActivity : ComponentActivity() {
                             integerScale = integerScale,
                             onToggleIntegerScale = {
                                 integerScale = !integerScale
-                                prefs.integerScale = integerScale
+                                if (isGba) prefs.integerScaleGba = integerScale else prefs.integerScale = integerScale
                                 applyScreenScale()
                                 status = if (integerScale) tr(R.string.emu_integer_scale_on) else tr(R.string.emu_integer_scale_off)
                             },

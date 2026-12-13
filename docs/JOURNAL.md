@@ -539,3 +539,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Licence : Pixel Transparency n'a pas de texte de licence (copyright Matt Akins) mais est distribué dans les shaders
   officiels libretro (glsl-shaders et slang-shaders, handheld/) ; choix de Smalink : on l'utilise en le citant
   (À propos + en-tête du shader, avec le lien du dépôt).
+- 13/12 (Smalink, gb-visuel) : shader et pixels entiers séparés GB / GBC et GBA (avant : un seul shader_mode pour
+  tout, donc Dot + Pixel Transparency choisi en GB passait aussi en GBA). Prefs.shaderModeGba (« shader_mode_gba »,
+  repris de shader_mode tant qu'il n'existe pas : rien ne change pour les joueurs actuels) et integerScaleGba.
+  Le SGB suit le réglage Game Boy. La palette était déjà réservée à la Game Boy.
