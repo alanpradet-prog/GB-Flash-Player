@@ -485,4 +485,15 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - 13/12 12 h 50 (télé) : en-tête du Jukebox **condensé** — titre (égaliseur « MUSIQUE », Jukebox, nombres) aligné en
   haut avec le bandeau Reprendre, bandeau plus fin (jaquette 60), marges réduites, « Toutes les bandes-son » retiré en
   paysage : 2 rangées entières de pochettes avec leurs titres, sans défiler. Téléphone portrait inchangé.
+- 13/12 (après-midi) : **fusion des 3 PR de Smalink** dans `music` — #3 lecture en arrière-plan (notification,
+  MediaSession, sortie audio, variante de test, CI), #5 Android Auto, #4 dossiers des ROM configurables. Conflits
+  résolus (manifeste : les deux jeux de permissions, `${appLabel}` + `requestLegacyExternalStorage` ; CHANGELOG et
+  JOURNAL : les deux textes gardés).
+- **Jukebox réharmonisé** (retours d'Alan) : la page descend **sous la barre du bas** (voile jusqu'en bas de l'écran,
+  téléphone et télé ; les pochettes passent sous la barre au lieu d'être coupées au milieu du titre ; la page d'un
+  jeu garde sa marge). La grille commence **sous les filtres** (plus de pochettes qui repassent sur les boutons en
+  défilant) avec un **espace égal au-dessus et au-dessous des filtres** (télé 18, téléphone paysage 10). L'échelle
+  télé / paysage reste calculée sans la barre. La barre de musique de la PR #3 n'est pas affichée sur la liste du
+  Jukebox (le bandeau Reprendre y est déjà le lecteur), seulement sur la page d'un autre jeu. **Mini lecteur** :
+  bouton lecture aux couleurs du thème (comme Reprendre).
 

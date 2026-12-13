@@ -390,7 +390,8 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
             // pas dans la page du jeu en cours, qui a déjà la sienne. Dans les autres onglets : la notification suffit.
             val player by fr.alanpradet.fgbxplayer.music.MusicPlayer.state.collectAsStateWithLifecycle()
             val playingRom = player.rom?.absolutePath
-            if (player.current != null && tab == Tab.MUSIC && musicOpen != playingRom) {
+            // (pas sur la liste du Jukebox : le bandeau Reprendre y sert déjà de lecteur)
+            if (player.current != null && tab == Tab.MUSIC && musicOpen != null && musicOpen != playingRom) {
                 MiniPlayer(player, s.games.firstOrNull { it.rom.absolutePath == playingRom }, landscape, Modifier,
                     onOpen = { musicOpen = playingRom; tab = Tab.MUSIC })
             }
@@ -464,11 +465,16 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
           }
         }
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
+        // Jukebox : la page descend sous la barre du bas (voile jusqu'en bas, pochettes qui passent sous la barre)
+        val padNow = if (tab == Tab.MUSIC) PaddingValues(top = pad.calculateTopPadding()) else pad
+        val bottomPx = with(androidx.compose.ui.platform.LocalDensity.current) { pad.calculateBottomPadding().toPx() }
+        Box(Modifier.padding(padNow).fillMaxSize()) {
             when (tab) {
                 Tab.PANEL -> PanelScreen(vm, s)
                 Tab.LIBRARY -> LibraryScreen(vm, s.games, onPlay, onOpenMusic = { musicOpen = it.rom.absolutePath; tab = Tab.MUSIC })
-                Tab.MUSIC -> MusicScreen(s.games, musicOpen) { musicOpen = it }
+                Tab.MUSIC -> CompositionLocalProvider(LocalJukeboxBottom provides bottomPx) {
+                    MusicScreen(s.games, musicOpen) { musicOpen = it }
+                }
                 Tab.SETTINGS -> SettingsScreen(vm, theme)
             }
         }
@@ -476,6 +482,9 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
     }
 }
 
+
+/** Hauteur (px) de la barre du bas : le Jukebox s'étend dessous (voile et pochettes jusqu'en bas de l'écran). */
+private val LocalJukeboxBottom = compositionLocalOf { 0f }
 
 /** Icône d'un onglet de la barre du bas (Game Boy et cartouche gardent leurs couleurs). */
 @Composable
@@ -826,15 +835,17 @@ private fun MusicScreen(games: List<GameEntry>, openPath: String?, onOpenChange:
     // La musique continue quand on change d'onglet ou qu'on quitte l'appli (lecture en arrière-plan, notification) ;
     // seul le lancement d'un jeu la coupe (MainActivity.startEmulator).
     val content: @Composable () -> Unit = {
-        if (open != null) MusicAlbum(open, landscape, onBack = close)
+        val bottom = with(androidx.compose.ui.platform.LocalDensity.current) { LocalJukeboxBottom.current.toDp() }
+        if (open != null) Box(Modifier.padding(bottom = bottom)) { MusicAlbum(open, landscape, onBack = close) }
         else MusicGamesPicker(musicGames, games.size - musicGames.size, landscape, mode, ::toggleMode,
-            focusPath = lastOpened, onFocused = { lastOpened = null }) { onOpenChange(it.rom.absolutePath) }
+            focusPath = lastOpened, onFocused = { lastOpened = null }, bottomInset = bottom) { onOpenChange(it.rom.absolutePath) }
     }
     if (landscape) {
         // Télé (960 × 540) : même rapport que la maquette ; réduit à l'échelle sur un écran moins haut
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val k = (maxHeight.value / 480f).coerceIn(0.72f, 1f)
             val d = androidx.compose.ui.platform.LocalDensity.current
+            // hauteur utile = sans la barre du bas (la page passe dessous, mais l'échelle reste celle d'avant)
+            val k = ((maxHeight.value - LocalJukeboxBottom.current / d.density) / 480f).coerceIn(0.72f, 1f)
             CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * k, d.fontScale)
             ) { content() }
@@ -925,7 +936,7 @@ private fun SearchBox(query: String, onQuery: (String) -> Unit, landscape: Boole
 @Composable
 private fun MusicGamesPicker(
     games: List<GameEntry>, gbaCount: Int, landscape: Boolean, mode: Int, onToggle: () -> Unit,
-    focusPath: String?, onFocused: () -> Unit, onOpen: (GameEntry) -> Unit,
+    focusPath: String?, onFocused: () -> Unit, bottomInset: androidx.compose.ui.unit.Dp = 0.dp, onOpen: (GameEntry) -> Unit,
 ) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("library_view", Context.MODE_PRIVATE) }
@@ -952,6 +963,7 @@ private fun MusicGamesPicker(
     LaunchedEffect(mode) { if (refocus) { refocus = false; kotlinx.coroutines.delay(60); try { viewFocus.requestFocus() } catch (_: Exception) {} } }
 
     if (mode == 2 && games.isNotEmpty()) {
+        Box(Modifier.padding(bottom = bottomInset)) {
         GameBand(
             games = shown.ifEmpty { games },
             header = {
@@ -973,6 +985,7 @@ private fun MusicGamesPicker(
             onFocused = onFocused,
             onOpen = onOpen
         )
+        }
         return
     }
     // --- Jukebox (maquette validée « Musique V2 » : téléphone 390 × 844 / télé 960 × 540)
@@ -1063,7 +1076,7 @@ private fun MusicGamesPicker(
     }
     // En-tête complet (maquette) : titre, « Reprendre », filtres, recherche, affichage
     val header: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(if (compactHead) 8.dp else if (landscape) 10.dp else 14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (compactHead) 10.dp else if (landscape) 18.dp else 14.dp)) {
             if (compactHead) {
                 // téléphone en paysage : une ligne fine (égaliseur + Jukebox + nombres | Reprendre), puis filtres
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1143,8 +1156,11 @@ private fun MusicGamesPicker(
             start = if (landscape) 32.dp else 16.dp, end = if (landscape) 32.dp else 16.dp,
             top = if (compactHead) 10.dp else if (landscape) 14.dp else 20.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(if (compactHead) 6.dp else if (landscape) 4.dp else 14.dp)
+        // espace égal au-dessus et au-dessous des filtres (télé 18, téléphone paysage 10) : gridTop complète
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
+        // haut de la grille : télé 18 (place pour le contour et la lueur), téléphone paysage 10, portrait 14
+        val gridTop = if (compactHead) 10.dp else if (landscape) 18.dp else 14.dp
         if (!scrollHeader) header()
         if (shown.isEmpty()) { if (scrollHeader) header(); return@Column }
         if (mode == 1) {
@@ -1152,7 +1168,7 @@ private fun MusicGamesPicker(
             androidx.compose.foundation.lazy.LazyColumn(
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 12.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = gridTop, bottom = 12.dp + bottomInset),
                 modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp)
             ) {
                 if (scrollHeader) item(key = "entete") { Box(Modifier.padding(bottom = 8.dp)) { header() } }
@@ -1187,9 +1203,10 @@ private fun MusicGamesPicker(
                       else if (wDp < 600) GridCells.Fixed(2) else GridCells.Adaptive(minSize = 163.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalArrangement = Arrangement.spacedBy(if (landscape) 18.dp else 14.dp),
-            // place pour la lueur menthe (22) et le contour de la pochette sélectionnée : rien n'est coupé en haut
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 48.dp),
-            modifier = Modifier.fillMaxSize().haloRoom(24.dp, 24.dp)
+            // Haut : la grille commence sous les filtres (les pochettes ne repassent plus sur les boutons en défilant) ;
+            // marge pour le contour et la lueur de la pochette sélectionnée. Bas : passe sous la barre jusqu'en bas.
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = gridTop, bottom = 24.dp + bottomInset),
+            modifier = Modifier.fillMaxSize().haloRoom(24.dp, 0.dp)
         ) {
             if (scrollHeader) item(key = "entete", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
             items(shown.size, key = { shown[it].name }) { i ->
@@ -1895,11 +1912,12 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
         }
     val playPause: @Composable () -> Unit = {
         Box(
-            Modifier.size(40.dp).tvFocusGlow(CircleShape).clip(CircleShape).background(Color(0xFFF2F1F6)).clickable { MP.toggle() },
+            // aux couleurs du thème (comme le bandeau Reprendre du Jukebox)
+            Modifier.size(40.dp).tvFocusGlow(CircleShape).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable { MP.toggle() },
             contentAlignment = Alignment.Center
         ) {
             Icon(if (p.playing) IconPause else IconPlayLine, contentDescription = if (p.playing) tr(R.string.player_pause) else tr(R.string.player_play),
-                tint = Color(0xFF0B0B0E), modifier = Modifier.size(18.dp))
+                tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
         }
     }
     val dim = Color(0xFFB9B6C6)
