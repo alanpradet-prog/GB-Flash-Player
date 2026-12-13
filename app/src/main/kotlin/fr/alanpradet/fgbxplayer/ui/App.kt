@@ -1024,7 +1024,7 @@ private fun MusicGamesPicker(
     }
     // En-tête complet (maquette) : titre, « Reprendre », filtres, recherche, affichage
     val header: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(if (compactHead) 8.dp else 14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (compactHead) 8.dp else if (landscape) 10.dp else 14.dp)) {
             if (compactHead) {
                 // téléphone en paysage : une ligne fine (égaliseur + Jukebox + nombres | Reprendre), puis filtres
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1045,7 +1045,8 @@ private fun MusicGamesPicker(
                     viewBtn()
                 }
             } else if (landscape) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                // télé : titre en haut, à la hauteur du bandeau Reprendre (en-tête condensé : 2 rangées entières de pochettes)
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     heading()
                     Spacer(Modifier.weight(1f))
                     resumeCard(Modifier.widthIn(max = 420.dp))
@@ -1076,7 +1077,7 @@ private fun MusicGamesPicker(
             }
             if (games.isEmpty()) Text(tr(R.string.music_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (shown.isEmpty()) Text(tr(R.string.search_no_match), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (mode != 1 && !compactHead) Text(tr(R.string.jukebox_all), fontFamily = PixelFont, fontSize = 11.sp, color = MintMuted,
+            else if (mode != 1 && !landscape) Text(tr(R.string.jukebox_all), fontFamily = PixelFont, fontSize = 11.sp, color = MintMuted,
                 modifier = Modifier.padding(top = if (landscape) 2.dp else 0.dp))
         }
     }
@@ -1098,9 +1099,9 @@ private fun MusicGamesPicker(
     Column(
         Modifier.fillMaxSize().padding(
             start = if (landscape) 32.dp else 16.dp, end = if (landscape) 32.dp else 16.dp,
-            top = if (compactHead) 10.dp else if (landscape) 22.dp else 20.dp
+            top = if (compactHead) 10.dp else if (landscape) 14.dp else 20.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(if (compactHead) 6.dp else 14.dp)
+        verticalArrangement = Arrangement.spacedBy(if (compactHead) 6.dp else if (landscape) 4.dp else 14.dp)
     ) {
         if (!scrollHeader) header()
         if (shown.isEmpty()) { if (scrollHeader) header(); return@Column }
@@ -1265,11 +1266,11 @@ private fun JukeboxResume(game: GameEntry, gameTitle: String, number: Int, name:
     Row(
         modifier.clip(shape).background(glassColor()).border(1.dp, accent.copy(alpha = 0.35f), shape)
             .focusProperties { canFocus = false }.clickable(onClick = onOpen)
-            .padding(horizontal = if (compact) 10.dp else 16.dp, vertical = if (compact) 6.dp else 12.dp),
+            .padding(horizontal = if (compact) 10.dp else 16.dp, vertical = if (compact) 6.dp else if (tv) 9.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp)
     ) {
         // jaquette du jeu (à la place du disque de la maquette, demandé le 13/12)
-        val art = if (compact) 40.dp else if (tv) 74.dp else 64.dp
+        val art = if (compact) 40.dp else if (tv) 60.dp else 64.dp
         val artShape = RoundedCornerShape(if (compact) 5.dp else 7.dp)
         Box(
             Modifier.size(art)
@@ -1282,7 +1283,7 @@ private fun JukeboxResume(game: GameEntry, gameTitle: String, number: Int, name:
         ) { GameCoverBox(game, gameTitle, Modifier.fillMaxSize()) }
         Column(Modifier.weight(1f, fill = false).widthIn(min = 140.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
             if (!compact) Text(tr(R.string.jukebox_resume), fontFamily = PixelFont, fontSize = 10.sp, color = accent)
-            Text("%02d · %s".format(number, name), fontSize = if (compact) 13.sp else if (tv) 17.sp else 15.sp, fontWeight = FontWeight.Bold,
+            Text("%02d · %s".format(number, name), fontSize = if (compact) 13.sp else if (tv) 16.sp else 15.sp, fontWeight = FontWeight.Bold,
                 lineHeight = if (compact) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(gameTitle + " · " + fmtTime(positionSec) + " / " + fmtTime(durationSec), fontSize = if (compact) 11.sp else 12.sp,
                 lineHeight = if (compact) 13.sp else androidx.compose.ui.unit.TextUnit.Unspecified,

@@ -387,4 +387,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   musique GBA, thème GBrewFR, traduction anglaise, idée du diagnostic ; Mister Chocos — captures USB du GB Operator
   et nombreux tests) et rubrique « Testeurs » (Binc, Mister Chocos, GBrew/Smalink, Mugen) à la place des
   remerciements (texte `about_thanks` retiré). fr/en.
+- 13/12 12 h 50 (télé) : en-tête du Jukebox **condensé** — titre (égaliseur « MUSIQUE », Jukebox, nombres) aligné en
+  haut avec le bandeau Reprendre, bandeau plus fin (jaquette 60), marges réduites, « Toutes les bandes-son » retiré en
+  paysage : 2 rangées entières de pochettes avec leurs titres, sans défiler. Téléphone portrait inchangé.
 
