@@ -1,5 +1,6 @@
 package fr.alanpradet.fgbxplayer
 
+import fr.alanpradet.fgbxplayer.i18n.tr
 import android.app.Application
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -41,7 +42,7 @@ data class SaveConflict(
 
 data class UiState(
     val connected: Boolean = false,
-    val deviceLabel: String = "Aucun lecteur connecté",
+    val deviceLabel: String = tr(R.string.no_reader_connected),
     val mode: CartMode = CartMode.DMG,
     val gbaSave: GbaSave = GbaSave.SRAM,
     val cart: CartInfo? = null,
@@ -306,7 +307,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 try { chis?.close() } catch (_: Exception) {}
                 chis = null
                 readerKind = ReaderKind.NONE
-                _ui.update { it.copy(connected = false, isGbOperator = false, deviceLabel = "Aucun lecteur connecté") }
+                _ui.update { it.copy(connected = false, isGbOperator = false, deviceLabel = tr(R.string.no_reader_connected)) }
             }
         }
     }
@@ -356,7 +357,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 log("GB Operator : ${e.message}")
                 g.close()
                 if (gbo === g) { gbo = null; readerKind = ReaderKind.NONE }
-                _ui.update { it.copy(connected = false, deviceLabel = "Aucun lecteur connecté") }
+                _ui.update { it.copy(connected = false, deviceLabel = tr(R.string.no_reader_connected)) }
             }
         }
     }
@@ -368,7 +369,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try { chis?.close() } catch (_: Exception) {}
         chis = null
         readerKind = ReaderKind.NONE
-        _ui.update { it.copy(connected = false, deviceLabel = "Aucun lecteur connecté", cart = null, cartOrigin = CartOrigin.UNKNOWN) }
+        _ui.update { it.copy(connected = false, deviceLabel = tr(R.string.no_reader_connected), cart = null, cartOrigin = CartOrigin.UNKNOWN) }
     }
 
     // ------------------------------------------------------------------ opérations
@@ -671,7 +672,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * copié à l'identique ne peut pas être distinguée électriquement d'une vraie cartouche.
      */
     private fun probeOfficial(info: CartInfo, test: () -> Boolean?) {
-        _ui.update { it.copy(busyLabel = "Test de la puce flash…") }
+        _ui.update { it.copy(busyLabel = tr(R.string.busy_flash_test)) }
         val flash = try { test() } catch (e: Exception) { log("Test de la puce flash impossible : ${e.message}"); null }
         val origin = when {
             flash == null -> CartOrigin.UNKNOWN
@@ -708,17 +709,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun identify() {
         when (readerKind) {
-            ReaderKind.GBX -> runGbx("Identification…") { g ->
+            ReaderKind.GBX -> runGbx(tr(R.string.busy_identify)) { g ->
                 val info = identifyCartGbx(g)
                 log("Cartouche : ${info.title.ifBlank { "(sans titre)" }} — ${info.mapperName}, ROM ${info.romSize / 1024} Ko, save ${info.saveSize / 1024} Ko.")
                 probeOfficialGbx(g, info)
             }
-            ReaderKind.CHIS -> runChis("Identification…") { c ->
+            ReaderKind.CHIS -> runChis(tr(R.string.busy_identify)) { c ->
                 val info = identifyCartChis(c)
                 log("Cartouche : ${info.title.ifBlank { "(sans titre)" }} — ${info.mapperName}, ROM ${info.romSize / 1024} Ko, save ${info.saveSize / 1024} Ko.")
                 probeOfficialChis(c, info)
             }
-            ReaderKind.GBO -> runGbo("Identification…") { g -> identifyCartGbo(g) }
+            ReaderKind.GBO -> runGbo(tr(R.string.busy_identify)) { g -> identifyCartGbo(g) }
             ReaderKind.NONE -> log("Connecte d'abord le lecteur.")
         }
     }
@@ -808,9 +809,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dumpRom() {
         when (readerKind) {
-            ReaderKind.GBX -> runGbx("Lecture de la ROM…") { g -> dumpRomTo(g, identifyCartGbx(g)) }
-            ReaderKind.CHIS -> runChis("Lecture de la ROM…") { c -> dumpRomToChis(c, identifyCartChis(c)) }
-            ReaderKind.GBO -> runGbo("Lecture de la ROM…") { g -> dumpRomToGbo(g, identifyCartGbo(g)) }
+            ReaderKind.GBX -> runGbx(tr(R.string.busy_read_rom)) { g -> dumpRomTo(g, identifyCartGbx(g)) }
+            ReaderKind.CHIS -> runChis(tr(R.string.busy_read_rom)) { c -> dumpRomToChis(c, identifyCartChis(c)) }
+            ReaderKind.GBO -> runGbo(tr(R.string.busy_read_rom)) { g -> dumpRomToGbo(g, identifyCartGbo(g)) }
             ReaderKind.NONE -> log("Connecte d'abord le lecteur.")
         }
     }
@@ -905,13 +906,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         when (readerKind) {
-            ReaderKind.GBX -> runGbx("Flash de la ROM…") { g ->
+            ReaderKind.GBX -> runGbx(tr(R.string.busy_flash_rom)) { g ->
                 val data = entry.rom.readBytes()
                 if (data.isEmpty()) throw GbxException("ROM vide : ${entry.rom.name}")
                 log("Flash de ${entry.rom.name} (${data.size / 1024} Ko)…")
                 flashRomToCart(g, data)
                 log("ROM flashée ✓")
-                _ui.update { it.copy(busyLabel = "Détection de la cartouche…", progress = -1f, cart = null, cartOrigin = CartOrigin.FLASH) }
+                _ui.update { it.copy(busyLabel = tr(R.string.busy_detect_cart), progress = -1f, cart = null, cartOrigin = CartOrigin.FLASH) }
                 try {
                     g.setMode(_ui.value.mode)
                     identifyCartGbx(g)
@@ -919,13 +920,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     log("Nouvelle détection impossible : ${e.message}")
                 }
             }
-            ReaderKind.CHIS -> runChis("Flash de la ROM…") { c ->
+            ReaderKind.CHIS -> runChis(tr(R.string.busy_flash_rom)) { c ->
                 val data = entry.rom.readBytes()
                 if (data.isEmpty()) throw ChisFlashBurner.ChisException("ROM vide : ${entry.rom.name}")
                 log("Flash de ${entry.rom.name} (${data.size / 1024} Ko) via ChisFlash Burner…")
                 c.flashRom(data)
                 log("ROM flashée ✓")
-                _ui.update { it.copy(busyLabel = "Détection de la cartouche…", progress = -1f, cart = null, cartOrigin = CartOrigin.FLASH) }
+                _ui.update { it.copy(busyLabel = tr(R.string.busy_detect_cart), progress = -1f, cart = null, cartOrigin = CartOrigin.FLASH) }
                 try {
                     c.setMode(_ui.value.mode)
                     identifyCartChis(c)
@@ -963,11 +964,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun backupSave() {
         when (readerKind) {
-            ReaderKind.GBX -> runGbx("Lecture de la sauvegarde…") { g ->
+            ReaderKind.GBX -> runGbx(tr(R.string.busy_read_save)) { g ->
                 val info = identifyCartGbx(g)
                 backupSaveTo(g, info, findRomInLibrary(info))
             }
-            ReaderKind.CHIS -> runChis("Lecture de la sauvegarde…") { c ->
+            ReaderKind.CHIS -> runChis(tr(R.string.busy_read_save)) { c ->
                 val info = identifyCartChis(c)
                 val st = saveTypeFor(info)
                 if (info.mode == CartMode.AGB && !st.readable) {
@@ -985,14 +986,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 target.writeBytes(data)
                 log("Sauvegarde lue (${data.size} o) → ${target.name}")
             }
-            ReaderKind.GBO -> runGbo("Lecture de la sauvegarde…") { g -> backupSaveGbo(g, identifyCartGbo(g)) }
+            ReaderKind.GBO -> runGbo(tr(R.string.busy_read_save)) { g -> backupSaveGbo(g, identifyCartGbo(g)) }
             ReaderKind.NONE -> log("Connecte d'abord le lecteur.")
         }
     }
 
     fun restoreSave(entry: GameEntry? = null) {
         when (readerKind) {
-            ReaderKind.GBX -> runGbx("Écriture de la sauvegarde…") { g ->
+            ReaderKind.GBX -> runGbx(tr(R.string.busy_write_save)) { g ->
                 val info = identifyCartGbx(g)
                 val file = entry?.save ?: findRomInLibrary(info)?.let { library.saveFile(it) }
                 ?: File(library.savesDir, "${info.fileBase}.srm")
@@ -1003,7 +1004,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 g.writeSave(info, file.readBytes(), saveTypeFor(info))
                 log("Sauvegarde écrite dans la cartouche (${file.length()} o). L'ancienne a été conservée.")
             }
-            ReaderKind.CHIS -> runChis("Écriture de la sauvegarde…") { c ->
+            ReaderKind.CHIS -> runChis(tr(R.string.busy_write_save)) { c ->
                 val info = identifyCartChis(c)
                 val st = saveTypeFor(info)
                 if (info.mode == CartMode.AGB && !st.writable) {
@@ -1025,7 +1026,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 c.writeSave(info, file.readBytes(), saveTypeFor(info))
                 log("Sauvegarde écrite dans la cartouche (${file.length()} o).")
             }
-            ReaderKind.GBO -> runGbo("Écriture de la sauvegarde…") { g ->
+            ReaderKind.GBO -> runGbo(tr(R.string.busy_write_save)) { g ->
                 val info = identifyCartGbo(g)
                 val file = entry?.save ?: findRomByChecksum(info)?.let { library.saveFile(it) }
                 ?: File(library.savesDir, "GBOperator_%04X.srm".format(info.romChecksum))
@@ -1076,19 +1077,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun testSaveMemory() {
         when (readerKind) {
-            ReaderKind.GBX -> runGbx("Test de la mémoire de sauvegarde…") { g ->
+            ReaderKind.GBX -> runGbx(tr(R.string.busy_memtest)) { g ->
                 val info = identifyCartGbx(g)
                 val st = saveTypeFor(info)
                 g.onProgress = null
                 runMemTest(info, { g.readSave(info, st) }, { g.writeSave(info, it, st) })
             }
-            ReaderKind.CHIS -> runChis("Test de la mémoire de sauvegarde…") { c ->
+            ReaderKind.CHIS -> runChis(tr(R.string.busy_memtest)) { c ->
                 val info = identifyCartChis(c)
                 val st = saveTypeFor(info)
                 c.onProgress = null
                 runMemTest(info, { c.readSave(info, st) }, { c.writeSave(info, it, st) })
             }
-            ReaderKind.GBO -> runGbo("Test de la mémoire de sauvegarde…") { g ->
+            ReaderKind.GBO -> runGbo(tr(R.string.busy_memtest)) { g ->
                 val info = identifyCartGbo(g)
                 g.onProgress = null
                 runMemTest(info, { gboReadSave(g, info) }, { gboWriteSave(g, info, it) })
@@ -1184,7 +1185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
         when (readerKind) {
-            ReaderKind.GBX -> runGbx("Préparation de la partie…") { g ->
+            ReaderKind.GBX -> runGbx(tr(R.string.busy_prepare_game)) { g ->
                 val info = identifyCartGbx(g)
                 val existing = findRomInLibrary(info)
                 val romFile: File
@@ -1197,7 +1198,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 handlePlay(info, romFile) { g.readSave(info, saveTypeFor(info)) }
             }
-            ReaderKind.CHIS -> runChis("Préparation de la partie…") { c ->
+            ReaderKind.CHIS -> runChis(tr(R.string.busy_prepare_game)) { c ->
                 val info = identifyCartChis(c)
                 val existing = findRomInLibrary(info)
                 val romFile: File
@@ -1210,7 +1211,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 handlePlay(info, romFile) { c.readSave(info, saveTypeFor(info)) }
             }
-            ReaderKind.GBO -> runGbo("Préparation de la partie…") { g ->
+            ReaderKind.GBO -> runGbo(tr(R.string.busy_prepare_game)) { g ->
                 val info = identifyCartGbo(g)
                 // Recherche par somme globale + taille : le titre renvoyé par le GB Operator peut être incomplet
                 val existing = findRomByChecksum(info)
@@ -1334,7 +1335,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             // Notre propre liste d'applis (la fenêtre de partage d'Android ne se pilote pas à la télécommande
             // sur certaines box TV)
-            _ui.update { it.copy(shareRequest = ShareRequest(send, "Partager « $safe »")) }
+            _ui.update { it.copy(shareRequest = ShareRequest(send, tr(R.string.share_file_title, safe))) }
             log("Partage : $safe")
         } catch (e: Exception) { log("Partage impossible : ${e.message}") }
     }
@@ -1360,7 +1361,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 putExtra(Intent.EXTRA_SUBJECT, f.name)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            _ui.update { it.copy(shareRequest = ShareRequest(send, "Partager le journal")) }
+            _ui.update { it.copy(shareRequest = ShareRequest(send, tr(R.string.share_log_title))) }
         } catch (e: Exception) { log("Partage du journal impossible : ${e.message}") }
     }
 
@@ -1394,7 +1395,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // [GB Flash Player] GB Operator : réécriture de la save sur la cartouche (protocole relevé sur Playback)
         if (readerKind == ReaderKind.GBO || gbo != null) {
             if (_ui.value.busy) { log("Lecteur occupé — writeback un instant…"); return }
-            _ui.update { it.copy(busy = true, busyLabel = "Vérif. cartouche + écriture save…", progress = 0f) }
+            _ui.update { it.copy(busy = true, busyLabel = tr(R.string.busy_check_write), progress = 0f) }
             viewModelScope.launch(Dispatchers.IO) {
                 try {
                     log("Sync save → cartouche (GB Operator)…")
@@ -1434,7 +1435,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
-            _ui.update { it.copy(busy = true, busyLabel = "Verif. cartouche + ecriture save…", progress = 0f) }
+            _ui.update { it.copy(busy = true, busyLabel = tr(R.string.busy_check_write), progress = 0f) }
             try {
                 // Rouvrir le port USB (souvent mort apres GLES)
                 try { gbx?.close() } catch (_: Exception) {}

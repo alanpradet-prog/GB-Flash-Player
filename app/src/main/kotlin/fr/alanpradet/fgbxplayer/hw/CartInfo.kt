@@ -1,6 +1,13 @@
 package fr.alanpradet.fgbxplayer.hw
 
-enum class CartMode(val label: String) { DMG("Game Boy / Color"), AGB("Game Boy Advance") }
+import fr.alanpradet.fgbxplayer.R
+import fr.alanpradet.fgbxplayer.i18n.tr
+
+/** [label] : texte du journal (français) ; [uiLabel] : texte affiché, traduit (strings.xml). */
+enum class CartMode(val label: String, @androidx.annotation.StringRes private val uiRes: Int) {
+    DMG("Game Boy / Color", R.string.cartmode_dmg), AGB("Game Boy Advance", R.string.cartmode_agb);
+    val uiLabel: String get() = tr(uiRes)
+}
 
 enum class Mbc { NONE, MBC1, MBC2, MBC3, MBC5, UNSUPPORTED }
 
@@ -10,7 +17,17 @@ enum class GbaSave(val label: String, val size: Int, val readable: Boolean, val 
     SRAM64("SRAM 64 Ko", 0x10000, true, true),
     FLASH64("Flash 64 Ko", 0x10000, true, true),
     FLASH128("Flash 128 Ko", 0x20000, true, true),
-    EEPROM("EEPROM 512 o / 8 Ko", 0x2000, false, false) // protocole bit-banging : à venir
+    EEPROM("EEPROM 512 o / 8 Ko", 0x2000, false, false); // protocole bit-banging : à venir
+
+    /** Texte affiché, traduit (strings.xml) ; [label] reste en français pour le journal. */
+    val uiLabel: String get() = when (this) {
+        NONE -> tr(R.string.gbasave_none)
+        SRAM -> tr(R.string.gbasave_sram)
+        SRAM64 -> tr(R.string.gbasave_sram64)
+        FLASH64 -> tr(R.string.gbasave_flash64)
+        FLASH128 -> tr(R.string.gbasave_flash128)
+        EEPROM -> tr(R.string.gbasave_eeprom)
+    }
 }
 
 data class CartInfo(

@@ -21,6 +21,7 @@
     </queries>
 
     <application
+        android:name=".FgbxApplication"
         android:allowBackup="true"
         android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"

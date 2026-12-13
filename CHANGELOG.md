@@ -4,6 +4,10 @@
 - **Thème GBrewFR** dans Paramètres → Thème. Boutons mauves sur fond bleu nuit et piste en cours en vert menthe.
 - GBrewFR utilise un fond bleu nuit uni par défaut. Son fond d'écran se règle séparément de celui des autres thèmes.
 - Sur les écrans étroits, les trois thèmes sont présentés en colonne.
+- **Interface en anglais** : Paramètres > **Langue** : Auto / Français / English. En Auto, l'appli est en français si
+  l'appareil est en français, sinon en anglais. Le changement s'applique tout de suite (l'écran se recharge).
+- Tous les écrans traduits (accueil, bibliothèque, musique, paramètres, émulateur, fenêtres). Le **journal**
+  (diagnostic) reste en français. Tailles en Ko/Mo (français) ou KB/MB (anglais).
 
 ## 0.9.5 — décembre 2026 (refonte, suite)
 - **Bibliothèque : 3 affichages** (bouton d'affichage : grille → liste → bande). Grille télé : 6 jeux par ligne,

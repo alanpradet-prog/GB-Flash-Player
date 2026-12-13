@@ -41,7 +41,11 @@ est enlevé. Une règle donnée s'applique en entier, pas à moitié.</font></p>
    `CHANGELOG.md` + un message Discord court (< 2000 caractères) pour les testeurs.
 7. L'appli doit rester **pilotable à la télécommande** (Android TV) : tout élément interactif doit être focusable
    (`tvFocusPill()`, `tvFocusGlow()` dans `ui/TvFocus.kt`), pas de fenêtre système non pilotable.
-8. Textes de l'interface **en français**, clairs pour un non-technicien.
+8. Textes de l'interface **en français ET en anglais**, clairs pour un non-technicien. **Aucun texte affiché en dur
+   dans le code** : chaque texte va dans `res/values/strings.xml` (anglais, langue par défaut) **et**
+   `res/values-fr/strings.xml` (français), même nom, puis `tr(R.string.nom)` / `tr(R.string.nom, valeur…)`
+   (`i18n/Lang.kt`, utilisable partout). Ne jamais tester un texte affiché (`if (label == "…")`) : tester la donnée.
+   Le **journal** (`log(…)`, messages des pilotes `hw/`) reste en français pour l'instant (diagnostic).
 9. Le propriétaire compile lui-même dans Android Studio : livrer du code qui compile (imports, noms exacts).
 
 ## Façon de travailler avec le propriétaire (AlanPradet)
@@ -68,6 +72,7 @@ app/src/main/kotlin/fr/alanpradet/fgbxplayer/
   hw/ChisFlashBurner.kt  protocole beggar_socket       hw/GbOperator.kt  GB Operator (USB bulk, voir docs)
   hw/Flashcart.kt        flash de ROM (profils FlashGBX)   hw/CartInfo.kt  en-têtes, mappers
   hw/SaveMemoryTest.kt   test SRAM/FRAM                hw/UsbLink.kt  port série tamponné
+  i18n/Lang.kt     langue (auto / français / anglais) + tr()   FgbxApplication.kt  démarrage (langue)
   data/Library.kt  ROM + saves (stockage privé)  data/BoxArt.kt  base No-Intro + jaquettes  data/Prefs.kt  réglages
   data/CustomMeta.kt  nom/jaquette perso   data/Backup.kt  export/import ZIP
 app/src/main/assets/       bases db_DMG.json / db_AGB.json (FlashGBX / No-Intro)
@@ -83,6 +88,8 @@ docs/                      protocoles, état des lecteurs, tests, feuille de rou
 - **Signature** : release signé avec la clé debug (`signingConfig = signingConfigs.getByName("debug")`) → mises à jour
   sans désinstaller. Ne jamais committer de clé (`.gitignore`). GitHub signe via le secret `DEBUG_KEYSTORE_BASE64`.
 - **Préférences** : nouveaux choix de liste (ex. shaders) toujours **ajoutés à la fin** (index enregistrés).
+- **Langue** : réglage `Prefs.language` (0 = auto, 1 = français, 2 = anglais). Auto = première langue de l'appareil
+  parmi français / anglais, sinon anglais. Chaque Activity applique la langue dans `attachBaseContext` (`Lang.wrap`).
 - **minSdk 26** : pas d'API plus récente sans vérification de version.
 - **GB Operator** : n'utiliser que les commandes de `docs/PROTOCOLE_GB_OPERATOR.md`.
 

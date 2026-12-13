@@ -11,6 +11,19 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - À tester sur téléphone et Android TV : sélection, focus à la télécommande, redémarrage, lecture de musique
   et retour aux deux thèmes existants avec le même fond. Aucun retour testeur à ce stade.
 
+## 13/12/2026 — Interface en anglais (Claude)
+- Branche à jour de l'upstream (`alanpradet-prog/gb-flash-player`, commit « Musique : Pokémon Rouge/Bleu… »).
+- Nouveau : `i18n/Lang.kt` (choix auto / français / anglais, `tr()`), `FgbxApplication.kt` (déclarée dans le
+  manifeste), `Prefs.language`, carte « Langue » en tête des Paramètres (recrée l'écran au changement).
+- ~310 textes déplacés dans `res/values/strings.xml` (anglais = défaut) et `res/values-fr/strings.xml` (français) :
+  App.kt, EmulatorActivity, libellés de progression du ViewModel, phases de recherche musique, noms de fonds/thèmes,
+  shaders, palettes, types de cartouche / save (`uiLabel` pour l'affichage, `label` français gardé pour le journal).
+- Logique inchangée : clés de filtres (« Tous », « Favoris ») et noms de fichiers (« Save 1 ») inchangés ; le seul test
+  sur un texte affiché (« Pas de save ») remplacé par le même test sur la donnée.
+- Reste à faire : traduire le journal (`log(…)` du ViewModel, messages des pilotes `hw/`, rapport du test mémoire)
+  si le propriétaire le souhaite. Compilation complète impossible ici (dépôt Google bloqué) : vérifié avec kotlinc
+  (aucune erreur nouvelle hors dépendances Android absentes) — **à compiler dans Android Studio**.
+
 ## 12/12/2026 — 0.9.5 : habillage de l'accueil (Claude)
 - 0.9.4 compilée et validée par le propriétaire (après correction d'un paramètre `shape` en double dans `GameCard`).
 - Accueil : bouton « Jouer » orange, tuiles d'actions 2 × 2 (`ActionTile`, icônes au trait `strokeIcon`), badge
@@ -296,3 +309,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   plus que lui à chaque vblank (trouvé dans Bleu, Rouge, Rouge modifié ; Jaune garde l'ancien mode) ; (2) quand
   le jeu doit continuer derrière (pas de routine de mise à jour trouvée), le vblank n'est plus coupé écran éteint
   une fois la musique lancée. Instantanés : vecteurs 0x00-0xFF sauvegardés. ALGO 7.
+- 13/12 8 h 00 (Claude) : **PR #1 (thème GBrewFR) et PR #2 (interface en anglais) de Smalink fusionnées** dans
+  `music`. Conflits résolus : fonds d'écran (fond uni GBrewFR + noms traduits), thème GBREWFR traduit, filtre GBA de
+  Musique, texte « Aucun jeu » (le message « musiques GBA plus tard » retiré), crédits À propos (agbplay, Smalink)
+  ajoutés en français ET en anglais. Texte « Lecture de la liste des musiques » (GBA) traduit. Vérifié : toutes les
+  clés R.string utilisées existent en anglais et en français ; kotlinc sans erreur de syntaxe.

@@ -1,5 +1,7 @@
 package fr.alanpradet.fgbxplayer.music
 
+import fr.alanpradet.fgbxplayer.i18n.tr
+import fr.alanpradet.fgbxplayer.R
 import android.content.Context
 import fr.alanpradet.fgbxplayer.data.GameEntry
 import kotlinx.coroutines.Dispatchers
@@ -80,7 +82,7 @@ object MusicLibrary {
             val tracks = (0 until ta.length()).map { i ->
                 val t = ta.getJSONArray(i)
                 val v = t.getInt(0)
-                MusicTrack(i + 1, v, t.getInt(1) == 1, t.getInt(2), names.optString(v.toString(), "Piste %02d".format(i + 1)))
+                MusicTrack(i + 1, v, t.getInt(1) == 1, t.getInt(2), names.optString(v.toString(), tr(R.string.track_default, i + 1)))
             }
             // titres déjà cherchés : on réessaie une fois avec la nouvelle méthode (TITLES_VER) si aucun titre n'a été trouvé
             val tried = o.optBoolean("titlesTried", false) &&
@@ -147,12 +149,12 @@ object MusicLibrary {
         synchronized(this@MusicLibrary) {
             cancelKey = null
             try {
-                setScan(key, ScanState("Recherche du moteur son…", 0))
+                setScan(key, ScanState(tr(R.string.scan_engine), 0))
                 val bytes = rom.readBytes()
                 if (rom.extension.equals("gba", true)) return@synchronized scanGba(ctx, key, bytes)
                 val engine = IntArray(9)
                 val r = GbsNative.discover(bytes, engine) { step, total ->
-                    setScan(key, ScanState("Recherche du moteur son…", (step * 30 / maxOf(1, total)).coerceAtMost(30)))
+                    setScan(key, ScanState(tr(R.string.scan_engine), (step * 30 / maxOf(1, total)).coerceAtMost(30)))
                     cancelKey == key
                 }
                 if (r < 0) return@synchronized null
@@ -178,7 +180,7 @@ object MusicLibrary {
                         eng2.copyInto(engine)
                         known = true
                         n = GbsNative.listValues(bytes, engine, values.copyOf(k), MEASURE_SECONDS, out) { step, total ->
-                            setScan(key, ScanState("Lecture de la liste des musiques…", 30 + step * 70 / maxOf(1, total)))
+                            setScan(key, ScanState(tr(R.string.scan_list), 30 + step * 70 / maxOf(1, total)))
                             cancelKey == key
                         }
                         // rien d'audible : on revient à la recherche automatique avec le moteur d'origine
@@ -187,12 +189,12 @@ object MusicLibrary {
                 }
                 if (!known) n = GbsNative.listTracks(bytes, engine, MEASURE_SECONDS, out) { step, _ ->
                     // la liste s'arrête d'elle-même après le dernier morceau (souvent bien avant 256)
-                    setScan(key, ScanState("Recherche des morceaux…", 30 + (step * 70 / 128).coerceAtMost(69)))
+                    setScan(key, ScanState(tr(R.string.scan_songs), 30 + (step * 70 / 128).coerceAtMost(69)))
                     cancelKey == key
                 }
                 if (n < 0) return@synchronized null
                 val tracks = (0 until n).map { i ->
-                    MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], "Piste %02d".format(i + 1))
+                    MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], tr(R.string.track_default, i + 1))
                 }
                 // Titres connus d'avance (Pokémon Rouge / Bleu) : pas besoin d'aller les chercher en ligne
                 val builtIn = if (known) Gen1Titles.forValues(tracks.map { it.value }) else null
@@ -219,7 +221,7 @@ object MusicLibrary {
     private fun scanGba(ctx: Context, key: String, bytes: ByteArray): GameMusic? {
         val out = IntArray(3 * 1024)
         val n = GbaNative.listMusic(bytes, MEASURE_SECONDS, out) { step, total ->
-            setScan(key, ScanState("Lecture de la liste des musiques…", step * 100 / maxOf(1, total)))
+            setScan(key, ScanState(tr(R.string.scan_list), step * 100 / maxOf(1, total)))
             cancelKey == key
         }
         if (n < 0 && cancelKey == key) return null

@@ -1,5 +1,7 @@
 package fr.alanpradet.fgbxplayer.emu
 
+import fr.alanpradet.fgbxplayer.i18n.tr
+import fr.alanpradet.fgbxplayer.R
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
@@ -87,6 +89,11 @@ import kotlin.math.roundToInt
  */
 class EmulatorActivity : ComponentActivity() {
 
+    // [GB Flash Player] Langue de l'interface choisie dans les Paramètres (voir i18n/Lang.kt)
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(fr.alanpradet.fgbxplayer.i18n.Lang.wrap(newBase))
+    }
+
     private var retro: GLRetroView? = null
     private var isGba = false
     private lateinit var saveFile: File
@@ -136,12 +143,12 @@ class EmulatorActivity : ComponentActivity() {
         }
 
         val romPath = intent.getStringExtra(EXTRA_ROM) ?: run {
-            Toast.makeText(this, "Aucune ROM fournie.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr(R.string.emu_no_rom), Toast.LENGTH_LONG).show()
             finish(); return
         }
         romFile = File(romPath)
         if (!romFile.isFile || romFile.length() == 0L) {
-            Toast.makeText(this, "ROM introuvable.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr(R.string.emu_rom_not_found), Toast.LENGTH_LONG).show()
             finish(); return
         }
         lib = Library(this)
@@ -157,15 +164,13 @@ class EmulatorActivity : ComponentActivity() {
         if (corePath == null) {
             Toast.makeText(
                 this,
-                "Cœur libretro introuvable pour ce processeur (${Build.SUPPORTED_ABIS.joinToString()}). " +
-                    "Réinstalle l'APK officiel (signé) de GB Flash Player.",
+                tr(R.string.emu_core_missing_toast, Build.SUPPORTED_ABIS.joinToString()),
                 Toast.LENGTH_LONG
             ).show()
             // Remonté dans le journal de l'appli (onglet cartouche)
             setResult(RESULT_CANCELED, android.content.Intent().putExtra(
                 EXTRA_ERROR,
-                "Émulateur : cœur ${if (isGba || useSgb) "mGBA" else "Gambatte"} introuvable pour ce processeur " +
-                    "(${Build.SUPPORTED_ABIS.joinToString()}). APK incomplet ou mal signé : réinstalle l'APK officiel."
+                tr(R.string.emu_core_missing_log, if (isGba || useSgb) "mGBA" else "Gambatte", Build.SUPPORTED_ABIS.joinToString())
             ))
             finish(); return
         }
@@ -360,7 +365,7 @@ class EmulatorActivity : ComponentActivity() {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        if (landscape) "↔  ÉCRAN" else "↕  ÉCRAN",
+                                        if (landscape) tr(R.string.emu_screen_h) else tr(R.string.emu_screen_v),
                                         color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -468,13 +473,13 @@ class EmulatorActivity : ComponentActivity() {
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                if (landscape) "Disposition HORIZONTALE : glisse les boutons (hors de l'écran de jeu) et l'écran (← →)"
-                                else "Disposition VERTICALE : glisse les boutons (hors de l'écran de jeu) et l'écran (↑ ↓)",
+                                if (landscape) tr(R.string.emu_layout_h)
+                                else tr(R.string.emu_layout_v),
                                 color = Color.White, fontSize = 13.sp
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { offsets.clear(); persist() }) { Text("Réinitialiser") }
-                                Button(onClick = { persist(); editing = false }) { Text("Terminé") }
+                                Button(onClick = { offsets.clear(); persist() }) { Text(tr(R.string.common_reset)) }
+                                Button(onClick = { persist(); editing = false }) { Text(tr(R.string.common_done)) }
                             }
                         }
                     }
@@ -492,15 +497,15 @@ class EmulatorActivity : ComponentActivity() {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text("Appuie sur le bouton de la manette\nà utiliser pour le Turbo", color = Color.White,
+                                Text(tr(R.string.emu_turbo_press), color = Color.White,
                                     fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                Text("Actuel : " + padKeyLabel(turboPadKey), color = Color.White, fontSize = 13.sp)
-                                Text("(ce bouton ne servira plus au jeu)", color = Color(0xB3FFFFFF), fontSize = 12.sp)
+                                Text(tr(R.string.emu_current, padKeyLabel(turboPadKey)), color = Color.White, fontSize = 13.sp)
+                                Text(tr(R.string.emu_turbo_button_note), color = Color(0xB3FFFFFF), fontSize = 12.sp)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
                                         turboPadKey = 0; prefs.turboPadKey = 0; mappingTurbo = false
-                                    }) { Text("Aucun") }
-                                    Button(onClick = { mappingTurbo = false }) { Text("Annuler") }
+                                    }) { Text(tr(R.string.common_none)) }
+                                    Button(onClick = { mappingTurbo = false }) { Text(tr(R.string.common_cancel)) }
                                 }
                             }
                         }
@@ -523,29 +528,29 @@ class EmulatorActivity : ComponentActivity() {
                     if (showMenu && showShaderDlg) {
                         ChoiceDialog(
                             title = "Shader",
-                            hint = "L'effet s'applique tout de suite et le dernier choix est mémorisé.",
+                            hint = tr(R.string.emu_shader_hint),
                             options = SHADERS.map { it.label },
                             selected = shaderMode,
                             onSelect = { i ->
                                 shaderMode = i
                                 prefs.shaderMode = i
                                 try { retro?.shader = SHADERS[i].config } catch (_: Exception) {}
-                                status = "Shader : " + SHADERS[i].label
+                                status = tr(R.string.emu_status_shader, SHADERS[i].label)
                             },
                             onClose = { showShaderDlg = false }
                         )
                     }
                     if (showMenu && showPaletteDlg) {
                         ChoiceDialog(
-                            title = "Affichage Game Boy",
-                            hint = "Pour les jeux Game Boy classiques (DMG). Les jeux Game Boy Color gardent leurs couleurs d'origine.",
+                            title = tr(R.string.emu_gb_display),
+                            hint = tr(R.string.emu_gb_display_hint),
                             options = GB_PALETTES.map { it.label },
                             selected = gbPalette,
                             onSelect = { i ->
                                 gbPalette = i
                                 prefs.gbPalette = i
                                 try { retro?.updateVariables(*paletteVariables(i)) } catch (_: Exception) {}
-                                status = "Affichage : " + GB_PALETTES[i].label
+                                status = tr(R.string.emu_status_display, GB_PALETTES[i].label)
                             },
                             onClose = { showPaletteDlg = false }
                         )
@@ -553,20 +558,19 @@ class EmulatorActivity : ComponentActivity() {
                     sgbBorderAsked?.let { withBorder ->
                         AlertDialog(
                             onDismissRequest = { sgbBorderAsked = null },
-                            title = { Text("Affichage Super Game Boy", fontWeight = FontWeight.Bold) },
+                            title = { Text(tr(R.string.emu_sgb_display), fontWeight = FontWeight.Bold) },
                             text = {
                                 Text(
-                                    (if (withBorder) "Cadre Super Game Boy affiché."
-                                    else "Plein écran : le jeu seul, avec les couleurs Super Game Boy.") +
-                                        "\n\nPour valider le changement, veuillez redémarrer l'émulateur ou relancer votre partie. " +
-                                        "Ta progression est enregistrée avant le redémarrage."
+                                    (if (withBorder) tr(R.string.emu_sgb_border_on)
+                                    else tr(R.string.emu_sgb_border_off)) +
+                                        tr(R.string.emu_restart_needed)
                                 )
                             },
                             confirmButton = {
-                                TextButton(onClick = { sgbBorderAsked = null; restartEmulator() }) { Text("Redémarrer maintenant") }
+                                TextButton(onClick = { sgbBorderAsked = null; restartEmulator() }) { Text(tr(R.string.emu_restart_now)) }
                             },
                             dismissButton = {
-                                TextButton(onClick = { sgbBorderAsked = null }) { Text("Plus tard") }
+                                TextButton(onClick = { sgbBorderAsked = null }) { Text(tr(R.string.emu_later)) }
                             }
                         )
                     }
@@ -576,16 +580,15 @@ class EmulatorActivity : ComponentActivity() {
                             title = { Text("Super Game Boy", fontWeight = FontWeight.Bold) },
                             text = {
                                 Text(
-                                    (if (nowOn) "Super Game Boy activé." else "Super Game Boy désactivé.") +
-                                        "\n\nPour valider le changement, veuillez redémarrer l'émulateur ou relancer votre partie. " +
-                                        "Ta progression est enregistrée avant le redémarrage."
+                                    (if (nowOn) tr(R.string.emu_sgb_on) else tr(R.string.emu_sgb_off)) +
+                                        tr(R.string.emu_restart_needed)
                                 )
                             },
                             confirmButton = {
-                                TextButton(onClick = { sgbAsked = null; restartEmulator() }) { Text("Redémarrer maintenant") }
+                                TextButton(onClick = { sgbAsked = null; restartEmulator() }) { Text(tr(R.string.emu_restart_now)) }
                             },
                             dismissButton = {
-                                TextButton(onClick = { sgbAsked = null }) { Text("Plus tard") }
+                                TextButton(onClick = { sgbAsked = null }) { Text(tr(R.string.emu_later)) }
                             }
                         )
                     }
@@ -593,7 +596,7 @@ class EmulatorActivity : ComponentActivity() {
                         // Rapport de test toujours affiché : un testeur n'a qu'à envoyer une capture d'écran du menu
                         val audioStats = remember {
                             try { LibretroDroid.gbFlashPlayerAudioStats() }
-                            catch (e: Throwable) { "Diagnostic indisponible (${e.javaClass.simpleName})" }
+                            catch (e: Throwable) { tr(R.string.emu_diag_unavailable, e.javaClass.simpleName) }
                         }
                         SameBoyStyleMenu(
                             audioStats = audioStats,
@@ -604,15 +607,15 @@ class EmulatorActivity : ComponentActivity() {
                             sgbOn = prefs.sgbMode,
                             onToggleSgb = {
                                 prefs.sgbMode = !prefs.sgbMode
-                                status = if (prefs.sgbMode) "Super Game Boy activé (redémarrage nécessaire)"
-                                else "Super Game Boy désactivé (redémarrage nécessaire)"
+                                status = if (prefs.sgbMode) tr(R.string.emu_sgb_on_restart)
+                                else tr(R.string.emu_sgb_off_restart)
                                 sgbAsked = prefs.sgbMode
                             },
                             sgbBorderOn = prefs.sgbBorder,
                             onToggleSgbBorder = {
                                 prefs.sgbBorder = !prefs.sgbBorder
-                                status = if (prefs.sgbBorder) "Super Game Boy : avec cadre (redémarrage nécessaire)"
-                                else "Super Game Boy : plein écran (redémarrage nécessaire)"
+                                status = if (prefs.sgbBorder) tr(R.string.emu_sgb_border_restart)
+                                else tr(R.string.emu_sgb_full_restart)
                                 sgbBorderAsked = prefs.sgbBorder
                             },
                             showPalette = !isGba && !useSgb,
@@ -630,15 +633,15 @@ class EmulatorActivity : ComponentActivity() {
                                 prefs.handheldMode = if (next) 1 else 2
                                 handheld = next
                                 applyHandheldWindow()
-                                status = if (next) "Mode console : plein écran, sans boutons tactiles"
-                                else "Mode tactile : boutons à l'écran"
+                                status = if (next) tr(R.string.emu_mode_console)
+                                else tr(R.string.emu_mode_touch)
                                 showMenu = false
                             },
                             turboLabel = padKeyLabel(turboPadKey),
                             onToggleTurboBtn = {
                                 showTurboBtn = !showTurboBtn
                                 prefs.showTurbo = showTurboBtn
-                                status = if (showTurboBtn) "Bouton Turbo affiché" else "Bouton Turbo masqué"
+                                status = if (showTurboBtn) tr(R.string.emu_turbo_shown) else tr(R.string.emu_turbo_hidden)
                             },
                             onMapTurbo = {
                                 showMenu = false
@@ -647,7 +650,7 @@ class EmulatorActivity : ComponentActivity() {
                             onToggleMute = {
                                 muted = !muted
                                 try { retro?.audioEnabled = !muted } catch (_: Exception) {}
-                                status = if (muted) "Son coupé" else "Son activé"
+                                status = if (muted) tr(R.string.emu_sound_off) else tr(R.string.emu_sound_on)
                             },
                             onToggleShader = { showShaderDlg = true },
                             onEditLayout = {
@@ -657,16 +660,16 @@ class EmulatorActivity : ComponentActivity() {
                             onToggleSwapAB = {
                                 swapAB = !swapAB
                                 prefs.swapAB = swapAB
-                                status = if (swapAB) "Manette : A et B inversés" else "Manette : A et B normaux"
+                                status = if (swapAB) tr(R.string.emu_ab_swapped) else tr(R.string.emu_ab_normal)
                             },
                             onSaveCart = {
                                 flushSaveLocal()
                                 AppViewModel.instance?.writeSaveToCartIfConnected(romFile)
-                                status = "Save → téléphone + cartouche"
+                                status = tr(R.string.emu_save_phone_cart)
                             },
                             onReset = {
                                 try { retro?.reset() } catch (_: Exception) {}
-                                status = "Console reset"
+                                status = tr(R.string.emu_console_reset)
                                 showMenu = false
                             },
                             onQuit = {
@@ -702,10 +705,10 @@ class EmulatorActivity : ComponentActivity() {
 
     /** Bascule le turbo ×2 ; renvoie le message d'état. */
     private fun toggleFast(): String {
-        if (turboBlocked()) return "Turbo indisponible en Super Game Boy sur cet appareil"
+        if (turboBlocked()) return tr(R.string.emu_turbo_blocked)
         fastForward = !fastForward
         try { retro?.frameSpeed = if (fastForward) 2 else 1 } catch (_: Exception) {}
-        return if (fastForward) "Turbo ×2" else "Vitesse normale"
+        return if (fastForward) tr(R.string.emu_turbo_x2) else tr(R.string.emu_normal_speed)
     }
 
     /** Super Game Boy (mGBA) + processeur 32 bits (ex. TV TCL) : le turbo plante, on le neutralise. */
@@ -740,31 +743,31 @@ class EmulatorActivity : ComponentActivity() {
         KeyEvent.isGamepadButton(code) && code != KeyEvent.KEYCODE_BUTTON_MODE
 
     private fun padKeyLabel(code: Int): String =
-        if (code == 0) "aucun"
+        if (code == 0) tr(R.string.emu_none_lower)
         else KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_BUTTON_").removePrefix("KEYCODE_")
 
     /** Emplacement n (1..10) : saves/<jeu>/states/slotN.state — conservés d'une session à l'autre. */
     private fun stateSlot(n: Int): File = lib.stateFile(romFile, n)
 
     private fun saveState(slot: Int): String = try {
-        val r = retro ?: return "Émulateur indisponible"
+        val r = retro ?: return tr(R.string.emu_unavailable)
         val bytes = r.serializeState()
-        if (bytes.isEmpty()) return "État vide"
+        if (bytes.isEmpty()) return tr(R.string.emu_state_empty)
         stateSlot(slot).writeBytes(bytes)
-        "État $slot sauvegardé (${bytes.size / 1024} Ko)"
+        tr(R.string.emu_state_saved, slot, bytes.size / 1024)
     } catch (e: Exception) {
-        "Échec save state : ${e.message}"
+        tr(R.string.emu_state_save_failed, e.message)
     }
 
     private fun loadState(slot: Int): String {
         lastLoadOk = false
         return try {
             val f = stateSlot(slot)
-            if (!f.isFile) return "Emplacement $slot vide"
-            val r = retro ?: return "Émulateur indisponible"
-            if (r.unserializeState(f.readBytes())) { lastLoadOk = true; "État $slot chargé" } else "Échec chargement"
+            if (!f.isFile) return tr(R.string.emu_slot_empty, slot)
+            val r = retro ?: return tr(R.string.emu_unavailable)
+            if (r.unserializeState(f.readBytes())) { lastLoadOk = true; tr(R.string.emu_state_loaded, slot) } else tr(R.string.emu_load_failed)
         } catch (e: Exception) {
-            "Échec load state : ${e.message}"
+            tr(R.string.emu_state_load_failed, e.message)
         }
     }
 
@@ -973,10 +976,10 @@ class EmulatorActivity : ComponentActivity() {
     private val deviceListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) {
             val d = InputDevice.getDevice(deviceId) ?: return
-            if (isGamepad(d)) Toast.makeText(this@EmulatorActivity, "Manette connectée : ${d.name}", Toast.LENGTH_SHORT).show()
+            if (isGamepad(d)) Toast.makeText(this@EmulatorActivity, tr(R.string.emu_pad_connected, d.name), Toast.LENGTH_SHORT).show()
         }
         override fun onInputDeviceRemoved(deviceId: Int) {
-            Toast.makeText(this@EmulatorActivity, "Périphérique de jeu déconnecté", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@EmulatorActivity, tr(R.string.emu_pad_disconnected), Toast.LENGTH_SHORT).show()
         }
         override fun onInputDeviceChanged(deviceId: Int) {}
     }
@@ -990,7 +993,7 @@ class EmulatorActivity : ComponentActivity() {
         inputManager = im
         im.registerInputDeviceListener(deviceListener, null)
         val pad = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }.firstOrNull { isGamepad(it) }
-        if (pad != null) Toast.makeText(this, "Manette détectée : ${pad.name}", Toast.LENGTH_SHORT).show()
+        if (pad != null) Toast.makeText(this, tr(R.string.emu_pad_detected, pad.name), Toast.LENGTH_SHORT).show()
     }
 
     /** Boutons de manette → boutons de la console (A/B inversables, gâchettes L2/R2 = L/R). */
@@ -1027,7 +1030,7 @@ class EmulatorActivity : ComponentActivity() {
                 turboPadKey = event.keyCode
                 prefs.turboPadKey = event.keyCode
                 mappingTurbo = false
-                Toast.makeText(this, "Turbo : bouton " + padKeyLabel(event.keyCode), Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr(R.string.emu_turbo_button, padKeyLabel(event.keyCode)), Toast.LENGTH_SHORT).show()
             }
             return true
         }
@@ -1161,43 +1164,43 @@ private fun SameBoyStyleMenu(
         }
     AlertDialog(
         onDismissRequest = onContinue,
-        title = { Text("Menu", fontWeight = FontWeight.Bold) },
+        title = { Text(tr(R.string.emu_menu), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (status.isNotBlank()) {
                     Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(4.dp))
                 }
-                MenuItem("Continuer", onContinue, modifier = Modifier.focusRequester(firstFocus)
+                MenuItem(tr(R.string.emu_continue), onContinue, modifier = Modifier.focusRequester(firstFocus)
                     .jumpOn(androidx.compose.ui.input.key.Key.DirectionUp, quitFocus))
                 HorizontalDivider()
-                MenuItem("États (sauver / charger)…", onStates)
+                MenuItem(tr(R.string.emu_states_menu), onStates)
                 HorizontalDivider()
-                MenuItem(if (fastForward) "Turbo ×2  ✓" else "Turbo ×2", onToggleFast)
-                if (!handheld) MenuItem(if (showTurboBtn) "Bouton Turbo à l'écran  ✓" else "Bouton Turbo à l'écran", onToggleTurboBtn)
-                MenuItem(if (muted) "Son  (coupé)" else "Son  (activé)", onToggleMute)
-                MenuItem("Shader : $shaderLabel  ▸", onToggleShader)
-                if (showPalette) MenuItem("Affichage GB : $paletteLabel  ▸", onPalette)
-                if (showSgb) MenuItem(if (sgbOn) "Super Game Boy (expérimental)  ✓" else "Super Game Boy (expérimental)", onToggleSgb)
+                MenuItem(if (fastForward) tr(R.string.emu_turbo_x2) + "  ✓" else tr(R.string.emu_turbo_x2), onToggleFast)
+                if (!handheld) MenuItem(if (showTurboBtn) tr(R.string.emu_turbo_onscreen) + "  ✓" else tr(R.string.emu_turbo_onscreen), onToggleTurboBtn)
+                MenuItem(if (muted) tr(R.string.emu_sound_muted_menu) else tr(R.string.emu_sound_on_menu), onToggleMute)
+                MenuItem(tr(R.string.emu_menu_shader, shaderLabel), onToggleShader)
+                if (showPalette) MenuItem(tr(R.string.emu_menu_palette, paletteLabel), onPalette)
+                if (showSgb) MenuItem(if (sgbOn) tr(R.string.emu_sgb_menu) + "  ✓" else tr(R.string.emu_sgb_menu), onToggleSgb)
                 // Visible seulement quand le Super Game Boy est coché
                 if (showSgb && sgbOn) MenuItem(
-                    if (sgbBorderOn) "Super Game Boy : avec cadre  ▸" else "Super Game Boy : plein écran  ▸",
+                    if (sgbBorderOn) tr(R.string.emu_sgb_border_menu) else tr(R.string.emu_sgb_full_menu),
                     onToggleSgbBorder
                 )
                 HorizontalDivider()
-                if (!handheld) MenuItem("Déplacer les boutons", onEditLayout)
-                MenuItem(if (handheld) "Mode console (plein écran)  ✓" else "Mode console (plein écran)", onToggleHandheld)
-                MenuItem(if (swapAB) "Manette : A/B inversés  ✓" else "Manette : A/B inversés", onToggleSwapAB)
-                MenuItem("Manette : bouton Turbo ($turboLabel)", onMapTurbo)
+                if (!handheld) MenuItem(tr(R.string.emu_move_buttons), onEditLayout)
+                MenuItem(if (handheld) tr(R.string.emu_console_mode_menu) + "  ✓" else tr(R.string.emu_console_mode_menu), onToggleHandheld)
+                MenuItem(if (swapAB) tr(R.string.emu_swap_ab_menu) + "  ✓" else tr(R.string.emu_swap_ab_menu), onToggleSwapAB)
+                MenuItem(tr(R.string.emu_turbo_pad_menu, turboLabel), onMapTurbo)
                 HorizontalDivider()
-                MenuItem("Save → téléphone + cartouche", onSaveCart)
-                MenuItem("Reset console", onReset)
+                MenuItem(tr(R.string.emu_save_phone_cart), onSaveCart)
+                MenuItem(tr(R.string.emu_reset_console), onReset)
                 HorizontalDivider()
-                MenuItem("Quitter", onQuit, modifier = Modifier.focusRequester(quitFocus)
+                MenuItem(tr(R.string.quit_confirm), onQuit, modifier = Modifier.focusRequester(quitFocus)
                     .jumpOn(androidx.compose.ui.input.key.Key.DirectionDown, firstFocus))
                 if (audioStats.isNotBlank()) {
                     HorizontalDivider()
-                    Text("Rapport de test (à envoyer en capture d'écran en cas de problème)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(tr(R.string.emu_test_report), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(audioStats, fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -1220,7 +1223,7 @@ private fun StatesDialog(
     val fmt = remember { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("États", fontWeight = FontWeight.Bold) },
+        title = { Text(tr(R.string.emu_states), fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (status.isNotBlank()) {
@@ -1231,21 +1234,21 @@ private fun StatesDialog(
                     val ms = remember(n, tick) { lastModified(n) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Emplacement $n", fontSize = 14.sp)
+                            Text(tr(R.string.emu_slot, n), fontSize = 14.sp)
                             Text(
-                                if (ms > 0L) fmt.format(java.util.Date(ms)) else "vide",
+                                if (ms > 0L) fmt.format(java.util.Date(ms)) else tr(R.string.emu_empty),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TextButton(onClick = { onSave(n) }) { Text("Sauver") }
-                        TextButton(onClick = { onLoad(n) }, enabled = ms > 0L) { Text("Charger") }
+                        TextButton(onClick = { onSave(n) }) { Text(tr(R.string.emu_save_btn)) }
+                        TextButton(onClick = { onLoad(n) }, enabled = ms > 0L) { Text(tr(R.string.emu_load_btn)) }
                     }
                     if (n < slots) HorizontalDivider()
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } }
+        confirmButton = { TextButton(onClick = onClose) { Text(tr(R.string.common_close)) } }
     )
 }
 
@@ -1284,31 +1287,35 @@ private fun ChoiceDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Fermer") } }
+        confirmButton = { TextButton(onClick = onClose) { Text(tr(R.string.common_close)) } }
     )
 }
 
 /** Shaders proposés par LibretroDroid (le moteur n'en expose pas d'autres). L'ordre = index mémorisé. */
-private class ShaderOpt(val label: String, val config: ShaderConfig)
+private class ShaderOpt(@androidx.annotation.StringRes private val labelRes: Int, val config: ShaderConfig) {
+    val label: String get() = tr(labelRes)
+}
 
 private val SHADERS = listOf(
-    ShaderOpt("Net (pixels francs)", ShaderConfig.Sharp),
-    ShaderOpt("LCD (grille de pixels)", ShaderConfig.LCD),
-    ShaderOpt("Lissé (bilinéaire)", ShaderConfig.Default),
-    ShaderOpt("CRT (écran à tube)", ShaderConfig.CRT),
-    ShaderOpt("Aucun (le plus léger)", ShaderConfig.None),
+    ShaderOpt(R.string.shader_sharp, ShaderConfig.Sharp),
+    ShaderOpt(R.string.shader_lcd, ShaderConfig.LCD),
+    ShaderOpt(R.string.shader_smooth, ShaderConfig.Default),
+    ShaderOpt(R.string.shader_crt, ShaderConfig.CRT),
+    ShaderOpt(R.string.shader_none, ShaderConfig.None),
 )
 
 /** Affichages des jeux Game Boy (options du cœur Gambatte). */
-private class PaletteOpt(val label: String, val colorization: String, val internal: String?)
+private class PaletteOpt(@androidx.annotation.StringRes private val labelRes: Int, val colorization: String, val internal: String?) {
+    val label: String get() = tr(labelRes)
+}
 
 private val GB_PALETTES = listOf(
-    PaletteOpt("Gris d'origine", "disabled", null),
-    PaletteOpt("Couleurs GBC (auto)", "auto", null),
-    PaletteOpt("DMG — vert teinté", "internal", "GB - DMG"),
-    PaletteOpt("Pocket — gris clair", "internal", "GB - Pocket"),
-    PaletteOpt("Light — rétroéclairé", "internal", "GB - Light"),
-    PaletteOpt("Noir et blanc pur", "internal", "GBC - Grayscale"),
+    PaletteOpt(R.string.palette_gray, "disabled", null),
+    PaletteOpt(R.string.palette_gbc, "auto", null),
+    PaletteOpt(R.string.palette_dmg, "internal", "GB - DMG"),
+    PaletteOpt(R.string.palette_pocket, "internal", "GB - Pocket"),
+    PaletteOpt(R.string.palette_light, "internal", "GB - Light"),
+    PaletteOpt(R.string.palette_bw, "internal", "GBC - Grayscale"),
 )
 
 private fun paletteVariables(index: Int): Array<Variable> {
