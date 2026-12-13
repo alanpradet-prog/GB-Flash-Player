@@ -253,3 +253,12 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   9 entiers) et rejouée à l'identique à la lecture. Durées : un canal d'onde « plate » ne compte plus comme du son
   (jingles reconnus). Résultats PC : Mario Land 2 → 39 morceaux en 4,5 s ; Mario Land DX → 27 morceaux en 9 s ;
   Wario Land II, Pokémon Or et Bleu inchangés. ALGO 6 (nouvelle recherche automatique).
+- 13/12 7 h 15 : **Musique GBA** (moteur MP2K, la plupart des jeux du commerce) avec **agbplay** (LGPL v3) + fmt,
+  d'après le travail de Smalink (GBMusicTest, envoyé sur Discord : il marche en GBA officiel et homebrew).
+  Bibliothèque séparée `libgbfpgba.so` (app/src/main/cpp/gba, voir LISEZMOI.md), construite par le même CMake.
+  Liste des musiques : lecteur « BGM » seulement (le plus de pistes), doublons écartés, jingles reconnus ;
+  Rouge Feu FR → 73 musiques en 8 s. Les jeux GBA apparaissent dans Musique (filtre GBA), la fiche affiche
+  le nombre de morceaux. Non reconnus : Éclat Pourpre et Heart & Soul (versions modifiées).
+  Mario Land DX : le mp3 « bip » envoyé venait d'un programme de test pas recompilé ; refait, il est bon.
+  Pokémon Rouge officiel FR : absent de la base GB2MID (CRC faux dans la base) → pris en charge par la
+  détection Game Freak hors base (envoi précédent).

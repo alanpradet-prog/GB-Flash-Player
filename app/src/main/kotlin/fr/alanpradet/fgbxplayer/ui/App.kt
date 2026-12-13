@@ -596,7 +596,7 @@ private fun GameSheet(
     }
     val saveLabel = if (entry.save.exists()) "Save ${maxOf(1, ((entry.save.length() + 1023) / 1024).toInt())} Ko" else "Pas de save"
     val tracks by produceState<Int?>(null, entry.rom.absolutePath) {
-        value = if (isGba) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val ML = fr.alanpradet.fgbxplayer.music.MusicLibrary
             ML.load(ctx, ML.keyCached(entry.rom))?.takeIf { it.found }?.tracks?.size
         }
@@ -872,7 +872,7 @@ private fun MusicGamesPicker(
     val shown = remember(games, names, query, filter) {
         games.filter { g ->
             val ext = g.rom.extension.lowercase()
-            val okF = when (filter) { "GB" -> ext == "gb"; "GBC" -> ext == "gbc"; "Favoris" -> g.name in favorites; else -> true }
+            val okF = when (filter) { "GB" -> ext == "gb"; "GBC" -> ext == "gbc"; "GBA" -> ext == "gba"; "Favoris" -> g.name in favorites; else -> true }
             okF && (query.isBlank() || (names[g.name] ?: g.name).contains(query, true) || g.name.contains(query, true))
         }
     }
@@ -923,7 +923,7 @@ private fun MusicGamesPicker(
     }
     val filters: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Tous", "GB", "GBC", "Favoris").forEach { f -> FilterPill(f, filter == f, small = landscape) { filter = f } }
+            listOf("Tous", "GB", "GBC", "GBA", "Favoris").forEach { f -> FilterPill(f, filter == f, small = landscape) { filter = f } }
         }
     }
     // Retour depuis la bande-son : la sélection revient sur le jeu qu'on vient de quitter
@@ -967,8 +967,7 @@ private fun MusicGamesPicker(
         if (games.isEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(
-                "Aucun jeu Game Boy / Game Boy Color dans la bibliothèque. Copie une cartouche ou importe une ROM." +
-                    if (gbaCount > 0) "\nLes musiques GBA arriveront dans une prochaine version." else "",
+                "Aucun jeu dans la bibliothèque. Copie une cartouche ou importe une ROM.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             return@Column
@@ -3378,7 +3377,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                     "• gbsplay © Tobias Diedrich, Christian Garbs et contributeurs (GPL v1 ou ultérieure) — version " +
                     "modifiée pour GB Flash Player (jeu entier, recherche automatique des morceaux).\n" +
                     "• GB2MID © turboboy215 (GPL v3) — liste des jeux et de leurs moteurs son, méthode de lecture des " +
-                    "tables de musiques Game Freak (Pokémon 1re génération).\n\n" +
+                    "tables de musiques Game Freak (Pokémon 1re génération).\n" +
+                    "• agbplay © ipatix (LGPL v3) et fmt © Victor Zverovich (MIT) — musique des jeux GBA (moteur MP2K), " +
+                    "intégration d'après le travail de Smalink (GBrew.fr).\n\n" +
                     "Bases de données et images\n" +
                     "• Jeux : projet No-Intro (no-intro.org), intégré via les bases FlashGBX.\n" +
                     "• Jaquettes : Libretro Thumbnails (thumbnails.libretro.com / libretro-thumbnails).\n\n" +

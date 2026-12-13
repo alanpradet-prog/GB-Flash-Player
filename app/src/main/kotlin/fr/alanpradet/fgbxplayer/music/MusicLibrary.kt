@@ -42,7 +42,10 @@ object MusicLibrary {
 
     @Volatile private var cancelKey: String? = null
 
-    fun supported(entry: GameEntry): Boolean = entry.rom.extension.lowercase() in setOf("gb", "gbc")
+    fun supported(entry: GameEntry): Boolean = entry.rom.extension.lowercase() in setOf("gb", "gbc", "gba")
+
+    /** engine[0] d'un jeu GBA (moteur MP2K lu par agbplay) : pas d'adresse d'appel comme sur Game Boy. */
+    const val ENGINE_GBA = -1
 
     /** Clé d'un jeu : empreinte du contenu de la ROM (indépendante du nom du fichier). */
     fun keyOf(rom: File): String {
@@ -140,6 +143,7 @@ object MusicLibrary {
             try {
                 setScan(key, ScanState("Recherche du moteur son…", 0))
                 val bytes = rom.readBytes()
+                if (rom.extension.equals("gba", true)) return@synchronized scanGba(ctx, key, bytes)
                 val engine = IntArray(9)
                 val r = GbsNative.discover(bytes, engine) { step, total ->
                     setScan(key, ScanState("Recherche du moteur son…", (step * 30 / maxOf(1, total)).coerceAtMost(30)))
@@ -203,6 +207,23 @@ object MusicLibrary {
                 setScan(key, null)
             }
         }
+    }
+
+    /** Jeu GBA : la table des morceaux MP2K est lue directement (pas besoin de faire tourner le jeu). */
+    private fun scanGba(ctx: Context, key: String, bytes: ByteArray): GameMusic? {
+        val out = IntArray(3 * 1024)
+        val n = GbaNative.listMusic(bytes, MEASURE_SECONDS, out) { step, total ->
+            setScan(key, ScanState("Lecture de la liste des musiques…", step * 100 / maxOf(1, total)))
+            cancelKey == key
+        }
+        if (n < 0 && cancelKey == key) return null
+        val tracks = (0 until maxOf(0, n)).map { i ->
+            MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], "Piste %02d".format(i + 1))
+        }
+        val engine = IntArray(9).also { it[0] = ENGINE_GBA }
+        val m = GameMusic(key, tracks.isNotEmpty(), engine, tracks)
+        save(ctx, m, JSONObject())
+        return m
     }
 
     /** Oublie le résultat (pour relancer la recherche). */

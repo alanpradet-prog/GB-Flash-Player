@@ -150,7 +150,9 @@ object MusicPlayer {
     }
 
     private fun playLoop(gen: Int, rom: ByteArray, eng: IntArray, track: MusicTrack) {
-        val handle = GbsNative.open(rom, eng, track.value, RATE)
+        // jeu GBA (moteur MP2K, voir GbaNative) : engine[0] = -1
+        val gba = eng.isNotEmpty() && eng[0] == MusicLibrary.ENGINE_GBA
+        val handle = if (gba) GbaNative.open(rom, track.value, RATE) else GbsNative.open(rom, eng, track.value, RATE)
         if (handle == 0L) { if (gen == generation) next(auto = true); return }
         val minBuf = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         val at = AudioTrack.Builder()
@@ -175,7 +177,7 @@ object MusicPlayer {
                     if (gen != generation) break
                     at.play()
                 }
-                val n = GbsNative.render(handle, buf, CHUNK)
+                val n = if (gba) GbaNative.render(handle, buf, CHUNK) else GbsNative.render(handle, buf, CHUNK)
                 if (n <= 0) { ended = true; break }
                 val st = _state.value
                 val loopForever = st.repeat == RepeatMode.ONE
@@ -201,7 +203,7 @@ object MusicPlayer {
         } finally {
             try { at.stop() } catch (_: Exception) {}
             at.release()
-            GbsNative.close(handle)
+            if (gba) GbaNative.close(handle) else GbsNative.close(handle)
         }
         if (ended && gen == generation) {
             if (_state.value.repeat == RepeatMode.ONE) { _state.value = _state.value.copy(positionSec = 0); startTrack() }
