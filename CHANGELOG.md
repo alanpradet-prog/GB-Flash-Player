@@ -1,6 +1,12 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Émulateur, rendu Game Boy** (Smalink) :
+  - Nouvelle palette **BGB 0.3 — un peu vert** (PixelShift 03 du cœur Gambatte) dans « Affichage Game Boy ».
+  - Nouveau shader **Dot + Pixel Transparency v1.1** : grille de points LCD (Dot) puis transparence des pixels
+    clairs, qui laissent voir le fond de l'écran comme sur une vraie Game Boy sans rétroéclairage.
+  - Option **Pixels entiers (upscale parfait)** dans le menu : chaque pixel du jeu devient un carré de même taille.
+    L'image est parfois un peu plus petite, avec un bord noir. Le choix est mémorisé.
 - **Android Auto** : GB Flash Player apparaît dans les applis de musique de la voiture.
   - On y trouve les jeux dont la bande-son est déjà trouvée, avec leurs pochettes, puis leurs musiques.
   - Les commandes au volant et la carte de musique à côté de la navigation (Waze, Maps) fonctionnent.

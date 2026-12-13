@@ -526,3 +526,14 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   (chaînes supprimées). La variante « carte gardée » n'est pas codée.
 - 13/12 12 h 20 : page d'un jeu (Jukebox), téléphone portrait : bouton **Aléatoire** (carré 34) à côté du Diagnostic.
 
+- 13/12 (Smalink, branche gb-visuel) : rendu Game Boy.
+  Palette : `GB_PALETTES` + « BGB 0.3 » = gambatte_gb_internal_palette « PixelShift - Pack 1 » et
+  gambatte_gb_palette_pixelshift_1 « PixelShift 03 - BGB 0.3 Emulator » (présentes dans les .so embarqués).
+  Shader : `SHADER_DOT_PIXEL_TRANSPARENCY` (8) dans LibretroDroid, une passe GLSL ES 1.00 à la taille de l'écran,
+  texture au plus proche. Reprend le moteur WebGL de GBrewPixelLab (chromatic-pixels v1.2.4) : Dot (Themaister) Gamma
+  2,20 / Shine 0,10 / Blend 0,30 / Soft 0, puis Pixel Transparency v1.1 (Matt Akins) teinte Pocket 1,0 avec grain
+  papier, Bright 0,20 sur la luminance après Dot. Vérifié dans Chromium (WebGL 1) contre GBrewPixelLab à l'échelle ×10 :
+  99,7 % des valeurs identiques à ±1 (écarts rares jusqu'à 13/255 dans le grain papier).
+  Pixels entiers : `applyScreenScale()` règle le viewport de LibretroDroid (k = plus grand entier qui tient,
+  image centrée sur des pixels entiers) ; recalcul à chaque changement de taille de la vue. Prefs.integerScale.
+  Licence : le dépôt Pixel Transparency n'a pas de licence (copyright Matt Akins seul) ; à régler avant diffusion.

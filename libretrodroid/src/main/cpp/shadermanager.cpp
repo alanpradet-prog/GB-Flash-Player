@@ -1525,6 +1525,61 @@ const std::string ShaderManager::cut3UpscalePass2Fragment =
     "  gl_FragColor = vec4(final.rgb, 1.0);\n"
     "}";
 
+// [GB Flash Player] « Dot + Pixel Transparency v1.1 » : la chaîne de shaders de Smalink (GBrew.fr), en une passe
+// rendue à la taille de l'écran, avec les réglages de son outil GBrewPixelLab (chromatic-pixels v1.2.4).
+//  1. Dot de Themaister (domaine public, libretro/slang-shaders handheld/shaders/dot.slang) : Gamma 2,20,
+//     Shine 0,10, Blend 0,30, Soft 0,00 (Soft 0 : les neuf poids utilisent la couleur du pixel source).
+//  2. Pixel Transparency v1.1, idée et réglages de Matt Akins (préréglage « sans grille ») : les pixels clairs
+//     laissent voir le fond de l'écran (teinte Pocket à pleine intensité, grain papier), mode Bright 0,20 sur
+//     la luminance après Dot ; boost du blanc, filtre de dureté des couleurs et ombres désactivés.
+const std::string ShaderManager::dotPixelTransparencyFragment =
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+    "#define HIGHP highp\n"
+    "#else\n"
+    "#define HIGHP mediump\n"
+    "#endif\n"
+    "\n"
+    "precision mediump float;\n"
+    "uniform lowp sampler2D texture;\n"
+    "uniform HIGHP vec2 textureSize;\n"
+    "\n"
+    "varying HIGHP vec2 coords;\n"
+    "varying HIGHP vec2 screenCoords;\n"
+    "\n"
+    "HIGHP float paperHash(HIGHP vec2 point) {\n"
+    "  HIGHP vec3 hash = fract(point.xyx * 0.1031);\n"
+    "  hash += dot(hash, hash.yzx + 33.33);\n"
+    "  return fract((hash.x + hash.y) * hash.z);\n"
+    "}\n"
+    "\n"
+    "vec3 pocketBacking(HIGHP vec2 uv) {\n"
+    "  HIGHP vec2 point = uv * 128.0;\n"
+    "  float grain = paperHash(point) * 0.5 + paperHash(point * 2.0) * 0.25 + paperHash(point * 4.0) * 0.125;\n"
+    "  float paper = 0.4773 + (grain - 0.4375) * 0.065;\n"
+    "  return clamp(vec3(0.651, 0.675, 0.518) + mix(-1.0, 1.0, paper), 0.0, 1.0);\n"
+    "}\n"
+    "\n"
+    "void main() {\n"
+    "  HIGHP vec2 cell = floor(screenCoords);\n"
+    "  vec3 rgb = texture2D(texture, (cell + vec2(0.5)) / textureSize).rgb;\n"
+    "  HIGHP vec2 position = screenCoords - cell - vec2(0.5);\n"
+    "\n"
+    "  float bloom = mix(1.10, 0.90, dot(rgb, vec3(0.30, 0.59, 0.11)));\n"
+    "  float decay = 2.20 * bloom;\n"
+    "  float center = exp(-decay * length(position));\n"
+    "  float total = 0.0;\n"
+    "  for (int y = -1; y <= 1; y++) {\n"
+    "    for (int x = -1; x <= 1; x++) {\n"
+    "      total += exp(-decay * length(position - vec2(float(x), float(y))));\n"
+    "    }\n"
+    "  }\n"
+    "  vec3 lcd = clamp(rgb * mix(1.2 * center, total, 0.30), 0.0, 1.0);\n"
+    "\n"
+    "  float luminance = dot(lcd, vec3(0.2126, 0.7152, 0.0722));\n"
+    "  float reflection = clamp((0.20 * luminance) * 2.665, 0.0, 1.0);\n"
+    "  gl_FragColor = vec4(mix(lcd, pocketBacking(coords), reflection), 1.0);\n"
+    "}\n";
+
 ShaderManager::Chain ShaderManager::getShader(const ShaderManager::Config& config) {
     switch (config.type) {
     case Type::SHADER_DEFAULT: {
@@ -1534,6 +1589,11 @@ ShaderManager::Chain ShaderManager::getShader(const ShaderManager::Config& confi
     // [GB Flash Player] « Aucun » : simple copie de l'image, sans filtrage (au plus proche), sans calcul
     case Type::SHADER_NONE: {
         return { { { defaultShaderVertex, defaultShaderFragment, false, 1.0 } }, false };
+    }
+
+    // [GB Flash Player] Dot + Pixel Transparency v1.1 : texture lue au plus proche, une passe à la taille de l'écran
+    case Type::SHADER_DOT_PIXEL_TRANSPARENCY: {
+        return { { { defaultShaderVertex, dotPixelTransparencyFragment, false, 1.0 } }, false };
     }
 
     case Type::SHADER_CRT: {

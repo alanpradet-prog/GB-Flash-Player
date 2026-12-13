@@ -106,6 +106,7 @@ class EmulatorActivity : ComponentActivity() {
     private var muted = false
     private var shaderMode by mutableStateOf(0)          // index dans SHADERS (mémorisé)
     private var gbPalette by mutableStateOf(0)           // index dans GB_PALETTES (mémorisé)
+    private var integerScale by mutableStateOf(false)    // pixels entiers : l'image grandit d'un nombre entier de fois (mémorisé)
     private var useSgb = false                           // GB / GBC : Super Game Boy (mGBA + cadre SGB)
     private var sgbBorder = true                         // SGB : cadre affiché (false = plein écran, couleurs SGB)
     private var turboHeld = false
@@ -155,6 +156,7 @@ class EmulatorActivity : ComponentActivity() {
         isGba = romFile.extension.equals("gba", true)
         saveFile = lib.saveFile(romFile)
         shaderMode = prefs.shaderMode.coerceIn(0, SHADERS.size - 1)
+        integerScale = prefs.integerScale
         gbPalette = prefs.gbPalette.coerceIn(0, GB_PALETTES.size - 1)
         // Super Game Boy (expérimental) : mGBA, uniquement si l'option est cochée et le cœur présent
         useSgb = !isGba && prefs.sgbMode && resolveCore(true) != null
@@ -214,6 +216,10 @@ class EmulatorActivity : ComponentActivity() {
         try { LibretroDroid.gbFlashPlayerSetSoundFilter(!isGba) } catch (_: Throwable) {}
         val view = GLRetroView(this, data)
         retro = view
+        // Pixels entiers : on recalcule la zone de l'image à chaque changement de taille de la vue
+        view.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+            if (r - l != oldR - oldL || b - t != oldB - oldT) applyScreenScale()
+        }
         lifecycle.addObserver(view)
         watchSramAndSync()
         setupGamepadNotifications()
@@ -653,6 +659,13 @@ class EmulatorActivity : ComponentActivity() {
                                 status = if (muted) tr(R.string.emu_sound_off) else tr(R.string.emu_sound_on)
                             },
                             onToggleShader = { showShaderDlg = true },
+                            integerScale = integerScale,
+                            onToggleIntegerScale = {
+                                integerScale = !integerScale
+                                prefs.integerScale = integerScale
+                                applyScreenScale()
+                                status = if (integerScale) tr(R.string.emu_integer_scale_on) else tr(R.string.emu_integer_scale_off)
+                            },
                             onEditLayout = {
                                 editing = true
                                 showMenu = false
@@ -726,6 +739,36 @@ class EmulatorActivity : ComponentActivity() {
         if (turboBlocked()) return
         turboHeld = on
         try { retro?.frameSpeed = if (on || fastForward) 2 else 1 } catch (_: Exception) {}
+    }
+
+    /**
+     * Pixels entiers (« upscale parfait ») : chaque pixel du jeu devient un carré d'exactement k × k pixels de
+     * l'écran (k entier, le plus grand qui tient), image centrée sur des pixels entiers. Sinon l'image remplit
+     * la vue (agrandissement non entier : certaines colonnes ou lignes sont un pixel plus larges que d'autres).
+     * Passe par le viewport de LibretroDroid, envoyé sur le fil OpenGL sans attendre.
+     */
+    private fun applyScreenScale() {
+        val v = retro ?: return
+        val w = v.width
+        val h = v.height
+        if (w <= 0 || h <= 0) return
+        val (fw, fh) = when {
+            isGba -> 240 to 160
+            useSgb && sgbBorder -> 256 to 224
+            else -> 160 to 144
+        }
+        val k = minOf(w / fw, h / fh)
+        val rect = if (!integerScale || k < 1) floatArrayOf(0f, 0f, 1f, 1f) else {
+            val left = (w - k * fw) / 2
+            val top = (h - k * fh) / 2
+            floatArrayOf(left.toFloat() / w, top.toFloat() / h, (k * fw).toFloat() / w, (k * fh).toFloat() / h)
+        }
+        Log.i(TAG, "Pixels entiers ${if (integerScale) "×$k" else "non"} : vue ${w}×$h, image ${fw}×$fh")
+        try {
+            v.queueEvent {
+                try { LibretroDroid.setViewport(rect[0], rect[1], rect[2], rect[3]) } catch (_: Throwable) {}
+            }
+        } catch (_: Throwable) {}
     }
 
     private fun shaderFor(mode: Int): ShaderConfig = SHADERS[mode.coerceIn(0, SHADERS.size - 1)].config
@@ -1145,6 +1188,8 @@ private fun SameBoyStyleMenu(
     onMapTurbo: () -> Unit,
     onToggleMute: () -> Unit,
     onToggleShader: () -> Unit,
+    integerScale: Boolean,
+    onToggleIntegerScale: () -> Unit,
     onEditLayout: () -> Unit,
     onToggleSwapAB: () -> Unit,
     onSaveCart: () -> Unit,
@@ -1180,6 +1225,7 @@ private fun SameBoyStyleMenu(
                 if (!handheld) MenuItem(if (showTurboBtn) tr(R.string.emu_turbo_onscreen) + "  ✓" else tr(R.string.emu_turbo_onscreen), onToggleTurboBtn)
                 MenuItem(if (muted) tr(R.string.emu_sound_muted_menu) else tr(R.string.emu_sound_on_menu), onToggleMute)
                 MenuItem(tr(R.string.emu_menu_shader, shaderLabel), onToggleShader)
+                MenuItem(if (integerScale) tr(R.string.emu_integer_scale_menu) + "  ✓" else tr(R.string.emu_integer_scale_menu), onToggleIntegerScale)
                 if (showPalette) MenuItem(tr(R.string.emu_menu_palette, paletteLabel), onPalette)
                 if (showSgb) MenuItem(if (sgbOn) tr(R.string.emu_sgb_menu) + "  ✓" else tr(R.string.emu_sgb_menu), onToggleSgb)
                 // Visible seulement quand le Super Game Boy est coché
@@ -1302,10 +1348,16 @@ private val SHADERS = listOf(
     ShaderOpt(R.string.shader_smooth, ShaderConfig.Default),
     ShaderOpt(R.string.shader_crt, ShaderConfig.CRT),
     ShaderOpt(R.string.shader_none, ShaderConfig.None),
+    ShaderOpt(R.string.shader_dot_pixel_transparency, ShaderConfig.DotPixelTransparency),
 )
 
 /** Affichages des jeux Game Boy (options du cœur Gambatte). */
-private class PaletteOpt(@androidx.annotation.StringRes private val labelRes: Int, val colorization: String, val internal: String?) {
+private class PaletteOpt(
+    @androidx.annotation.StringRes private val labelRes: Int,
+    val colorization: String,
+    val internal: String?,
+    val pixelShift: String? = null,   // palette du pack PixelShift 1 (quand internal = « PixelShift - Pack 1 »)
+) {
     val label: String get() = tr(labelRes)
 }
 
@@ -1316,13 +1368,15 @@ private val GB_PALETTES = listOf(
     PaletteOpt(R.string.palette_pocket, "internal", "GB - Pocket"),
     PaletteOpt(R.string.palette_light, "internal", "GB - Light"),
     PaletteOpt(R.string.palette_bw, "internal", "GBC - Grayscale"),
+    PaletteOpt(R.string.palette_bgb, "internal", "PixelShift - Pack 1", "PixelShift 03 - BGB 0.3 Emulator"),
 )
 
 private fun paletteVariables(index: Int): Array<Variable> {
     val p = GB_PALETTES[index.coerceIn(0, GB_PALETTES.size - 1)]
-    val out = ArrayList<Variable>(2)
+    val out = ArrayList<Variable>(3)
     out += Variable("gambatte_gb_colorization", p.colorization)
     p.internal?.let { out += Variable("gambatte_gb_internal_palette", it) }
+    p.pixelShift?.let { out += Variable("gambatte_gb_palette_pixelshift_1", it) }
     return out.toTypedArray()
 }
 
