@@ -32,7 +32,7 @@ data class PlayerState(
 
 /** Dernier morceau écouté (bandeau « Reprendre » du Jukebox). */
 data class Resume(val romPath: String, val gameTitle: String, val number: Int, val name: String, val value: Int,
-                  val params: String, val positionSec: Int, val durationSec: Int)
+                  val params: List<Int>, val positionSec: Int, val durationSec: Int)
 
 /**
  * [GB Flash Player] Lecteur des musiques des jeux : le moteur C rend le son en continu (44,1 kHz stéréo) dans un
@@ -63,7 +63,8 @@ object MusicPlayer {
         val p = ctx.getSharedPreferences("musique_reprendre", Context.MODE_PRIVATE)
         val path = p.getString("rom", null) ?: return
         resume.value = Resume(path, p.getString("jeu", "") ?: "", p.getInt("numero", 1), p.getString("titre", "") ?: "",
-            p.getInt("valeur", 0), p.getString("params", "") ?: "", p.getInt("position", 0), p.getInt("duree", 0))
+            p.getInt("valeur", 0),
+            (p.getString("params", "") ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }, p.getInt("position", 0), p.getInt("duree", 0))
     }
 
     private fun saveResume() {
@@ -76,7 +77,7 @@ object MusicPlayer {
         resume.value = r
         ctx.getSharedPreferences("musique_reprendre", Context.MODE_PRIVATE).edit()
             .putString("rom", r.romPath).putString("jeu", r.gameTitle).putInt("numero", r.number).putString("titre", r.name)
-            .putInt("valeur", r.value).putString("params", r.params).putInt("position", r.positionSec).putInt("duree", r.durationSec)
+            .putInt("valeur", r.value).putString("params", r.params.joinToString(",")).putInt("position", r.positionSec).putInt("duree", r.durationSec)
             .apply()
     }
 
