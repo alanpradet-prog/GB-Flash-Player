@@ -597,3 +597,16 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   en cas de doute ou si elles changent une décision d'Alan ; tout changement **visuel** = maquette 3 formats validée
   avant intégration.
 
+
+## 13/12/2026 — Shader « GBA Color + Dot » (Smalink)
+- Préréglage GBA de Smalink (pris sur sa console : 2 shaders, gba-color.glsl en NEAREST taille source, puis Dot ;
+  Dot ici avec les réglages de « Dot + Pixel Transparency v1.1 » : Gamma 2,20, Shine 0,10, Blend 0,30, Soft 0).
+- `SHADER_GBA_COLOR_DOT = 9` (shadermanager, LibretroDroid.java, ShaderConfig.GbaColorDot, GLRetroView), une passe
+  à la taille de l'écran comme Dot + Pixel Transparency. gba-color repris de libretro/glsl-shaders
+  (handheld/shaders/color/gba-color.glsl, domaine public), Darken Screen 1,0 (valeur par défaut).
+- Seul écart voulu : le résultat de la matrice de couleurs est borné à 0 avant la puissance 1/2,2 (bleus saturés :
+  rouge légèrement négatif ; pow d'un négatif est indéfini en GLSL, la plupart des GPU de téléphone donnent 0).
+- Vérifié dans Chromium WebGL 1 (SwiftShader) : compile ; gba-color identique à l'original hors bleus saturés ;
+  chaîne complète à ±1 d'une référence calculée à 100 %.
+- Crédits : about_credits EN/FR, licences/NOTICES.txt (section Shaders, avec Dot et Pixel Transparency qui n'y
+  étaient pas), libretrodroid/MODIFICATIONS.md.

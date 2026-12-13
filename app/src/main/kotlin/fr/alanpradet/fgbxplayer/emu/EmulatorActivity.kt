@@ -1350,6 +1350,7 @@ private val SHADERS = listOf(
     ShaderOpt(R.string.shader_crt, ShaderConfig.CRT),
     ShaderOpt(R.string.shader_none, ShaderConfig.None),
     ShaderOpt(R.string.shader_dot_pixel_transparency, ShaderConfig.DotPixelTransparency),
+    ShaderOpt(R.string.shader_gba_color_dot, ShaderConfig.GbaColorDot),
 )
 
 /** Affichages des jeux Game Boy (options du cœur Gambatte). */

@@ -26,6 +26,7 @@ sealed interface ShaderConfig {
     object Sharp : ShaderConfig
     object None : ShaderConfig   // [GB Flash Player] aucun effet
     object DotPixelTransparency : ShaderConfig   // [GB Flash Player] Dot + Pixel Transparency v1.1
+    object GbaColorDot : ShaderConfig   // [GB Flash Player] GBA Color + Dot (préréglage GBA)
 
     data class CUT(
         val useDynamicBlend: Boolean = true,

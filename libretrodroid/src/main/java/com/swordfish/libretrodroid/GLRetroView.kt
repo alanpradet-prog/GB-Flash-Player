@@ -385,6 +385,7 @@ class GLRetroView(
             is ShaderConfig.Sharp -> GLRetroShader(LibretroDroid.SHADER_SHARP)
             is ShaderConfig.None -> GLRetroShader(LibretroDroid.SHADER_NONE)
             is ShaderConfig.DotPixelTransparency -> GLRetroShader(LibretroDroid.SHADER_DOT_PIXEL_TRANSPARENCY)
+            is ShaderConfig.GbaColorDot -> GLRetroShader(LibretroDroid.SHADER_GBA_COLOR_DOT)
             is ShaderConfig.CUT -> GLRetroShader(
                 LibretroDroid.SHADER_UPSCALE_CUT,
                 buildParams(

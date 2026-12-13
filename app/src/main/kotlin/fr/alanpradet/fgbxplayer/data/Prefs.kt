@@ -57,7 +57,7 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("turbo_pad_key", 0)
         set(v) { sp.edit().putInt("turbo_pad_key", v).apply() }
 
-    /** Dernier shader choisi : 0 = net, 1 = LCD, 2 = lissé, 3 = CRT, 4 = aucun, 5 = Dot + Pixel Transparency v1.1. */
+    /** Dernier shader choisi : 0 = net, 1 = LCD, 2 = lissé, 3 = CRT, 4 = aucun, 5 = Dot + Pixel Transparency v1.1, 6 = GBA Color + Dot. */
     var shaderMode: Int
         get() = sp.getInt("shader_mode", 0)
         set(v) { sp.edit().putInt("shader_mode", v).apply() }
