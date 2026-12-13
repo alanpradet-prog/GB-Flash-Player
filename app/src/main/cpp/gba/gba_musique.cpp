@@ -13,6 +13,9 @@
 #include <cstring>
 #include <memory>
 #include <vector>
+#include <atomic>
+#include <chrono>
+#include <thread>
 #include "gba_musique.h"
 
 /* Rom.cpp d'agbplay n'est pas compilé (fichiers, GSF) : seules ces deux fonctions servent */
@@ -34,6 +37,7 @@ struct Engine {
     bool playable(const MP2KScanner::Result &t, unsigned id, unsigned *player) const {
         if (id >= t.songTableInfo.count) return false;
         size_t pos = t.songTableInfo.pos + 8 * id;
+        if (!rom.ValidPointer(rom.ReadU32(pos))) return false;   /* morceau retiré (trou dans la table) */
         unsigned pl = rom.ReadU8(pos + 4);
         unsigned tracks = rom.ReadU8(rom.ReadAgbPtrToPos(pos));
         if (player) *player = pl;
@@ -79,7 +83,7 @@ extern "C" int gba_list_music(const uint8_t *rom, size_t size, int seconds, int 
             for (unsigned i = 0; i < tb.songTableInfo.count; i++) {
                 unsigned pl; if (!e.playable(tb, i, &pl) || pl >= 32) continue;
                 size_t hdr = e.rom.ReadAgbPtrToPos(tb.songTableInfo.pos + 8 * i);
-                sum[pl] += e.rom.ReadU8(hdr); cnt[pl]++;
+                sum[pl] += e.rom.ReadU8(hdr); cnt[pl]++;   /* playable() a vérifié le pointeur */
             }
             int best = -1; double bm = 0;
             for (int p = 0; p < 32; p++) if (cnt[p] >= 2 && sum[p] / cnt[p] > bm) { bm = sum[p] / cnt[p]; best = p; }
@@ -91,29 +95,52 @@ extern "C" int gba_list_music(const uint8_t *rom, size_t size, int seconds, int 
                 if (!dup) cands.push_back({t, i, hdr});
             }
         }
-        /* 2) écoute (synthèse à 8 kHz : seulement pour savoir quand ça s'arrête) */
-        const int rate = 8000;
-        std::vector<sample> dummy;
+        /* 2) écoute (synthèse à basse fréquence : on veut seulement savoir quand ça s'arrête), sur plusieurs
+         *    cœurs : chaque morceau a son propre contexte, la ROM est seulement lue. Le rappel de progression
+         *    (Java) reste sur ce fil-ci. */
+        const int rate = 5734;
+        struct Res { bool ok = false; bool loud = false; bool ended = false; int sec = 0; };
+        std::vector<Res> res(cands.size());
+        std::atomic<size_t> next{0}, done{0};
+        std::atomic<bool> stop{false};
+        auto work = [&]() {
+            for (;;) {
+                size_t k = next.fetch_add(1);
+                if (k >= cands.size() || stop) return;
+                try {
+                    auto &tb = e.tables[cands[k].t];
+                    MP2KContext ctx(rate, -1, e.rom, tb.mp2kSoundMode, AgbplaySoundMode{}, tb.songTableInfo, tb.playerTableInfo);
+                    ctx.m4aSongNumStart(cands[k].id);
+                    long cnt = 0, lastLoud = -1; bool ended = false;
+                    while (cnt < (long)seconds * rate && !stop) {
+                        ctx.m4aSoundMain();
+                        for (auto &smp : ctx.masterAudioBuffer) {
+                            if (std::fabs(smp.left) + std::fabs(smp.right) > 0.01f) lastLoud = cnt;
+                            cnt++;
+                        }
+                        if (ctx.SongEnded()) { ended = true; break; }
+                    }
+                    res[k].ok = true; res[k].loud = lastLoud >= 0; res[k].ended = ended;
+                    res[k].sec = (int)((lastLoud + rate - 1) / rate);
+                } catch (...) { }
+                done++;
+            }
+        };
+        unsigned nth = std::max(1u, std::min(4u, std::thread::hardware_concurrency()));
+        std::vector<std::thread> th;
+        for (unsigned w = 0; w < nth; w++) th.emplace_back(work);
+        while (done < cands.size() && !stop) {
+            if (progress && progress(priv, (int)done.load(), (int)cands.size())) stop = true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
+        for (auto &t : th) t.join();
+        if (stop) return -1;
         int n = 0;
         for (size_t k = 0; k < cands.size() && n < max; k++) {
-            if (progress && progress(priv, (int)k, (int)cands.size())) return -1;
-            auto &tb = e.tables[cands[k].t];
-            MP2KContext ctx(rate, -1, e.rom, tb.mp2kSoundMode, AgbplaySoundMode{}, tb.songTableInfo, tb.playerTableInfo);
-            ctx.m4aSongNumStart(cands[k].id);
-            long done = 0, lastLoud = -1; bool ended = false;
-            while (done < (long)seconds * rate) {
-                ctx.m4aSoundMain();
-                for (auto &s : ctx.masterAudioBuffer) {
-                    if (std::fabs(s.left) + std::fabs(s.right) > 0.01f) lastLoud = done;
-                    done++;
-                }
-                if (ctx.SongEnded()) { ended = true; break; }
-            }
-            if (lastLoud < 0) continue;
-            int sec = (int)((lastLoud + rate - 1) / rate);
+            if (!res[k].ok || !res[k].loud) continue;
             out[3 * n] = (int)((cands[k].t << 16) | cands[k].id);
-            out[3 * n + 1] = ended && sec <= 12;
-            out[3 * n + 2] = ended ? sec : seconds;
+            out[3 * n + 1] = res[k].ended && res[k].sec <= 12;
+            out[3 * n + 2] = res[k].ended ? res[k].sec : seconds;
             n++;
         }
         return n;

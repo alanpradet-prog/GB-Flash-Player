@@ -274,3 +274,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   **Mario Land DX** : les sons d'1 s après la dernière musique sont écartés (bruitages). **Bande au doigt** :
   la jaquette agrandie est la première dont le milieu n'a pas dépassé le début de la bande (avant : le 1er
   élément « visible », parfois caché sous la marge → l'agrandissement arrivait trop tard vers la droite).
+- 13/12 7 h 40 : **GBA, tous les jeux sans référence** : 3 retouches du scanner d'agbplay (voir cpp/gba/LISEZMOI.md)
+  — trous dans la table des morceaux, table des lecteurs avant OU après la référence, réglage du son par défaut.
+  Pokémon Heart & Soul : 0 → 342 musiques ; Éclat Pourpre : 8 bruitages → 91 musiques. Écoute de la liste sur
+  4 cœurs à basse fréquence (Heart & Soul 48 s → 18 s sur PC). **Lecteur** : petits ralentissements et
+  grésillements = réserve audio trop courte (~90 ms) → 0,5 s, remplie avant de démarrer, fil en priorité audio.

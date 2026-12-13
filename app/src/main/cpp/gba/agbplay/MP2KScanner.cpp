@@ -59,9 +59,13 @@ std::vector<MP2KScanner::Result> MP2KScanner::Scan(std::shared_ptr<Profile> prof
         /* 3. Determine sound mode. */
         uint32_t soundMode;
         size_t soundModePos;
-        const bool soundModeValid = FindSoundMode(playerTablePos, soundModePos, soundMode);
-        if (!soundModeValid)
-            continue;
+        bool soundModeValid = FindSoundMode(playerTablePos, soundModePos, soundMode);
+        /* [GB Flash Player] sound mode not found (custom m4aSoundInit in some ROM hacks): usual SDK setting
+         * (8-bit DAC, 13379 Hz, 8 channels, volume 15, no reverb) rather than giving up. */
+        if (!soundModeValid) {
+            soundMode = (9u << 20) | (4u << 16) | (15u << 12) | (8u << 8);
+            soundModeValid = true;
+        }
 
         /* 4. Save to result list. */
         Result result{
@@ -123,6 +127,7 @@ bool MP2KScanner::FindSongTable(size_t &findStartPos, size_t &songTablePos, uint
         /* count number of songs */
         uint16_t candidateSongCount = 0;
         uint16_t candidatePopulatedSongCount = 0;
+        unsigned holes = 0;
 
         // COUNT_AUTO == 0xFFFF, so use one less
         for (uint16_t songIdx = 0; songIdx < 0xFFFE; songIdx++) {
@@ -138,10 +143,18 @@ bool MP2KScanner::FindSongTable(size_t &findStartPos, size_t &songTablePos, uint
                     candidatePopulatedSongCount++;
                 }
             } else {
-                if (!IsValidSongTableEntry(pos, false))
-                    break;
-                candidateSongCount++;
-                candidatePopulatedSongCount = candidateSongCount;
+                /* [GB Flash Player] ROM hacks often blank removed songs (null pointer, same player bytes):
+                 * keep counting past such holes (at most 16 in a row) instead of ending the table there. */
+                if (!IsValidSongTableEntry(pos, false)) {
+                    const bool hole = rom.ValidRange(pos, 8) && rom.ReadU32(pos) == 0 && rom.ReadU8(pos + 5) == 0 &&
+                        rom.ReadU8(pos + 7) == 0 && rom.ReadU8(pos + 4) == rom.ReadU8(pos + 6);
+                    if (!hole || ++holes > 16)
+                        break;
+                    continue;
+                }
+                holes = 0;
+                candidateSongCount = songIdx + 1;
+                candidatePopulatedSongCount++;
             }
         }
 
@@ -184,23 +197,32 @@ bool MP2KScanner::FindPlayerTable(size_t songTablePos, size_t &playerTablePos, P
         if (i < 4)
             continue;
 
-        /* 2. Check if the pointer before the reference also looks like a pointer. */
-        if (!rom.ValidPointer(rom.ReadU32(i - 4)))
-            continue;
-
-        /* 3. Check how many music players we have. */
-        const size_t playerTablePosCandidate = rom.ReadAgbPtrToPos(i - 4);
+        /* [GB Flash Player] 2./3. The player table pointer is usually right BEFORE the song table reference.
+         * Some ROM hacks that relocate both tables (e.g. Pokémon Heart & Soul) store it right AFTER: try both. */
         const size_t MAX_MUSIC_PLAYERS = 32;
-
+        size_t playerTablePosCandidate = 0;
+        size_t musicPlayerCountCandidate = 0;
         bool musicPlayerOnlyBlank = true;
-        size_t musicPlayerCountCandidate;
-        for (musicPlayerCountCandidate = 0; musicPlayerCountCandidate < MAX_MUSIC_PLAYERS; musicPlayerCountCandidate++) {
-            bool blankEntry;
-            if (!IsValidPlayerTableEntry(playerTablePosCandidate + musicPlayerCountCandidate * 12, blankEntry))
-                break;
-
-            if (!blankEntry)
-                musicPlayerOnlyBlank = false;
+        for (const long delta : {-4L, 4L}) {
+            const size_t refPos = static_cast<size_t>(static_cast<long>(i) + delta);
+            if (refPos + 4 > rom.Size() || !rom.ValidPointer(rom.ReadU32(refPos)))
+                continue;
+            const size_t cand = rom.ReadAgbPtrToPos(refPos);
+            bool onlyBlank = true;
+            size_t count;
+            for (count = 0; count < MAX_MUSIC_PLAYERS; count++) {
+                bool blankEntry;
+                if (!rom.ValidRange(cand + count * 12, 12) || !IsValidPlayerTableEntry(cand + count * 12, blankEntry))
+                    break;
+                if (!blankEntry)
+                    onlyBlank = false;
+            }
+            if (count == 0 || onlyBlank)
+                continue;
+            playerTablePosCandidate = cand;
+            musicPlayerCountCandidate = count;
+            musicPlayerOnlyBlank = false;
+            break;
         }
 
         if (musicPlayerCountCandidate == 0 || musicPlayerOnlyBlank)
@@ -254,6 +276,17 @@ bool MP2KScanner::FindSoundMode(size_t playerTablePos, size_t &soundModePos, uin
         if (IsSoundModeNormalGccA(playerTableReferencePos, soundModePos, soundMode))
             return true;
         if (IsSoundModeMetroidAgbcc(playerTableReferencePos, soundModePos, soundMode))
+            return true;
+    }
+
+    /* [GB Flash Player] ROM hacks that relocate the player table may leave m4aSoundInit() pointing at the original
+     * one: look for the m4aSoundInit() literal pool signature anywhere (whatever player table it points to). */
+    for (size_t p = SEARCH_START + 0x20; p + 8 < rom.Size(); p += 4) {
+        if (!rom.ValidPointer(rom.ReadU32(p)))
+            continue;
+        if (IsSoundModeNormalAgbcc(p, soundModePos, soundMode))
+            return true;
+        if (IsSoundModeNormalGccA(p, soundModePos, soundMode))
             return true;
     }
 

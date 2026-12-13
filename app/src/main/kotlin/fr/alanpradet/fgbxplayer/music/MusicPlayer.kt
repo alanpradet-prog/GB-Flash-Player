@@ -39,6 +39,8 @@ object MusicPlayer {
     const val LOOP_LENGTH_SEC = 180
     private const val RATE = 44100
     private const val CHUNK = 1024
+    /** Réserve audio d'avance (images stéréo) : ~0,5 s. */
+    private const val BUFFER_FRAMES = RATE / 2
 
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -160,22 +162,25 @@ object MusicPlayer {
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(AudioFormat.Builder().setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-            .setBufferSizeInBytes(maxOf(minBuf * 2, CHUNK * 4 * 4))
+            // ~0,5 s de réserve : un à-coup du calcul (jeu émulé, ramasse-miettes…) ne s'entend plus
+            // (avant : ~90 ms → petits ralentissements et grésillements)
+            .setBufferSizeInBytes(maxOf(minBuf * 4, BUFFER_FRAMES * 4))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
+        try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO) } catch (_: Exception) {}
         val buf = ShortArray(CHUNK * 2)
+        var started = false   // la lecture ne démarre qu'une fois la réserve remplie
         var frames = 0L
         var silent = 0L
         var heard = false
         var ended = false
         try {
-            at.play()
             while (gen == generation) {
                 if (paused) {
-                    at.pause()
+                    if (started) at.pause()
                     synchronized(lock) { while (paused && gen == generation) lock.wait(250) }
                     if (gen != generation) break
-                    at.play()
+                    if (started) at.play()
                 }
                 val n = if (gba) GbaNative.render(handle, buf, CHUNK) else GbsNative.render(handle, buf, CHUNK)
                 if (n <= 0) { ended = true; break }
@@ -196,11 +201,16 @@ object MusicPlayer {
                 if (heard && silent > RATE * 2L && (track.jingle || !loopForever)) { ended = true; break }
                 at.write(buf, 0, n * 2)
                 frames += n
+                if (!started && frames >= BUFFER_FRAMES * 3 / 4) { at.play(); started = true }
                 val newSec = (frames / RATE).toInt()
                 if (newSec != st.positionSec && gen == generation) _state.value = st.copy(positionSec = newSec)
             }
         } catch (_: Exception) {
         } finally {
+            // morceau très court fini avant d'avoir rempli la réserve : on le joue quand même
+            if (ended && !started && frames > 0 && gen == generation) {
+                try { at.play(); Thread.sleep(frames * 1000 / RATE + 100) } catch (_: Exception) {}
+            }
             try { at.stop() } catch (_: Exception) {}
             at.release()
             if (gba) GbaNative.close(handle) else GbsNative.close(handle)
