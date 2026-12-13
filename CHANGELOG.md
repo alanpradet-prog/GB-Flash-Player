@@ -1,6 +1,9 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Android Auto, jeux sans jaquette** : une cartouche dessinée (initiales du jeu et console : orange GB, ambre GBC,
+  menthe GBA) remplace le triangle d'avertissement de la voiture. Même image dans la notification, sur l'écran verrouillé
+  et sur le lecteur de la voiture.
 - **Android Auto** : GB Flash Player apparaît dans les applis de musique de la voiture.
   - On y trouve les jeux dont la bande-son est déjà trouvée, avec leurs pochettes, puis leurs musiques.
   - Les commandes au volant et la carte de musique à côté de la navigation (Waze, Maps) fonctionnent.

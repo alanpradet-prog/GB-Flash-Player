@@ -525,4 +525,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Retirés car absents des maquettes : « Tout lire », l'onglet « Tout », la ligne « Jouée depuis ta copie… »
   (chaînes supprimées). La variante « carte gardée » n'est pas codée.
 - 13/12 12 h 20 : page d'un jeu (Jukebox), téléphone portrait : bouton **Aléatoire** (carré 34) à côté du Diagnostic.
-
+- 13/12 (Smalink, essai en voiture) : Android Auto affichait un triangle d'avertissement pour les jeux sans jaquette
+  (aucune image envoyée dans la grille). `MusicService.placeholder` dessine une cartouche (fond #18161F, cartouche
+  orange GB / ambre GBC / menthe GBA, étiquette sombre avec 2 initiales, console en bas) : grille 256 px, et en
+  secours de la jaquette pour la notification, l'écran verrouillé et le lecteur de la voiture (512 px).
