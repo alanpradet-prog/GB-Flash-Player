@@ -25,11 +25,15 @@ if not exist "%AUTRE%" (
   goto :fin
 )
 echo.
-echo --- 1/2  Cle de GB Flash Player (mot de passe de la cle GB Flash Player) ---
-"%KEYTOOL%" -list -v -keystore "%DOSSIER%\gbfp-release.jks" | findstr /i /c:"Alias" /c:"SHA256" /c:"Owner" /c:"Proprietaire" /c:"Propriétaire"
+echo --- 1/2  Cle de GB Flash Player : tape son mot de passe puis Entree (rien ne s'affiche pendant la frappe) ---
+"%KEYTOOL%" -J-Duser.language=en -list -v -keystore "%DOSSIER%\gbfp-release.jks" > "%TEMP%\gbfp_cle1.txt" 2>&1 <con
+type "%TEMP%\gbfp_cle1.txt" | findstr /i /c:"Alias name" /c:"SHA256:" /c:"Owner:" /c:"error" /c:"password"
+del "%TEMP%\gbfp_cle1.txt" 2>nul
 echo.
-echo --- 2/2  Autre cle : %AUTRE% (son propre mot de passe) ---
-"%KEYTOOL%" -list -v -keystore "%AUTRE%" | findstr /i /c:"Alias" /c:"SHA256" /c:"Owner" /c:"Proprietaire" /c:"Propriétaire"
+echo --- 2/2  Autre cle : %AUTRE% : tape SON mot de passe puis Entree ---
+"%KEYTOOL%" -J-Duser.language=en -list -v -keystore "%AUTRE%" > "%TEMP%\gbfp_cle2.txt" 2>&1 <con
+type "%TEMP%\gbfp_cle2.txt" | findstr /i /c:"Alias name" /c:"SHA256:" /c:"Owner:" /c:"error" /c:"password"
+del "%TEMP%\gbfp_cle2.txt" 2>nul
 echo.
 echo Compare les lignes SHA256 : si elles sont differentes, ce sont deux cles differentes.
 :fin
