@@ -3,6 +3,12 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 13/12/2026 — 0.9.6 : thème GBrewFR
+- Ajout du thème en fin de liste, avec la palette de www.gbrew.fr et le logo PNG fourni par GBrewFR.
+  Le choix est enregistré par nom comme pour les deux autres thèmes. Aucun changement du thème par défaut.
+- À tester sur téléphone et Android TV : sélection, focus à la télécommande, redémarrage, lecture de musique
+  et retour aux deux thèmes existants avec le même fond. Aucun retour testeur à ce stade.
+
 ## 12/12/2026 — 0.9.5 : habillage de l'accueil (Claude)
 - 0.9.4 compilée et validée par le propriétaire (après correction d'un paramètre `shape` en double dans `GameCard`).
 - Accueil : bouton « Jouer » orange, tuiles d'actions 2 × 2 (`ActionTile`, icônes au trait `strokeIcon`), badge

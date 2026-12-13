@@ -31,7 +31,11 @@ val WALLPAPERS: List<Pair<Int, String>> = listOf(
 
 @Composable
 fun AppBackground(modifier: Modifier = Modifier, wallpaper: Int = 0) {
-    val dark = isDarkTheme()
+    val colors = when {
+        isGBrewTheme() -> listOf(Color(0xB31E1E2E), Color(0xED11111B))
+        isDarkTheme() -> listOf(Color(0x5908080C), Color(0xA608080C))
+        else -> listOf(Color(0xA6FFFFFF), Color(0xD9FFFFFF))
+    }
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Image(
             painterResource(WALLPAPERS.getOrElse(wallpaper) { WALLPAPERS[0] }.first), contentDescription = null,
@@ -39,9 +43,6 @@ fun AppBackground(modifier: Modifier = Modifier, wallpaper: Int = 0) {
         )
         Box(
             Modifier.fillMaxSize().drawBehind {
-                // Fond clair : voile sombre léger en thème noir (les panneaux « verre » restent lisibles)
-                val colors = if (dark) listOf(Color(0x5908080C), Color(0xA608080C))
-                else listOf(Color(0xA6FFFFFF), Color(0xD9FFFFFF))
                 drawRect(
                     Brush.radialGradient(
                         colors,

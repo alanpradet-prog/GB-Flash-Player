@@ -4,7 +4,8 @@ import android.content.Context
 
 enum class AppTheme(val label: String) {
     ORANGE("Noir et orange"),
-    BLUE("Blanc et bleu")
+    BLUE("Blanc et bleu"),
+    GBREWFR("GBrewFR")
 }
 
 /** Préférences de l'application : thème, position des boutons de l'émulateur, réglage manette. */
