@@ -1,6 +1,12 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Jukebox : durée réelle des musiques GB Studio et GBA** (Smalink). Au lieu de 3 minutes pour toutes les musiques
+  qui bouclent, l'appli calcule la durée d'un tour (intro + boucle) :
+  - jeux GB Studio (hUGEDriver, pilotes Ancien et Récent) : d'après les données de la musique, à la seconde près ;
+  - jeux GBA (moteur MP2K) : agbplay rejoue la musique en accéléré jusqu'à son premier retour de boucle.
+  On entend 1 tour complet (2 si le tour fait moins de 30 s), puis un fondu de 8 s sur le début du tour suivant.
+  La durée affichée se met à jour dès qu'elle est connue. Les autres jeux gardent 3 minutes.
 - **Android Auto** : GB Flash Player apparaît dans les applis de musique de la voiture.
   - On y trouve les jeux dont la bande-son est déjà trouvée, avec leurs pochettes, puis leurs musiques.
   - Les commandes au volant et la carte de musique à côté de la navigation (Waze, Maps) fonctionnent.

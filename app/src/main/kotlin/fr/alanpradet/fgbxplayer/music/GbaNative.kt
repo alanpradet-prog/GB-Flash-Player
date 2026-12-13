@@ -13,6 +13,12 @@ object GbaNative {
      */
     @JvmStatic external fun listMusic(rom: ByteArray, seconds: Int, out: IntArray, progress: GbsNative.Progress?): Int
 
+    /**
+     * Durée d'un tour du morceau [value] (intro + boucle) en millisecondes, calculée sans jouer : 0 = le morceau
+     * s'arrête seul (pas de boucle), -1 = inconnue (pas de retour de boucle en [maxSeconds] s, erreur).
+     */
+    @JvmStatic external fun passMs(rom: ByteArray, value: Int, maxSeconds: Int): Long
+
     /** Ouvre la lecture du morceau [value] (0 = échec). */
     @JvmStatic external fun open(rom: ByteArray, value: Int, rate: Int): Long
 

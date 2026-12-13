@@ -24,10 +24,13 @@ data class PlayerState(
     val positionSec: Int = 0,
     val shuffle: Boolean = false,
     val repeat: RepeatMode = RepeatMode.OFF,
+    /** Durée d'écoute réelle du morceau en cours (s) quand la durée de sa boucle est connue ; 0 = inconnue. */
+    val loopLength: Int = 0,
 ) {
     val current: MusicTrack? get() = queue.getOrNull(index)
-    /** Durée affichée : celle du jingle, ou la durée d'écoute d'une musique qui boucle. */
-    val durationSec: Int get() = current?.let { MusicPlayer.lengthOf(it) } ?: 0
+    /** Durée affichée : celle du jingle, la durée calculée d'après la boucle, ou la durée d'écoute par défaut. */
+    val durationSec: Int get() = if (loopLength > 0 && current?.jingle == false) loopLength
+        else current?.let { MusicPlayer.lengthOf(it) } ?: 0
 }
 
 /** Dernier morceau écouté (bandeau « Reprendre » du Jukebox). */
@@ -38,9 +41,17 @@ data class Resume(val romPath: String, val gameTitle: String, val number: Int, v
  * [GB Flash Player] Lecteur des musiques des jeux : le moteur C rend le son en continu (44,1 kHz stéréo) dans un
  * AudioTrack. Une musique qui boucle est jouée [LOOP_LENGTH_SEC] secondes (avec un fondu) avant la suivante ;
  * un jingle s'arrête de lui-même. Répéter « une » = la musique boucle sans fin.
+ * Quand la durée d'un tour de la boucle est connue (hUGEDriver / GB Studio, GBA MP2K : voir [passSecondsOf]), on joue
+ * 1 tour (2 si le tour fait moins de [SHORT_LOOP_SEC] s) puis un fondu de [LOOP_FADE_SEC] s sur le tour suivant.
  */
 object MusicPlayer {
     const val LOOP_LENGTH_SEC = 180
+    /** Fondu de fin quand la durée de la boucle est connue (s), joué sur le début du tour suivant. */
+    const val LOOP_FADE_SEC = 8
+    /** En dessous de cette durée de tour (s), on joue 2 tours au lieu d'un. */
+    const val SHORT_LOOP_SEC = 30
+    /** Durées d'un tour déjà calculées (clé : jeu, moteur, morceau) ; -1 = inconnue. */
+    private val passCache = java.util.concurrent.ConcurrentHashMap<String, Double>()
     private const val RATE = 44100
     private const val CHUNK = 1024
     /** Réserve audio d'avance (images stéréo) : ~0,5 s. */
@@ -95,6 +106,37 @@ object MusicPlayer {
     private var focusRequest: AudioFocusRequest? = null
 
     fun lengthOf(t: MusicTrack): Int = if (t.jingle) maxOf(1, t.seconds) else LOOP_LENGTH_SEC
+
+    /**
+     * Écoute d'une musique dont on connaît la durée d'un tour [passSec] (intro + boucle) : [début du fondu, fin],
+     * en images à 44,1 kHz. null = durée inconnue (on garde [LOOP_LENGTH_SEC]).
+     */
+    fun listenPlan(passSec: Double): LongArray? {
+        if (passSec < 1.0) return null
+        val laps = if (passSec < SHORT_LOOP_SEC) 2 else 1
+        val fadeStart = (passSec * laps * RATE).toLong()
+        return longArrayOf(fadeStart, fadeStart + LOOP_FADE_SEC.toLong() * RATE)
+    }
+
+    /**
+     * Durée d'un tour (intro + boucle) en secondes, ou -1 si inconnue. Calculée sans jouer : hUGEDriver (GB Studio,
+     * d'après les données de la musique, pilote Ancien ou Récent) et GBA MP2K (agbplay s'arrête au premier retour
+     * de boucle). Les autres moteurs gardent la durée fixe. Résultat gardé en mémoire.
+     */
+    fun passSecondsOf(gameKey: String, rom: ByteArray, rt: String, gba: Boolean, track: MusicTrack): Double {
+        if (track.jingle) return -1.0
+        val key = gameKey + "|" + rt + "|" + track.value + "|" + track.params
+        passCache[key]?.let { return it }
+        val s = try {
+            when {
+                rt.isNotEmpty() -> appCtx?.let { Specialized.passSeconds(it, rom, rt, track) } ?: -1.0
+                gba -> GbaNative.passMs(rom, track.value, 900).let { if (it > 0) it / 1000.0 else -1.0 }
+                else -> -1.0
+            }
+        } catch (_: Throwable) { -1.0 }
+        passCache[key] = s
+        return s
+    }
 
     /** Lance la lecture de [queue] à partir de [start] (mélangée si [shuffle]). */
     fun play(ctx: Context, gameKey: String, gameTitle: String, rom: File, music: GameMusic,
@@ -189,6 +231,7 @@ object MusicPlayer {
         val eng = engine.copyOf()
         val rt = route
         val skipSec = startAt; startAt = 0
+        _state.value = _state.value.copy(loopLength = 0)
         val gen = ++generation
         paused = false
         synchronized(lock) { lock.notifyAll() }
@@ -220,6 +263,15 @@ object MusicPlayer {
             source == null -> if (gba) GbaNative.render(handle, b, CHUNK) else GbsNative.render(handle, b, CHUNK)
             keyed -> if ((source as music.RomAudio).readKeys(b, direct!!.second.keys((source.elapsedMs() * 16 / 1000).toInt()))) CHUNK else 0
             else -> if (source.read(b)) CHUNK else 0
+        }
+        // Durée réelle de la boucle, calculée à côté (la lecture démarre sans l'attendre) ; null = inconnue
+        val plan = java.util.concurrent.atomic.AtomicReference<LongArray?>(null)
+        if (!track.jingle && (rt == "HUGE" || gba)) {
+            val gameKey = _state.value.gameKey
+            Thread({
+                val p = listenPlan(passSecondsOf(gameKey, rom, rt, gba, track))
+                if (p != null && gen == generation) plan.set(p)
+            }, "gbfp-duree").apply { isDaemon = true; start() }
         }
         var appliedMute = -1
         fun render(b: ShortArray): Int {
@@ -285,13 +337,20 @@ object MusicPlayer {
                 if (n <= 0) { ended = true; break }
                 val st = _state.value
                 val loopForever = st.repeat == RepeatMode.ONE
-                val sec = (frames / RATE).toInt()
-                // fondu de fin pour une musique qui boucle (5 dernières secondes)
-                if (!track.jingle && !loopForever && sec >= LOOP_LENGTH_SEC - 5) {
-                    val left = (LOOP_LENGTH_SEC * RATE.toLong() - frames).coerceAtLeast(0)
-                    val g = left.toFloat() / (5f * RATE)
-                    for (i in 0 until n * 2) buf[i] = (buf[i] * g).toInt().toShort()
-                    if (left <= 0) { ended = true; break }
+                // fondu de fin pour une musique qui boucle : sur le tour suivant si la durée de la boucle est
+                // connue, sinon sur les 5 dernières secondes des [LOOP_LENGTH_SEC]
+                val pl = plan.get()
+                val fadeStart = pl?.get(0) ?: (LOOP_LENGTH_SEC - 5L) * RATE
+                val endAt = pl?.get(1) ?: LOOP_LENGTH_SEC.toLong() * RATE
+                val listenLen = if (pl != null) (endAt / RATE).toInt() else 0
+                if (!track.jingle && !loopForever && frames + n > fadeStart) {
+                    if (frames >= endAt) { ended = true; break }
+                    val span = (endAt - fadeStart).toFloat()
+                    for (i in 0 until n) {
+                        val g = ((endAt - frames - i) / span).coerceIn(0f, 1f)
+                        buf[2 * i] = (buf[2 * i] * g).toInt().toShort()
+                        buf[2 * i + 1] = (buf[2 * i + 1] * g).toInt().toShort()
+                    }
                 }
                 // fin d'un jingle : silence prolongé après avoir entendu le morceau
                 var peak = 0
@@ -304,7 +363,8 @@ object MusicPlayer {
                 frames += n
                 if (!started && frames >= BUFFER_FRAMES * 3 / 4) { at.play(); started = true }
                 val newSec = (frames / RATE).toInt()
-                if (newSec != st.positionSec && gen == generation) _state.value = st.copy(positionSec = newSec)
+                if ((newSec != st.positionSec || listenLen != st.loopLength) && gen == generation)
+                    _state.value = st.copy(positionSec = newSec, loopLength = listenLen)
             }
         } catch (_: Exception) {
         } finally {

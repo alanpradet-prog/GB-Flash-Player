@@ -531,3 +531,14 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   modifiée et porter un autre nom et un autre logo. Rappel dans le README, dans AGENTS.md et en bas de l'écran
   À propos (`about_legal`, fr/en).
 
+- 13/12 (Smalink, branche duree-boucles) : durée réelle des musiques qui bouclent.
+  hUGEDriver : `Huge.passTicks` rejoue l'avancée des lignes comme tick_time du pilote (Fxx vitesse, 00 = 256 ;
+  Bxx ordre xx-1, B00 ordre suivant ; Dxx ligne xx-1 de l'ordre suivant, D00 sans effet ; fin de liste = ordre 0)
+  jusqu'à retomber sur un état (ordre, ligne, vitesse) déjà vu ; 64 ticks/s (SoundProgram.timer). Pilote ancien
+  dd94884 : Bxx remet toujours la ligne 0. Pilote du jeu (mode Auto avec routines de la ROM) : règles choisies par
+  Huge.legacy. Non suivi : sauts placés dans les tables d'instruments. Tests sur morceaux synthétiques (7 cas).
+  GBA : `gba_pass_ms` (MP2KContext avec maxLoops = 0 : fin signalée au premier GOTO de la piste 1 ; 0 si le
+  morceau s'arrête seul), JNI GbaNative.passMs, limite 900 s.
+  MusicPlayer : calcul dans un fil à part (la lecture n'attend pas), cache en mémoire ; listenPlan = 1 tour
+  (2 si < 30 s) puis fondu linéaire de 8 s ; PlayerState.loopLength pour la durée affichée. Autres moteurs :
+  LOOP_LENGTH_SEC (180 s) inchangé.

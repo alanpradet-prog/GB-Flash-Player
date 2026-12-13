@@ -36,6 +36,12 @@ Java_fr_alanpradet_fgbxplayer_music_GbaNative_listMusic(JNIEnv *env, jclass, jby
 }
 
 extern "C" JNIEXPORT jlong JNICALL
+Java_fr_alanpradet_fgbxplayer_music_GbaNative_passMs(JNIEnv *env, jclass, jbyteArray rom, jint value, jint maxSeconds) {
+    auto r = bytesOf(env, rom);
+    return (jlong)gba_pass_ms(r.data(), r.size(), value, maxSeconds);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
 Java_fr_alanpradet_fgbxplayer_music_GbaNative_open(JNIEnv *env, jclass, jbyteArray rom, jint value, jint rate) {
     auto r = bytesOf(env, rom);
     return reinterpret_cast<jlong>(gba_open(r.data(), r.size(), value, rate));
