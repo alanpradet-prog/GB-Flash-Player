@@ -613,4 +613,6 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   qui retire MANAGE_EXTERNAL_STORAGE, `BuildConfig.PLAY` ; rubrique « Dossiers des ROM » masquée à partir d'Android
   11). CI : `assembleDiscordRelease`, `assembleDiscordBeta`, `bundlePlayRelease`, AAB signé (jarsigner, clé `gbfp`) et
   joint aux fichiers de la compilation. Docs : README, AGENTS, PUBLIER_UNE_VERSION.
+- 13/12 22 h 50 : `outils/signature/3_comparer_avec_une_autre_cle.bat` (lecture seule) : affiche l'empreinte SHA-256 de
+  la clé de GB Flash Player et d'une autre clé (ex. celle de l'appli IPTV d'Alan) pour prouver qu'elles sont différentes.
 
