@@ -68,13 +68,22 @@ private val HALO_ALPHAS: FloatArray = FloatArray(HALO_LAYERS).also { a ->
  */
 fun Modifier.tvFocusGlow(shape: Shape): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
+    this
+        .onFocusChanged { focused = it.isFocused || it.hasFocus }
+        .tvFocusGlowWhen(focused, shape)
+}
+
+/**
+ * Même halo et même contour que [tvFocusGlow], mais le focus est donné de l'extérieur : pour dessiner la sélection
+ * sur une partie d'un élément (ex. la jaquette d'une pochette du Jukebox, dont l'élément entier reçoit le focus).
+ */
+fun Modifier.tvFocusGlowWhen(focused: Boolean, shape: Shape): Modifier = composed {
     val progress by animateFloatAsState(
         targetValue = if (focused) 1f else 0f,
         animationSpec = tween(durationMillis = 180),
         label = "tvFocusGlow"
     )
     this
-        .onFocusChanged { focused = it.isFocused || it.hasFocus }
         .drawWithContent {
             val on = progress > 0.01f
             val path = if (on) {

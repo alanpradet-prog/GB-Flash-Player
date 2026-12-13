@@ -51,7 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.layout
@@ -1132,8 +1135,6 @@ private fun MusicGamesPicker(
             }
             if (games.isEmpty()) Text(tr(R.string.music_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (shown.isEmpty()) Text(tr(R.string.search_no_match), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (mode != 1 && !landscape) Text(tr(R.string.jukebox_all), fontFamily = PixelFont, fontSize = 11.sp, color = MintMuted,
-                modifier = Modifier.padding(top = if (landscape) 2.dp else 0.dp))
         }
     }
     // Retour depuis la bande-son : la sélection revient sur le jeu qu'on vient de quitter
@@ -1168,8 +1169,9 @@ private fun MusicGamesPicker(
             androidx.compose.foundation.lazy.LazyColumn(
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = gridTop, bottom = 12.dp + bottomInset),
-                modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = gridTop, bottom = 12.dp),
+                modifier = Modifier.padding(bottom = bottomInset).fillMaxSize().haloRoom(16.dp, 0.dp)
+                    .softEdges(listState.canScrollBackward, listState.canScrollForward)
             ) {
                 if (scrollHeader) item(key = "entete") { Box(Modifier.padding(bottom = 8.dp)) { header() } }
                 items(shown.size, key = { shown[it].name }) { i ->
@@ -1205,8 +1207,9 @@ private fun MusicGamesPicker(
             horizontalArrangement = Arrangement.spacedBy(if (landscape) 18.dp else 14.dp),
             // Haut : la grille commence sous les filtres (les pochettes ne repassent plus sur les boutons en défilant) ;
             // marge pour le contour et la lueur de la pochette sélectionnée. Bas : passe sous la barre jusqu'en bas.
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = gridTop, bottom = 24.dp + bottomInset),
-            modifier = Modifier.fillMaxSize().haloRoom(24.dp, 0.dp)
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = gridTop, bottom = 8.dp),
+            modifier = Modifier.padding(bottom = bottomInset).fillMaxSize().haloRoom(24.dp, 0.dp)
+                .softEdges(gridState.canScrollBackward, gridState.canScrollForward)
         ) {
             if (scrollHeader) item(key = "entete", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { header() }
             items(shown.size, key = { shown[it].name }) { i ->
@@ -1220,6 +1223,30 @@ private fun MusicGamesPicker(
         }
     }
     }
+}
+
+/**
+ * Jukebox : les pochettes s'effacent doucement en haut (sous les filtres) et en bas (au-dessus de la barre) quand il
+ * reste de quoi défiler de ce côté, au lieu d'être coupées net.
+ */
+private fun Modifier.softEdges(top: Boolean, bottom: Boolean): Modifier = composed {
+    val t by androidx.compose.animation.core.animateFloatAsState(if (top) 1f else 0f, label = "fondu haut")
+    val b by androidx.compose.animation.core.animateFloatAsState(if (bottom) 1f else 0f, label = "fondu bas")
+    this.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val f = 28.dp.toPx()
+            if (t > 0f) drawRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 1f - t), Color.Black), startY = 0f, endY = f),
+                size = androidx.compose.ui.geometry.Size(size.width, f), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+            )
+            if (b > 0f) drawRect(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black, Color.Black.copy(alpha = 1f - b)),
+                    startY = size.height - f, endY = size.height),
+                topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - f),
+                size = androidx.compose.ui.geometry.Size(size.width, f), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+            )
+        }
 }
 
 // --- Jukebox : couleurs de la maquette
@@ -1394,18 +1421,9 @@ private fun JukeboxSleeve(g: GameEntry, title: String, info: String, tv: Boolean
                 )
                 Box(
                     Modifier.size(cover)
-                        .then(if (focused) Modifier.drawBehind {
-                            // focus télé : contour blanc 3 et lueur menthe (maquette)
-                            for (i in 1..8) {
-                                val w = (22.dp.toPx() * i / 8f)
-                                drawRoundRect(Mint.copy(alpha = 0.6f / 8f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(7.dp.toPx() + w / 2),
-                                    topLeft = androidx.compose.ui.geometry.Offset(-w / 2, -w / 2),
-                                    size = androidx.compose.ui.geometry.Size(size.width + w, size.height + w),
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = w))
-                            }
-                        } else Modifier)
+                        // sélection télé : même halo et même contour que la Bibliothèque
+                        .tvFocusGlowWhen(focused, shape)
                         .shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-                        .then(if (focused) Modifier.border(3.dp, Color.White, shape) else Modifier)
                         .clip(shape)
                 ) {
                     GameCoverBox(g, title, Modifier.fillMaxSize())

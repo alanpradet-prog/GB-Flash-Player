@@ -30,6 +30,14 @@ AVANT de coder.<br>
 🔴 Pareil pour un <b>modèle donné par le propriétaire</b> (photo, dessin, capture, consigne précise) : on le reproduit
 tel quel (forme, proportions, détails), sans « interpréter » ni inventer d'éléments. Seul ce qu'il demande d'enlever
 est enlevé. Une règle donnée s'applique en entier, pas à moitié.</font></p>
+
+<p><font color="red">🔴 <b>Toute nouvelle modification d'interface passe d'abord par des maquettes</b>, toujours <b>trois</b> :
+<b>télé</b> (paysage, 960 × 540), <b>téléphone portrait</b> (390 × 844) et <b>téléphone paysage</b>. Le téléphone en
+paysage reprend la disposition de la télé (même logique, adaptée à la hauteur plus faible). On code seulement après
+validation des trois.<br>
+🔴 <b>Équilibre visuel</b> : les espaces se répondent (autant au-dessus qu'au-dessous d'une rangée de boutons, marges
+égales de chaque côté). Les listes qui défilent s'arrêtent un peu au-dessus de la barre du bas, comme dans Accueil,
+Bibliothèque et Paramètres. Un seul style de sélection télé partout (`tvFocusGlow` / `tvFocusGlowWhen`).</font></p>
 1. **Si une demande n'est pas claire, demander** au lieu de produire quelque chose « à côté ».
 2. **Quand le propriétaire pose une question, répondre sans modifier le code.** On ne code que sur demande.
 3. **Ne jamais bloquer les homebrews / reproductions** à cause de l'en-tête (logo, sommes de contrôle) : avertir, pas refuser.

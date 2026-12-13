@@ -496,4 +496,11 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   télé / paysage reste calculée sans la barre. La barre de musique de la PR #3 n'est pas affichée sur la liste du
   Jukebox (le bandeau Reprendre y est déjà le lecteur), seulement sur la page d'un autre jeu. **Mini lecteur** :
   bouton lecture aux couleurs du thème (comme Reprendre).
+- 13/12 11 h 30 (retours d'Alan) : Jukebox — la liste s'arrête **un peu au-dessus de la barre du bas** comme dans les
+  autres onglets (le voile, lui, va toujours jusqu'en bas) ; « Toutes les bandes-son » retiré aussi en portrait ;
+  sélection télé des pochettes = **même halo que la Bibliothèque** (`tvFocusGlowWhen`, nouveau dans TvFocus.kt :
+  `tvFocusGlow` dont le focus vient de l'élément parent) ; plus de glissement quand on descend sur la 2e rangée à la
+  télé (les 2 rangées tiennent entièrement) ; **fondu doux** des pochettes en haut et en bas de la liste quand il reste
+  à défiler de ce côté (`softEdges`). AGENTS.md : règle des **3 maquettes** (télé, portrait, paysage téléphone) avant
+  toute modification d'interface, et règle d'équilibre visuel.
 
