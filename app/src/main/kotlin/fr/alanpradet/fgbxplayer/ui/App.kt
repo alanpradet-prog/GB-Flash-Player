@@ -3352,7 +3352,9 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
         Text(
             "Remerciements\n" +
                 "Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests et leurs idées : " +
-                "ils ont permis d'améliorer grandement les fonctionnalités et d'aider à développer l'application. 💛",
+                "ils ont permis d'améliorer grandement les fonctionnalités et d'aider à développer l'application. 💛\n" +
+                "Merci aussi à Smalink (GBrew.fr) pour son lecteur de musique GBMusicTest : la musique des jeux GBA " +
+                "de l'onglet Musique vient de son travail.",
             modifier = Modifier.fillMaxWidth().tvFocusGlow(RoundedCornerShape(2.dp)).focusable()
         )
         // [GB Flash Player] Télécommande : chaque paragraphe est sélectionnable, sinon la page ne défile pas
