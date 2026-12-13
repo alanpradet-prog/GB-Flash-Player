@@ -24,7 +24,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 function Envoyer($nom, $valeur) {
-    $valeur | gh secret set $nom --repo $repo
+    gh secret set $nom --repo $repo --body $valeur
     if ($LASTEXITCODE -ne 0) { Write-Host "[!] Echec : $nom"; exit 1 }
     Write-Host "  OK  $nom"
 }
