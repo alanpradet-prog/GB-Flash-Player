@@ -1527,9 +1527,10 @@ const std::string ShaderManager::cut3UpscalePass2Fragment =
 
 // [GB Flash Player] « Dot + Pixel Transparency v1.1 » : la chaîne de shaders de Smalink (GBrew.fr), en une passe
 // rendue à la taille de l'écran, avec les réglages de son outil GBrewPixelLab (chromatic-pixels v1.2.4).
-//  1. Dot de Themaister (domaine public, libretro/slang-shaders handheld/shaders/dot.slang) : Gamma 2,20,
+//  1. Dot de Themaister (domaine public, https://github.com/libretro/slang-shaders handheld/shaders/dot.slang) : Gamma 2,20,
 //     Shine 0,10, Blend 0,30, Soft 0,00 (Soft 0 : les neuf poids utilisent la couleur du pixel source).
-//  2. Pixel Transparency v1.1, idée et réglages de Matt Akins (préréglage « sans grille ») : les pixels clairs
+//  2. Pixel Transparency v1.1, Copyright (C) 2025 Matt Akins, https://github.com/mattakins/Pixel_Transparency
+//     (aussi dans libretro/glsl-shaders et libretro/slang-shaders, handheld/) ; préréglage « sans grille » : les pixels clairs
 //     laissent voir le fond de l'écran (teinte Pocket à pleine intensité, grain papier), mode Bright 0,20 sur
 //     la luminance après Dot ; boost du blanc, filtre de dureté des couleurs et ombres désactivés.
 const std::string ShaderManager::dotPixelTransparencyFragment =

@@ -536,4 +536,6 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   99,7 % des valeurs identiques à ±1 (écarts rares jusqu'à 13/255 dans le grain papier).
   Pixels entiers : `applyScreenScale()` règle le viewport de LibretroDroid (k = plus grand entier qui tient,
   image centrée sur des pixels entiers) ; recalcul à chaque changement de taille de la vue. Prefs.integerScale.
-  Licence : le dépôt Pixel Transparency n'a pas de licence (copyright Matt Akins seul) ; à régler avant diffusion.
+  Licence : Pixel Transparency n'a pas de texte de licence (copyright Matt Akins) mais est distribué dans les shaders
+  officiels libretro (glsl-shaders et slang-shaders, handheld/) ; choix de Smalink : on l'utilise en le citant
+  (À propos + en-tête du shader, avec le lien du dépôt).
