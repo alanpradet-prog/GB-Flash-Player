@@ -15,11 +15,13 @@ import java.io.File
 import java.security.MessageDigest
 
 /** Un morceau trouvé dans le jeu. [value] = numéro passé au moteur son du jeu. */
-data class MusicTrack(val number: Int, val value: Int, val jingle: Boolean, val seconds: Int, val name: String)
+data class MusicTrack(val number: Int, val value: Int, val jingle: Boolean, val seconds: Int, val name: String,
+                      val params: List<Int> = emptyList())   // moteurs de Smalink : position de reprise (voir Specialized)
 
 /** Bande-son d'un jeu (résultat de la recherche, gardé sur l'appareil). */
 data class GameMusic(val key: String, val found: Boolean, val engine: IntArray, val tracks: List<MusicTrack>,
-                     val titlesTried: Boolean = false)
+                     val titlesTried: Boolean = false,
+                     val route: String = "")   // "" = nos moteurs ; sinon moteur de Smalink (voir Specialized)
 
 /** État d'une recherche en cours. */
 data class ScanState(val phase: String, val percent: Int)
@@ -31,7 +33,7 @@ data class ScanState(val phase: String, val percent: Int)
  */
 object MusicLibrary {
     /** Version de l'algorithme : une nouvelle version relance la recherche des jeux déjà analysés. */
-    private const val ALGO = 7
+    private const val ALGO = 8
     /** Méthode de recherche des titres (2 : correspondance par numéro de morceau, titres des Pokémon GBA). */
     private const val TITLES_VER = 2
     /** Durée de chaque mesure pendant la liste des morceaux (secondes). */
@@ -82,12 +84,13 @@ object MusicLibrary {
             val tracks = (0 until ta.length()).map { i ->
                 val t = ta.getJSONArray(i)
                 val v = t.getInt(0)
-                MusicTrack(i + 1, v, t.getInt(1) == 1, t.getInt(2), names.optString(v.toString(), tr(R.string.track_default, i + 1)))
+                MusicTrack(i + 1, v, t.getInt(1) == 1, t.getInt(2), names.optString(v.toString(), tr(R.string.track_default, i + 1)),
+                    (3 until t.length()).map { t.getInt(it) })
             }
             // titres déjà cherchés : on réessaie une fois avec la nouvelle méthode (TITLES_VER) si aucun titre n'a été trouvé
             val tried = o.optBoolean("titlesTried", false) &&
                 (o.optInt("titlesVer", 0) >= TITLES_VER || (o.optJSONObject("names")?.length() ?: 0) > 0)
-            GameMusic(key, o.getBoolean("found"), eng, tracks, tried)
+            GameMusic(key, o.getBoolean("found"), eng, tracks, tried, o.optString("route", ""))
         } catch (_: Exception) { null }
     }
 
@@ -96,7 +99,8 @@ object MusicLibrary {
         o.put("algo", ALGO)
         o.put("found", m.found)
         o.put("engine", JSONArray(m.engine.toList()))
-        o.put("tracks", JSONArray(m.tracks.map { JSONArray(listOf(it.value, if (it.jingle) 1 else 0, it.seconds)) }))
+        o.put("tracks", JSONArray(m.tracks.map { JSONArray(listOf(it.value, if (it.jingle) 1 else 0, it.seconds) + it.params) }))
+        if (m.route.isNotEmpty()) o.put("route", m.route)
         o.put("names", names)
         if (titlesTried) o.put("titlesTried", true)
         fileOf(ctx, m.key).writeText(o.toString())
@@ -151,7 +155,12 @@ object MusicLibrary {
             try {
                 setScan(key, ScanState(tr(R.string.scan_engine), 0))
                 val bytes = rom.readBytes()
-                if (rom.extension.equals("gba", true)) return@synchronized scanGba(ctx, key, bytes)
+                val gba = rom.extension.equals("gba", true)
+                // 1) profils dédiés de Smalink (Zelda LADX / Oracles, Tetris, GB Studio, homebrews GBA Butano)
+                val ded = try { Specialized.dedicated(ctx, bytes, md5Of(bytes), gba) } catch (_: Exception) { null }
+                if (cancelKey == key) return@synchronized null
+                if (ded != null) return@synchronized saveRoute(ctx, key, ded)
+                if (gba) return@synchronized scanGba(ctx, key, bytes)
                 val engine = IntArray(9)
                 val r = GbsNative.discover(bytes, engine) { step, total ->
                     setScan(key, ScanState(tr(R.string.scan_engine), (step * 30 / maxOf(1, total)).coerceAtMost(30)))
@@ -159,6 +168,8 @@ object MusicLibrary {
                 }
                 if (r < 0) return@synchronized null
                 if (r == 0) {
+                    // 3) dernier recours : recherche générique SameBoy de Smalink
+                    lastResort(ctx, key, bytes)?.let { return@synchronized it }
                     val m = GameMusic(key, false, engine, emptyList())
                     save(ctx, m, JSONObject())
                     return@synchronized m
@@ -193,6 +204,7 @@ object MusicLibrary {
                     cancelKey == key
                 }
                 if (n < 0) return@synchronized null
+                if (n == 0) lastResort(ctx, key, bytes)?.let { return@synchronized it }
                 val tracks = (0 until n).map { i ->
                     MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], tr(R.string.track_default, i + 1))
                 }
@@ -215,6 +227,23 @@ object MusicLibrary {
                 setScan(key, null)
             }
         }
+    }
+
+    private fun md5Of(b: ByteArray) = MessageDigest.getInstance("MD5").digest(b).joinToString("") { "%02x".format(it) }
+
+    private fun saveRoute(ctx: Context, key: String, r: Pair<String, List<MusicTrack>>): GameMusic {
+        val names = JSONObject()
+        r.second.forEach { names.put(it.value.toString(), it.name) }   // noms donnés par le moteur (ex. titres LADX)
+        val m = GameMusic(key, true, IntArray(9), r.second, true, r.first)
+        save(ctx, m, names, titlesTried = true)
+        return m
+    }
+
+    private fun lastResort(ctx: Context, key: String, bytes: ByteArray): GameMusic? {
+        val r = try {
+            Specialized.generic(ctx, bytes, { p -> setScan(key, ScanState(p, 50)) }) { cancelKey == key }
+        } catch (_: Exception) { null }
+        return if (r == null || cancelKey == key) null else saveRoute(ctx, key, r)
     }
 
     /** Jeu GBA : la table des morceaux MP2K est lue directement (pas besoin de faire tourner le jeu). */

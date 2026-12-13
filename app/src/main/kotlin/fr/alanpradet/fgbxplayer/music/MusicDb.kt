@@ -7,7 +7,7 @@ import java.util.zip.CRC32
 /**
  * [GB Flash Player] Base des jeux de GB2MID (© turboboy215, GPL v3 — https://github.com/turboboy215/GB2MID) :
  * pour ~3 400 ROM Game Boy / Game Boy Color reconnues par leur CRC32, le moteur son utilisé et les banques où se
- * trouve la musique. Fichier assets/musique/gb2mid_jeux.tsv (crc32, moteur, banques en hexa numérotées à partir de 1,
+ * trouve la musique. Fichier assets/gb2mid.tsv du module :music (Smalink, music/catalog.py) : crc32, moteur, banques en hexa numérotées à partir de 1,
  * partie, nom). Sert à choisir la bonne façon de lister les morceaux (ex. Pokémon 1re génération).
  */
 object MusicDb {
@@ -19,14 +19,14 @@ object MusicDb {
         index?.let { return it }
         val map = HashMap<String, Entry>(4096)
         try {
-            ctx.assets.open("musique/gb2mid_jeux.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+            ctx.assets.open("gb2mid.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
                 lines.forEach { line ->
                     if (line.startsWith("#") || line.isBlank()) return@forEach
                     val c = line.split('\t')
-                    if (c.size < 5) return@forEach
+                    if (c.size < 6) return@forEach
                     // banques : hexa, numérotées à partir de 1 dans GB2MID -> numéro réel = valeur - 1
                     val banks = c[2].split(',').mapNotNull { it.trim().toIntOrNull(16)?.minus(1) }.filter { it >= 0 }
-                    map.putIfAbsent(c[0].lowercase(), Entry(c[1], banks, c[4]))   // 1re partie = musique
+                    map.putIfAbsent(c[0].lowercase(), Entry(c[1], banks, c[5]))   // 1re partie = musique
                 }
             }
         } catch (_: Exception) { }

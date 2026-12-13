@@ -314,3 +314,13 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Musique, texte « Aucun jeu » (le message « musiques GBA plus tard » retiré), crédits À propos (agbplay, Smalink)
   ajoutés en français ET en anglais. Texte « Lecture de la liste des musiques » (GBA) traduit. Vérifié : toutes les
   clés R.string utilisées existent en anglais et en français ; kotlinc sans erreur de syntaxe.
+- 13/12 8 h 45 (Claude) : **moteurs spécialisés de Smalink intégrés** (module Gradle `:music` repris de son zip
+  « music-merge » b85a9a5). Sources tierces copiées dans `music/src/main/cpp/third_party` (libgme GBS, SameBoy Core,
+  Maxmod corrigé) : plus de script à lancer. Retirés : sa copie d'agbplay (la nôtre lit aussi les versions modifiées),
+  signature/publication de GBMusicTest, Cast et diagnostics (plus tard). Ordre de recherche (MusicLibrary.scan) :
+  1) profils dédiés de Smalink (Zelda LADX + Oracles, Tetris, GB Studio/hUGE, homebrews GBA Butano/Maxmod) ;
+  2) nos moteurs (Game Freak, recherche automatique gbsplay, GBA MP2K) ; 3) recherche générique SameBoy de Smalink
+  si rien trouvé. Pokémon Rouge/Bleu restent sur notre moteur (titres, versions modifiées). Route enregistrée avec
+  le jeu ; MusicPlayer ouvre la source du module pour ces jeux. Base GB2MID : une seule copie (la sienne,
+  assets/gb2mid.tsv du module) ; l'ancienne `musique/gb2mid_jeux.tsv` retirée. Tests du module sur PC : OK
+  (Maxmod, Tetris, Make, hUGE, Hudson, LADX/libgme). ALGO 8. Crédits À propos (fr/en) : SameBoy, libgme, Maxmod, hUGE.

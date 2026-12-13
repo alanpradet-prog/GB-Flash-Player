@@ -1,0 +1,20 @@
+GBMusicTest music module, edition 100004
+
+GB2MID by turboboy215 and contributors, GNU GPL v3
+https://github.com/turboboy215/GB2MID/tree/4c5909bcec647c9845ffd582b12dfff9c43867f0
+gb2mid.tsv is an abbreviated and deduplicated recognition index from GAMELIST.XML
+produced by music/catalog.py on 2026-12-12. SongTables.java adapts signatures and
+table layouts documented by the GBMLIB drivers to read-only emulation.
+See GB2MID-GPLv3.txt. No audio files or commercial ROMs are included.
+
+SameBoy Core by Lior Halphon and contributors, Expat license
+https://github.com/LIJI32/SameBoy/tree/ea667ad79aa28409f034b1fd6da7304e1844750d
+See SameBoy-LICENSE.txt.
+
+Game Music Emu by Shay Green and contributors, LGPL v2.1 or later
+https://github.com/libgme/game-music-emu/tree/579fc3b64ae20fe3c1adbd4561c44c9f222136b9
+See libgme-LGPL.txt.
+hUGEDriver (public domain) https://github.com/SuperDisk/hUGEDriver d6863d29472e1e2fa75e75c3c826cda7e70b0c8e. Rebuild with music/build-huge.sh, RGBDS 0.9.4. Game callbacks disabled. No song data.
+GBA MP2K music is played by GB Flash Player's own libgbfpgba (agbplay, LGPL v3), see app/src/main/cpp/gba.
+Maxmod (ISC), Mukunda Johnson and Antonio Niño Díaz. https://github.com/blocksds/maxmod/tree/d02017cfb587e22ce0ad778a5609bbb10d851646 See Maxmod-ISC.txt.
+Legacy hUGEDriver dd94884c56f51159eba1da8da06dc8f252bdf50d (public domain). See music/build-huge-legacy.sh. No song data.

@@ -13,6 +13,6 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "GB Flash Player"
-include(":app")
+include(":app", ":music")
 // LibretroDroid corrigé en local (voir libretrodroid/build.gradle.kts)
 include(":libretrodroid")

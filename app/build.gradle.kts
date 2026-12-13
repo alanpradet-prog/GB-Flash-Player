@@ -60,6 +60,8 @@ dependencies {
     // Moteur libretro pour Android (GPL v3) — cœurs Gambatte (GB/GBC) et mGBA (GBA)
     // LibretroDroid 0.13.0 + correctifs audio [GB Flash Player], compilé depuis ../libretrodroid (NE PAS remettre JitPack)
     implementation(project(":libretrodroid"))
+    // Moteurs de musique spécialisés de Smalink (GBMusicTest) : LADX, Oracles, Tetris, GB Studio (hUGE), Maxmod…
+    implementation(project(":music"))
 
     // Chargement asynchrone des jaquettes Libretro
     implementation("io.coil-kt:coil-compose:2.7.0")

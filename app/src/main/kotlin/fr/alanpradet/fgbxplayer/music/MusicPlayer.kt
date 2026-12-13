@@ -47,6 +47,7 @@ object MusicPlayer {
 
     private var romBytes: ByteArray? = null
     private var engine: IntArray = IntArray(9)
+    private var route = ""   // "" = nos moteurs ; sinon moteur de Smalink (voir Specialized)
     private var thread: Thread? = null
     @Volatile private var generation = 0
     @Volatile private var paused = false
@@ -66,6 +67,7 @@ object MusicPlayer {
             romBytes = try { rom.readBytes() } catch (_: Exception) { return }
         }
         engine = music.engine.copyOf()
+        route = music.route
         val first = queue[start.coerceIn(0, queue.size - 1)]
         val q = if (shuffle) listOf(first) + (queue - first).shuffled() else queue
         val idx = if (shuffle) 0 else start.coerceIn(0, queue.size - 1)
@@ -141,21 +143,46 @@ object MusicPlayer {
         val track = st.current ?: return
         val bytes = romBytes ?: return
         val eng = engine.copyOf()
+        val rt = route
         val gen = ++generation
         paused = false
         synchronized(lock) { lock.notifyAll() }
         requestFocus()
-        val t = Thread({ playLoop(gen, bytes, eng, track) }, "gbfp-musique")
+        val t = Thread({ playLoop(gen, bytes, eng, rt, track) }, "gbfp-musique")
         t.priority = Thread.MAX_PRIORITY
         thread = t
         t.start()
     }
 
-    private fun playLoop(gen: Int, rom: ByteArray, eng: IntArray, track: MusicTrack) {
-        // jeu GBA (moteur MP2K, voir GbaNative) : engine[0] = -1
-        val gba = eng.isNotEmpty() && eng[0] == MusicLibrary.ENGINE_GBA
-        val handle = if (gba) GbaNative.open(rom, track.value, RATE) else GbsNative.open(rom, eng, track.value, RATE)
-        if (handle == 0L) { if (gen == generation) next(auto = true); return }
+    // Synchronisé : Maxmod (moteur de Smalink) n'a qu'une instance ; la piste précédente se ferme avant l'ouverture.
+    @Synchronized
+    private fun playLoop(gen: Int, rom: ByteArray, eng: IntArray, rt: String, track: MusicTrack) {
+        if (gen != generation) return
+        // moteur de Smalink (route) ; sinon jeu GBA (MP2K, GbaNative : engine[0] = -1) ; sinon gbsplay
+        val direct = if (rt.isEmpty()) null else try { Specialized.open(appCtx!!, rom, rt, track) } catch (_: Exception) { null }
+        val source = direct?.first
+        val gba = rt.isEmpty() && eng.isNotEmpty() && eng[0] == MusicLibrary.ENGINE_GBA
+        val handle = when {
+            rt.isNotEmpty() -> 0L
+            gba -> GbaNative.open(rom, track.value, RATE)
+            else -> GbsNative.open(rom, eng, track.value, RATE)
+        }
+        if (handle == 0L && source == null) { if (gen == generation) next(auto = true); return }
+        // routes « générique » de Smalink : touches simulées et départ au début du morceau trouvé
+        val keyed = source is music.RomAudio && (rt.startsWith("APU/") || rt == "CALL")
+        fun render(b: ShortArray): Int = when {
+            source == null -> if (gba) GbaNative.render(handle, b, CHUNK) else GbsNative.render(handle, b, CHUNK)
+            keyed -> if ((source as music.RomAudio).readKeys(b, direct!!.second.keys((source.elapsedMs() * 16 / 1000).toInt()))) CHUNK else 0
+            else -> if (source.read(b)) CHUNK else 0
+        }
+        if (keyed) {
+            val skip = ShortArray(CHUNK * 2)
+            try {
+                while (source!!.elapsedMs() < (direct!!.second.block - 1) * 1000L / 16) {
+                    if (gen != generation || render(skip) <= 0) { source.close(); return }
+                }
+            } catch (_: Exception) { source?.close(); return }
+        }
         val minBuf = AudioTrack.getMinBufferSize(RATE, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         val at = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -182,7 +209,7 @@ object MusicPlayer {
                     if (gen != generation) break
                     if (started) at.play()
                 }
-                val n = if (gba) GbaNative.render(handle, buf, CHUNK) else GbsNative.render(handle, buf, CHUNK)
+                val n = render(buf)
                 if (n <= 0) { ended = true; break }
                 val st = _state.value
                 val loopForever = st.repeat == RepeatMode.ONE
@@ -213,7 +240,11 @@ object MusicPlayer {
             }
             try { at.stop() } catch (_: Exception) {}
             at.release()
-            if (gba) GbaNative.close(handle) else GbsNative.close(handle)
+            when {
+                source != null -> source.close()
+                gba -> GbaNative.close(handle)
+                else -> GbsNative.close(handle)
+            }
         }
         if (ended && gen == generation) {
             if (_state.value.repeat == RepeatMode.ONE) { _state.value = _state.value.copy(positionSec = 0); startTrack() }
