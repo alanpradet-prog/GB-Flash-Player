@@ -349,3 +349,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   pistes « Audio du démarrage », « Extrait 2 »… → « Piste NN » comme nos moteurs, et les titres en ligne sont
   cherchés ensuite. **GBA Pokémon Saphir** : jingles/sons mêlés aux musiques (musiques à partir de ~350) → pour les
   Pokémon GBA reconnus, seules leurs musiques (constantes MUS_ de pret) sont gardées.
+- 13/12 10 h 20 : bibliothèque, affichage **Bande** : bouton « + » (Importer) ajouté à côté du bouton d'affichage,
+  comme en grille et en liste. DuckTales 2 : 17 morceaux trouvés (Zophar en liste 21, dont plusieurs jingles) ; la
+  recherche SameBoy ne donne ni numéro de morceau ni durée → titres non appliqués (pas de correspondance sûre).
+  Maquette proposée pour l'onglet Musique (« discothèque » menthe, pochettes avec vinyle, bandeau Reprendre).

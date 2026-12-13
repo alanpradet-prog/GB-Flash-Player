@@ -2778,12 +2778,16 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                     Spacer(Modifier.weight(1f))
                     val shape = RoundedCornerShape(6.dp)
                     // même bouton carré à icône que les autres affichages (icône = affichage suivant : grille)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         Modifier.size(if (isLandscape) 38.dp else 40.dp).focusRequester(viewFocus).tvFocusGlow(shape).clip(shape)
                             .background(glassColor()).border(glassBorder(), shape).clickable { refocusView = true; toggleView() },
                         contentAlignment = Alignment.Center
                     ) { Icon(IconGrid, contentDescription = tr(R.string.view_grid), tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(if (isLandscape) 18.dp else 20.dp)) }
+                    // « + » Importer, comme dans la grille et la liste
+                    importButton()
+                    }
                 }
             },
             info = { g ->
