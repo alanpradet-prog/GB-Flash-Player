@@ -191,9 +191,9 @@ object MusicPlayer {
             return renderRaw(b)
         }
         val engineLabel = when {
-            source != null -> "Smalink · " + rt
-            gba -> "agbplay · MP2K (libgbfpgba)"
-            else -> "gbsplay · Alan · moteur " + eng.joinToString(",")
+            source != null -> Specialized.engineName(rt)
+            gba -> "GB Flash Player · agbplay MP2K"
+            else -> "GB Flash Player · gbsplay · moteur " + eng.joinToString(",")
         }
         fun describe(sec: Long, heard: Boolean) {
             status.value = engineLabel + " · morceau " + track.value +

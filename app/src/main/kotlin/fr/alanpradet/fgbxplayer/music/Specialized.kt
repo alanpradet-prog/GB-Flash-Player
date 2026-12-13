@@ -59,6 +59,14 @@ internal object Specialized {
         return if (calls.size > 1) "CALL" to tracksOf(calls) else null
     }
 
+    /** Nom du moteur réellement utilisé pour une route (moteurs existants, intégrés par Smalink). */
+    fun engineName(route: String): String = when {
+        route == "MAXMOD" -> "Maxmod"
+        route == "HUGE" -> "hUGEDriver · SameBoy"
+        route == "AGES" || route == "SEASONS" || route == "TETRIS" || route == "CALL" || route.startsWith("APU/") -> "SameBoy"
+        else -> "Game Music Emu (GBS)"   // Zelda Link's Awakening DX
+    } + " · " + route
+
     /** Ouvre la lecture d'un morceau trouvé par un de ces moteurs. */
     fun open(ctx: Context, data: ByteArray, route: String, track: MusicTrack): Pair<music.AudioSource, Playlist.Track> {
         val p = track.params

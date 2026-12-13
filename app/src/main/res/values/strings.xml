@@ -391,8 +391,8 @@
     <string name="wallpaper_gbrewfr">GBrewFR solid</string>
     <string name="engine_choice_title">Engine for the new search</string>
     <string name="engine_auto">Automatic (recommended)</string>
-    <string name="engine_smalink">Smalink engines (dedicated, then SameBoy search)</string>
-    <string name="engine_alan">Alan engine (automatic search)</string>
+    <string name="engine_specialized">Specialised engines (SameBoy, Game Music Emu, hUGEDriver, Maxmod)</string>
+    <string name="engine_app">GB Flash Player engine (automatic search)</string>
     <string name="diag_title">Diagnostic</string>
     <string name="diag_channels">Channels (tap to mute / unmute)</string>
     <string name="diag_channels_gba">Muting channels is not available for GBA games.</string>

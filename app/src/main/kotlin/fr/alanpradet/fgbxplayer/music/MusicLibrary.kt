@@ -24,10 +24,11 @@ data class GameMusic(val key: String, val found: Boolean, val engine: IntArray, 
                      val route: String = "")   // "" = nos moteurs ; sinon moteur de Smalink (voir Specialized)
 
 /**
- * Moteur choisi pour un jeu (appui long sur la jaquette → Réinitialiser) : AUTO = ordre normal ; SMALINK = seulement
- * les moteurs de Smalink (dédiés, puis recherche SameBoy) ; ALAN = seulement nos moteurs.
+ * Moteur choisi pour un jeu (appui long sur la jaquette → Réinitialiser) : AUTO = ordre normal ; SPECIALIZED =
+ * seulement les moteurs spécialisés intégrés par Smalink (SameBoy, Game Music Emu, hUGEDriver, Maxmod : profils dédiés,
+ * puis recherche SameBoy) ; APP = seulement le moteur de GB Flash Player (gbsplay modifié, agbplay pour la GBA).
  */
-enum class EngineChoice { AUTO, SMALINK, ALAN }
+enum class EngineChoice { AUTO, SPECIALIZED, APP }
 
 /** État d'une recherche en cours. */
 data class ScanState(val phase: String, val percent: Int)
@@ -164,7 +165,7 @@ object MusicLibrary {
                 val gba = rom.extension.equals("gba", true)
                 val choice = choiceOf(ctx, key)
                 // 1) profils dédiés de Smalink (Zelda LADX / Oracles, Tetris, GB Studio, homebrews GBA Butano)
-                val ded = if (choice == EngineChoice.ALAN) null
+                val ded = if (choice == EngineChoice.APP) null
                     else try { Specialized.dedicated(ctx, bytes, md5Of(bytes), gba) } catch (_: Exception) { null }
                 if (cancelKey == key) return@synchronized null
                 if (ded != null) return@synchronized saveRoute(ctx, key, ded)
@@ -175,7 +176,7 @@ object MusicLibrary {
                     (try { MusicDb.lookup(ctx, rom)?.engine } catch (_: Exception) { null }) in SMALINK_FIRST
                 if (smalinkFirst) lastResort(ctx, key, bytes)?.let { return@synchronized it }
                 if (cancelKey == key) return@synchronized null
-                if (choice == EngineChoice.SMALINK) {
+                if (choice == EngineChoice.SPECIALIZED) {
                     lastResort(ctx, key, bytes)?.let { return@synchronized it }
                     if (cancelKey == key) return@synchronized null
                     val none = GameMusic(key, false, IntArray(9), emptyList())
@@ -257,7 +258,11 @@ object MusicLibrary {
 
     /** Moteur choisi pour ce jeu (gardé même quand la bande-son est réinitialisée). */
     fun choiceOf(ctx: Context, key: String): EngineChoice =
-        runCatching { EngineChoice.valueOf(choicePrefs(ctx).getString(key, null) ?: "") }.getOrDefault(EngineChoice.AUTO)
+        when (val v = choicePrefs(ctx).getString(key, null)) {
+            "SMALINK", "GBREW" -> EngineChoice.SPECIALIZED   // anciens noms (13/12)
+            "ALAN" -> EngineChoice.APP
+            else -> runCatching { EngineChoice.valueOf(v ?: "") }.getOrDefault(EngineChoice.AUTO)
+        }
 
     fun setChoice(ctx: Context, key: String, c: EngineChoice) {
         choicePrefs(ctx).edit().apply { if (c == EngineChoice.AUTO) remove(key) else putString(key, c.name) }.apply()
@@ -277,7 +282,13 @@ object MusicLibrary {
         val r = try {
             Specialized.generic(ctx, bytes, { p -> setScan(key, ScanState(p, 50)) }) { cancelKey == key }
         } catch (_: Exception) { null }
-        return if (r == null || cancelKey == key) null else saveRoute(ctx, key, r)
+        if (r == null || cancelKey == key) return null
+        // recherche générique : le moteur ne connaît pas les titres (« Audio du démarrage », « Extrait 2 »…) →
+        // « Piste NN » comme nos moteurs, et titres cherchés ensuite comme pour eux
+        val named = r.second.map { it.copy(name = tr(R.string.track_default, it.number)) }
+        val m = GameMusic(key, true, IntArray(9), named, false, r.first)
+        save(ctx, m, JSONObject())
+        return m
     }
 
     /** Jeu GBA : la table des morceaux MP2K est lue directement (pas besoin de faire tourner le jeu). */
@@ -288,9 +299,14 @@ object MusicLibrary {
             cancelKey == key
         }
         if (n < 0 && cancelKey == key) return null
-        val tracks = (0 until maxOf(0, n)).map { i ->
-            MusicTrack(i + 1, out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2], "Piste %02d".format(i + 1))
+        var raw = (0 until maxOf(0, n)).map { i -> Triple(out[i * 3], out[i * 3 + 1] == 1, out[i * 3 + 2]) }
+        // Pokémon GBA connus : seulement leurs musiques (constantes MUS_ des désassemblages pret). Sur Saphir, le lecteur
+        // de musique joue aussi des sons qui ne sont pas des musiques (Smalink) ; les musiques sont à partir de ~350.
+        GbaTitles.musicIds(bytes)?.let { ids ->
+            val kept = raw.filter { (v, _, _) -> (v ushr 16) == 0 && (v and 0xFFFF) in ids }
+            if (kept.size * 2 >= raw.size || kept.size >= 20) raw = kept
         }
+        val tracks = raw.mapIndexed { i, (v, j, sec) -> MusicTrack(i + 1, v, j, sec, tr(R.string.track_default, i + 1)) }
         val engine = IntArray(9).also { it[0] = ENGINE_GBA }
         val m = GameMusic(key, tracks.isNotEmpty(), engine, tracks)
         save(ctx, m, JSONObject())

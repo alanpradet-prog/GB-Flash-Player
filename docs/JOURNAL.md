@@ -342,3 +342,10 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   (carré 1, carré 2, onde, bruit — Game Boy ; pas en GBA) ; **Copier**, **Partager** (Discord, mail… via Android)
   et **Exporter** (fichier .txt). Canaux : `mus_player_mute` / `GbsNative.mute` pour notre moteur,
   `AudioSource.setMuted` pour ceux de Smalink. Textes fr/en.
+- 13/12 10 h 00 (retours de Smalink) : **noms des moteurs** — ses moteurs sont des moteurs existants (pas de
+  « moteur Smalink / GBrew ») : choix « Moteurs spécialisés (SameBoy, Game Music Emu, hUGEDriver, Maxmod) » et
+  « Moteur GB Flash Player » ; le diagnostic donne le vrai moteur de chaque route (Specialized.engineName).
+  Anciennes préférences (SMALINK/ALAN/GBREW) reprises. **DuckTales 2** : la recherche générique SameBoy nomme ses
+  pistes « Audio du démarrage », « Extrait 2 »… → « Piste NN » comme nos moteurs, et les titres en ligne sont
+  cherchés ensuite. **GBA Pokémon Saphir** : jingles/sons mêlés aux musiques (musiques à partir de ~350) → pour les
+  Pokémon GBA reconnus, seules leurs musiques (constantes MUS_ de pret) sont gardées.

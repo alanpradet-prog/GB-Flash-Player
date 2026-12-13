@@ -449,6 +449,9 @@ object GbaTitles {
     fun gameCode(rom: ByteArray): String =
         if (rom.size > 0xB0) String(rom, 0xAC, 4, Charsets.US_ASCII) else ""
 
+    /** Numéros des MUSIQUES du jeu (constantes MUS_), ou null si le jeu n'est pas connu. */
+    fun musicIds(header: ByteArray): Set<Int>? = tableFor(gameCode(header))?.keys
+
     /** Titres par numéro de morceau (valeur MP2K), ou null. */
     fun forGame(header: ByteArray, values: List<Int>): Map<Int, String>? {
         val table = tableFor(gameCode(header)) ?: return null

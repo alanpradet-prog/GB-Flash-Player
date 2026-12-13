@@ -1116,9 +1116,9 @@ private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?,
                 !m.found -> appendLine("Bande-son : aucun morceau trouvé (moteur ${m.engine.joinToString(",")})")
                 else -> {
                     val eng = when {
-                        m.route.isNotEmpty() -> "Smalink · ${m.route}"
-                        m.engine.firstOrNull() == fr.alanpradet.fgbxplayer.music.MusicLibrary.ENGINE_GBA -> "agbplay · MP2K"
-                        else -> "gbsplay · Alan · ${m.engine.joinToString(",")}"
+                        m.route.isNotEmpty() -> fr.alanpradet.fgbxplayer.music.Specialized.engineName(m.route)
+                        m.engine.firstOrNull() == fr.alanpradet.fgbxplayer.music.MusicLibrary.ENGINE_GBA -> "GB Flash Player · agbplay MP2K"
+                        else -> "GB Flash Player · gbsplay · ${m.engine.joinToString(",")}"
                     }
                     appendLine("Moteur : $eng")
                     appendLine("Morceaux : ${m.tracks.size} (jingles : ${m.tracks.count { it.jingle }})")
@@ -1195,7 +1195,7 @@ private fun ResetSoundtrackDialog(g: GameEntry, onDone: (Boolean) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(tr(R.string.reset_soundtrack_text, title))
                 Text(tr(R.string.engine_choice_title), fontWeight = FontWeight.SemiBold)
-                listOf(fr.alanpradet.fgbxplayer.music.EngineChoice.AUTO to R.string.engine_auto, fr.alanpradet.fgbxplayer.music.EngineChoice.SMALINK to R.string.engine_smalink, fr.alanpradet.fgbxplayer.music.EngineChoice.ALAN to R.string.engine_alan)
+                listOf(fr.alanpradet.fgbxplayer.music.EngineChoice.AUTO to R.string.engine_auto, fr.alanpradet.fgbxplayer.music.EngineChoice.SPECIALIZED to R.string.engine_specialized, fr.alanpradet.fgbxplayer.music.EngineChoice.APP to R.string.engine_app)
                     .forEach { (c, label) ->
                         val sel = choice == c
                         val shape = RoundedCornerShape(6.dp)

@@ -390,8 +390,8 @@
     <string name="wallpaper_gbrewfr">GBrewFR uni</string>
     <string name="engine_choice_title">Moteur pour la nouvelle recherche</string>
     <string name="engine_auto">Automatique (conseillé)</string>
-    <string name="engine_smalink">Moteurs de Smalink (dédiés, puis recherche SameBoy)</string>
-    <string name="engine_alan">Moteur d\'Alan (recherche automatique)</string>
+    <string name="engine_specialized">Moteurs spécialisés (SameBoy, Game Music Emu, hUGEDriver, Maxmod)</string>
+    <string name="engine_app">Moteur GB Flash Player (recherche automatique)</string>
     <string name="diag_title">Diagnostic</string>
     <string name="diag_channels">Canaux (toucher pour couper / remettre)</string>
     <string name="diag_channels_gba">Couper les canaux n\'est pas disponible pour les jeux GBA.</string>
