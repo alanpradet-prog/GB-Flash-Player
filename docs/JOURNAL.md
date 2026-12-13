@@ -8,6 +8,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - `MusicService` devient un `MediaBrowserService` (classe d'Android, sans nouvelle bibliothèque).
   - `onGetRoot` : racine pour l'appli, Android Auto, l'interface système et l'assistant ; racine vide pour les autres.
     Les jeux s'affichent en grille, les morceaux en liste.
+  - Racine → un seul onglet « Jukebox » → grille des jeux → morceaux. Android Auto affiche les enfants de la racine
+    en onglets (4 au plus) : avec les jeux directement sous la racine, ceux au-delà de 4 étaient invisibles.
   - `onLoadChildren` : les jeux de `Library.list()` dont la bande-son est déjà en cache (`MusicLibrary.load`, `found`),
     puis leurs musiques (sans les jingles, sauf si le jeu n'a que ça). Lecture sur un fil à part, `result.detach()`.
   - Lecture : `onPlayFromMediaId`, `onPlayFromSearch` (nom du jeu, sinon reprise), `onPlay` sans morceau chargé

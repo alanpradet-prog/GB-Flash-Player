@@ -137,6 +137,7 @@ class MusicService : MediaBrowserService() {
 
     // ================================================================== Android Auto : navigation
     private val ROOT = "racine"
+    private val JUKEBOX = "jukebox"
     private val GAME = "jeu:"
     private val TRACK = "piste:"
     private val BASE_ACTIONS = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
@@ -165,7 +166,12 @@ class MusicService : MediaBrowserService() {
         Thread({
             val items = try {
                 when {
-                    parentId == ROOT -> gameItems()
+                    // Android Auto affiche les enfants de la racine en ONGLETS (4 au plus) : un seul onglet « Jukebox »,
+                    // qui contient la grille de tous les jeux (sinon, au-delà de 4 jeux, les autres seraient invisibles)
+                    parentId == ROOT -> mutableListOf(MediaBrowser.MediaItem(
+                        MediaDescription.Builder().setMediaId(JUKEBOX).setTitle(tr(R.string.jukebox_title)).build(),
+                        MediaBrowser.MediaItem.FLAG_BROWSABLE))
+                    parentId == JUKEBOX -> gameItems()
                     parentId.startsWith(GAME) -> trackItems(File(parentId.removePrefix(GAME)))
                     else -> mutableListOf()
                 }
