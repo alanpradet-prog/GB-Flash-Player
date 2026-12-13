@@ -57,18 +57,36 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("turbo_pad_key", 0)
         set(v) { sp.edit().putInt("turbo_pad_key", v).apply() }
 
-    /** Dernier shader choisi : 0 = net, 1 = LCD, 2 = lissé, 3 = CRT. */
+    /** Dernier shader choisi : 0 = net, 1 = LCD, 2 = lissé, 3 = CRT, 4 = aucun, 5 = Dot + Pixel Transparency v1.1. */
     var shaderMode: Int
         get() = sp.getInt("shader_mode", 0)
         set(v) { sp.edit().putInt("shader_mode", v).apply() }
 
     /**
+     * Shader de la GBA, mémorisé à part : le choix fait pour la Game Boy / Color ne s'applique plus à la GBA
+     * (et inversement). Tant qu'aucun choix GBA n'est fait, on reprend l'ancien réglage commun.
+     */
+    var shaderModeGba: Int
+        get() = sp.getInt("shader_mode_gba", shaderMode)
+        set(v) { sp.edit().putInt("shader_mode_gba", v).apply() }
+
+    /**
      * Affichage des jeux Game Boy (cœur Gambatte) : 0 = gris d'origine, 1 = couleurs GBC (auto),
-      * 2 = DMG teinté vert, 3 = Pocket, 4 = Light, 5 = noir et blanc pur, 6 = palettes SGB.
+      * 2 = DMG teinté vert, 3 = Pocket, 4 = Light, 5 = noir et blanc pur, 6 = BGB 0.3 (PixelShift 03).
      */
     var gbPalette: Int
         get() = sp.getInt("gb_palette", 0)
         set(v) { sp.edit().putInt("gb_palette", v).apply() }
+
+    /** Pixels entiers (« upscale parfait ») : l'image du jeu grandit d'un nombre entier de fois. */
+    var integerScale: Boolean
+        get() = sp.getBoolean("integer_scale", false)
+        set(v) { sp.edit().putBoolean("integer_scale", v).apply() }
+
+    /** Pixels entiers pour la GBA, mémorisés à part de la Game Boy / Color. */
+    var integerScaleGba: Boolean
+        get() = sp.getBoolean("integer_scale_gba", false)
+        set(v) { sp.edit().putBoolean("integer_scale_gba", v).apply() }
 
     /** Jeux GB / GBC : mode Super Game Boy (cœur mGBA, cadre SGB). */
     var sgbMode: Boolean

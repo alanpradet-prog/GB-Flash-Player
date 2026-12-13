@@ -547,3 +547,20 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   que le Jukebox en image (même palette selon le titre, titre Silkscreen, drawFlatCartridge) avec
   CanvasDrawScope + TextMeasurer. MusicService s'en sert pour la grille (256 px) et en secours de la jaquette pour la
   notification, l'écran verrouillé et le lecteur de la voiture (512 px).
+- 13/12 (Smalink, branche gb-visuel) : rendu Game Boy.
+  Palette : `GB_PALETTES` + « BGB 0.3 » = gambatte_gb_internal_palette « PixelShift - Pack 1 » et
+  gambatte_gb_palette_pixelshift_1 « PixelShift 03 - BGB 0.3 Emulator » (présentes dans les .so embarqués).
+  Shader : `SHADER_DOT_PIXEL_TRANSPARENCY` (8) dans LibretroDroid, une passe GLSL ES 1.00 à la taille de l'écran,
+  texture au plus proche. Reprend le moteur WebGL de GBrewPixelLab (chromatic-pixels v1.2.4) : Dot (Themaister) Gamma
+  2,20 / Shine 0,10 / Blend 0,30 / Soft 0, puis Pixel Transparency v1.1 (Matt Akins) teinte Pocket 1,0 avec grain
+  papier, Bright 0,20 sur la luminance après Dot. Vérifié dans Chromium (WebGL 1) contre GBrewPixelLab à l'échelle ×10 :
+  99,7 % des valeurs identiques à ±1 (écarts rares jusqu'à 13/255 dans le grain papier).
+  Pixels entiers : `applyScreenScale()` règle le viewport de LibretroDroid (k = plus grand entier qui tient,
+  image centrée sur des pixels entiers) ; recalcul à chaque changement de taille de la vue. Prefs.integerScale.
+  Licence : Pixel Transparency n'a pas de texte de licence (copyright Matt Akins) mais est distribué dans les shaders
+  officiels libretro (glsl-shaders et slang-shaders, handheld/) ; choix de Smalink : on l'utilise en le citant
+  (À propos + en-tête du shader, avec le lien du dépôt).
+- 13/12 (Smalink, gb-visuel) : shader et pixels entiers séparés GB / GBC et GBA (avant : un seul shader_mode pour
+  tout, donc Dot + Pixel Transparency choisi en GB passait aussi en GBA). Prefs.shaderModeGba (« shader_mode_gba »,
+  repris de shader_mode tant qu'il n'existe pas : rien ne change pour les joueurs actuels) et integerScaleGba.
+  Le SGB suit le réglage Game Boy. La palette était déjà réservée à la Game Boy.

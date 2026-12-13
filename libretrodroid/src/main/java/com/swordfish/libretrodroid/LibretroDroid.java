@@ -39,6 +39,7 @@ public class LibretroDroid {
     public static final int SHADER_UPSCALE_CUT2 = 5;
     public static final int SHADER_UPSCALE_CUT3 = 6;
     public static final int SHADER_NONE = 7; // [GB Flash Player]
+    public static final int SHADER_DOT_PIXEL_TRANSPARENCY = 8; // [GB Flash Player] Dot + Pixel Transparency v1.1
 
     public static final String SHADER_UPSCALE_CUT_PARAM_USE_DYNAMIC_BLEND = "USE_DYNAMIC_BLEND";
     public static final String SHADER_UPSCALE_CUT_PARAM_BLEND_MIN_CONTRAST_EDGE = "BLEND_MIN_CONTRAST_EDGE";
