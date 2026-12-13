@@ -796,10 +796,8 @@ private fun MusicScreen(games: List<GameEntry>, openPath: String?, onOpenChange:
     var lastOpened by rememberSaveable { mutableStateOf<String?>(null) }
     val close = { lastOpened = openPath; onOpenChange(null) }
     androidx.activity.compose.BackHandler(enabled = open != null) { close() }
-    // Musique lancée depuis le Jukebox (bandeau Reprendre) : coupée quand on quitte l'onglet
-    // (sauf rotation de l'écran : l'activité est recréée, la musique continue)
-    val act = ctx as? android.app.Activity
-    DisposableEffect(Unit) { onDispose { if (act?.isChangingConfigurations != true) fr.alanpradet.fgbxplayer.music.MusicPlayer.stop(keepQueue = false) } }
+    // La musique continue quand on change d'onglet ou qu'on quitte l'appli (lecture en arrière-plan, notification) ;
+    // seul le lancement d'un jeu la coupe (MainActivity.startEmulator).
     val content: @Composable () -> Unit = {
         if (open != null) MusicAlbum(open, landscape, onBack = close)
         else MusicGamesPicker(musicGames, games.size - musicGames.size, landscape, mode, ::toggleMode,

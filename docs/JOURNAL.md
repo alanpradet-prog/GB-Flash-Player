@@ -39,6 +39,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - Le texte du Diagnostic est construit en deux versions par `report(en)`. La version affichée suit la langue de
   l'interface. La version copiée, partagée et exportée est toujours en français, pour les rapports à Alan.
   `MusicPlayer.status` reste écrit en français. Il n'est traduit qu'à l'affichage, par remplacement de quelques mots.
+- `MusicScreen` ne coupe plus la musique quand on quitte l'onglet (suppression du `DisposableEffect` → `stop`), à la
+  demande de Smalink. Seuls le lancement d'un jeu ou « Fermer » dans la notification l'arrêtent.
 - Vérifié : compilation Kotlin du service (kotlinc). Aucune compilation Gradle locale (réseau). À tester sur appareil :
   écran éteint, retour à l'appli par la notification, casque Bluetooth, Android TV (bouton Accueil), Android 14.
 

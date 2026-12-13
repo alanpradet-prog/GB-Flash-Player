@@ -11,6 +11,8 @@
   du Diagnostic passent à la ligne : « Exporter » n'est plus écrasé.
   Le texte du Diagnostic s'affiche en anglais pour une interface en anglais ; la copie, le partage et l'export
   restent en français.
+- **La musique continue quand on change d'onglet** (avant : quitter le Jukebox la coupait). Seul le lancement d'un jeu
+  l'arrête. Pour l'arrêter sinon : pause, ou « Fermer » dans la notification.
 - **Bouton Sortie audio** dans la barre de musique et l'en-tête du Jukebox (téléphone et tablette, pas sur la télé).
   Il ouvre la même fenêtre système que le bouton de la notification : choix d'une enceinte, d'un casque Bluetooth ou
   d'un appareil Cast quand Android le propose.
