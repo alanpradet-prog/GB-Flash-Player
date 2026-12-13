@@ -168,9 +168,16 @@ static uint32_t io_get(void *priv, uint32_t addr)
 		return val;
 	}
 	switch (addr) {
-	case 0xff00:  // P1
-		/* [GB Flash Player] aucun bouton appuyé (0 = tous appuyés -> certains jeux se réinitialisent) */
-		return 0xff;
+	case 0xff00: {  // P1
+		/* [GB Flash Player] aucun bouton appuyé (0 = tous appuyés -> certains jeux se réinitialisent),
+		 * sauf START, appuyé 5 images toutes les 90 (à partir de la 120e) tant que joy_off n'est pas atteint :
+		 * certains jeux n'ont pas de musique avant le début de la partie (ex. Super Mario Land). */
+		uint8_t sel = gbhw->ioregs[0x00] & 0x30, low = 0x0f;
+		uint32_t f = gbhw->vbl_count;
+		int start = gbhw->joy_off && f < gbhw->joy_off && f >= 120 && (f % 90) < 5;
+		if (!(sel & 0x20) && start) low &= ~0x08;
+		return 0xc0 | sel | low;
+	}
 	case 0xff04:  // DIV
 		// DIV increments at 16384Hz
 		return ((gbhw->sum_cycles >> 8) + gbhw->divoffset) & 0xff;
@@ -347,6 +354,9 @@ static void io_put(void *priv, uint32_t addr, uint8_t val)
 	if (gbhw->apu_on == 0 && addr >= 0xff10 && addr < 0xff26) {
 		return;
 	}
+	/* [GB Flash Player] 0xFF7F n'existe pas : il ne doit pas écraser IE (rangé en interne à la même case 0x7f) */
+	if (addr == 0xff7f) return;
+	if (addr == 0xff40) gbhw->lcd_seen = 1;
 	gbhw->ioregs[addr & GBHW_IOREGS_MASK] = val;
 	DPRINTF(" ([0x%04x]=%02x) ", addr, val);
 	switch (addr) {
@@ -890,6 +900,11 @@ long gbhw_activity(const struct gbhw *gbhw)
 		if (!c->running || c->mute || !(c->leftgate || c->rightgate)) continue;
 		long v = c->env_volume;
 		if (i == 2) v = v == 1 ? 15 : v == 2 ? 7 : v == 3 ? 3 : 0;   /* canal 3 : code de volume */
+		if (i == 2 && v) {   /* onde plate (tous les échantillons égaux) : rien ne s'entend */
+			uint8_t b0 = gbhw->ioregs[0x30]; int flat = (b0 >> 4) == (b0 & 15);
+			for (int k = 0x31; k < 0x40 && flat; k++) if (gbhw->ioregs[k] != b0) flat = 0;
+			if (flat) v = 0;
+		}
 		lv += v;
 	}
 	return lv;
@@ -1113,7 +1128,7 @@ void gbhw_init(struct gbhw* const gbhw)
 	gbcpu_init(&gbhw->gbcpu);
 	/* [GB Flash Player] état CGB remis à zéro */
 	memset(gbhw->wram_x, 0, sizeof(gbhw->wram_x)); memset(gbhw->vram, 0, sizeof(gbhw->vram)); memset(gbhw->oam, 0, sizeof(gbhw->oam));
-	gbhw->svbk = 1; gbhw->vbk = 0; gbhw->key1 = 0;
+	gbhw->svbk = 1; gbhw->vbk = 0; gbhw->key1 = 0; gbhw->lcd_seen = 0; gbhw->vbl_count = 0;
 	gbcpu_add_mem(&gbhw->gbcpu, 0x80, 0x9f, vram_put, vram_get, gbhw);
 	gbcpu_add_mem(&gbhw->gbcpu, 0xc0, 0xfe, intram_put, intram_get, gbhw);
 	gbcpu_add_mem(&gbhw->gbcpu, 0xff, 0xff, io_put, io_get, gbhw);
@@ -1213,7 +1228,7 @@ cycles_t gbhw_step(struct gbhw *gbhw, long time_to_work)
 				long ly0 = ((2 * vblanktc - vblankclocks - gbhw->vblankctr) / 456) % 154;
 				gbhw->vblankctr -= step;
 				long ly1 = ((2 * vblanktc - vblankclocks - gbhw->vblankctr) / 456) % 154;
-				if (ly1 != ly0) {
+				if (ly1 != ly0 && (!gbhw->lcd_seen || (gbhw->ioregs[0x40] & 0x80))) {
 					uint8_t stat = gbhw->ioregs[0x41];
 					/* interruption LCD STAT : LY = LYC (bit 6), début de ligne visible ~ hblank (bit 3) */
 					if (((stat & 0x40) && ly1 == gbhw->ioregs[0x45]) || ((stat & 0x08) && ly1 < 144) ||
@@ -1227,7 +1242,10 @@ cycles_t gbhw_step(struct gbhw *gbhw, long time_to_work)
 		}
 		if (gbhw->vblankctr <= 0) {
 			gbhw->vblankctr += vblanktc;
-			gbhw->ioregs[REG_IF] |= 0x01;
+			gbhw->vbl_count++;
+			/* comme le vrai matériel : écran éteint, pas d'interruption vblank (un jeu peut copier pendant ce temps
+			 * le code que son interruption appellera, ex. Super Mario Land DX) */
+			if (!gbhw->lcd_seen || (gbhw->ioregs[0x40] & 0x80)) gbhw->ioregs[REG_IF] |= 0x01;
 			DPRINTF("vblank_interrupt\n");
 		}
 

@@ -11,8 +11,8 @@ object GbsNative {
     fun interface Progress { fun onProgress(step: Int, total: Int): Boolean }
 
     /**
-     * Cherche l'appel qui lance la musique du jeu. engineOut (8 entiers) : appel, n°, registre, valeur titre,
-     * image, routine de mise à jour, interruption, banque de sons. Retourne 1 = trouvé, 0 = non trouvé, -1 = annulé.
+     * Cherche l'appel qui lance la musique du jeu. engineOut (9 entiers) : appel, n°, registre, valeur titre,
+     * image, routine de mise à jour, interruption, banque de sons, image où l'on arrête d'appuyer sur START. Retourne 1 = trouvé, 0 = non trouvé, -1 = annulé.
      */
     @JvmStatic external fun discover(rom: ByteArray, engineOut: IntArray, progress: Progress?): Int
 
@@ -21,7 +21,7 @@ object GbsNative {
 
     /**
      * Moteur Game Freak 1re génération (Pokémon Rouge / Bleu / Jaune) : lit la table des musiques dans [banks]
-     * (numéros réels). Complète [engine] (8 entiers : banque de sons, pas de « moteur seul ») et remplit [values]
+     * (numéros réels). Complète [engine] (9 entiers : banque de sons, pas de « moteur seul ») et remplit [values]
      * ((banque << 8) | numéro). Retourne le nombre de musiques (0 = ce n'est pas ce moteur).
      */
     @JvmStatic external fun gameFreak1Songs(rom: ByteArray, engine: IntArray, banks: IntArray, values: IntArray): Int

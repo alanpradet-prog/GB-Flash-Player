@@ -50,7 +50,7 @@ object MusicDb {
  * [GB Flash Player] Titres des musiques de Pokémon Rouge / Bleu (toutes langues : mêmes numéros de musique).
  * Numéro = (banque << 8) | n° du son, d'après le désassemblage pret/pokered (constants/music_constants.asm) ; titres
  * de la bande originale (ceux de la fiche Zophar « Pokemon Blue ») ; le lieu où joue chaque musique vient de
- * pokered data/maps/songs.asm. Appliqués SEULEMENT si les 45 musiques trouvées sont exactement celles-ci.
+ * pokered data/maps/songs.asm. Appliqués SEULEMENT si toutes les musiques du jeu sont trouvées (voir [forValues]).
  */
 object Gen1Titles {
     private val RB = linkedMapOf(
@@ -73,7 +73,30 @@ object Gen1Titles {
         0x1FFC to "Trainer Appears (Boy Version)",
     )
 
-    /** Titres par numéro de musique, ou null si ce n'est pas exactement Pokémon Rouge / Bleu. */
-    fun forValues(values: List<Int>): Map<Int, String>? =
-        if (values.toSet() == RB.keys) RB else null
+    /** Pokémon Jaune (pret/pokeyellow) : banques 2 et 8 identiques, banque 0x1F décalée, 4e banque 0x20. */
+    private val Y = LinkedHashMap<Int, String>().apply {
+        RB.forEach { (v, t) -> if (v < 0x1F00) put(v, t) }
+        putAll(linkedMapOf(
+            0x1FC3 to "Opening (part 2)", 0x1FC7 to "Ending", 0x1FCA to "Into the Hall", 0x1FCD to "Oak Research Lab",
+            0x1FD0 to "Jigglypuff's Song", 0x1FD2 to "Cycling", 0x1FD6 to "Ocean", 0x1FD9 to "Casino",
+            0x1FDC to "Opening (part 1)", 0x1FDF to "Team Rocket Hideout", 0x1FE3 to "Viridian Forest",
+            0x1FE7 to "Mt. Moon Cave", 0x1FEB to "Pokemon Mansion", 0x1FEF to "Pokemon Tower", 0x1FF2 to "Sylph Company",
+            0x1FF5 to "Trainer Appears (Bad Guy Version)", 0x1FF8 to "Trainer Appears (Girl Version)",
+            0x1FFB to "Trainer Appears (Boy Version)",
+            0x2099 to "Surfing Pikachu", 0x209C to "Jessie & James Appear", 0x209F to "Unused Song", 0x20A3 to "GB Printer",
+        ))
+    }
+
+    /**
+     * Titres par numéro de musique, si le jeu contient TOUTES les musiques de Rouge / Bleu ou de Jaune (une version
+     * modifiée peut en avoir en plus : celles-là gardent « Piste NN »). Sinon null.
+     */
+    fun forValues(values: List<Int>): Map<Int, String>? {
+        val set = values.toSet()
+        return when {
+            set.containsAll(Y.keys) -> Y
+            set.containsAll(RB.keys) -> RB
+            else -> null
+        }
+    }
 }

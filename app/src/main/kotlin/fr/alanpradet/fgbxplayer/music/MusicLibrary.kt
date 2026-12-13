@@ -29,7 +29,7 @@ data class ScanState(val phase: String, val percent: Int)
  */
 object MusicLibrary {
     /** Version de l'algorithme : une nouvelle version relance la recherche des jeux déjà analysés. */
-    private const val ALGO = 4
+    private const val ALGO = 6
     /** Durée de chaque mesure pendant la liste des morceaux (secondes). */
     private const val MEASURE_SECONDS = 16
 
@@ -69,7 +69,7 @@ object MusicLibrary {
         return try {
             val o = JSONObject(f.readText())
             if (o.optInt("algo") != ALGO) return null
-            val eng = o.getJSONArray("engine").let { a -> IntArray(8) { if (it < a.length()) a.getInt(it) else 0 } }
+            val eng = o.getJSONArray("engine").let { a -> IntArray(9) { if (it < a.length()) a.getInt(it) else 0 } }
             val names = o.optJSONObject("names") ?: JSONObject()
             val ta = o.getJSONArray("tracks")
             val tracks = (0 until ta.length()).map { i ->
@@ -140,7 +140,7 @@ object MusicLibrary {
             try {
                 setScan(key, ScanState("Recherche du moteur son…", 0))
                 val bytes = rom.readBytes()
-                val engine = IntArray(8)
+                val engine = IntArray(9)
                 val r = GbsNative.discover(bytes, engine) { step, total ->
                     setScan(key, ScanState("Recherche du moteur son…", (step * 30 / maxOf(1, total)).coerceAtMost(30)))
                     cancelKey == key
@@ -156,15 +156,23 @@ object MusicLibrary {
                 val db = MusicDb.lookup(ctx, rom)
                 var n = 0
                 var known = false
-                if (db != null && db.engine == "Game_Freak" && db.banks.isNotEmpty()) {
+                // Moteur Game Freak 1re génération : jeu de la base, ou jeu absent de la base (version modifiée,
+                // colorisée…) — alors les banques de sons sont cherchées dans la ROM (le C vérifie le moteur).
+                if (db == null || (db.engine == "Game_Freak" && db.banks.isNotEmpty())) {
                     val values = IntArray(256)
-                    val k = GbsNative.gameFreak1Songs(bytes, engine, db.banks.toIntArray(), values)
-                    if (k > 0) {
+                    val eng2 = engine.copyOf()
+                    val orig = engine.copyOf()
+                    val k = GbsNative.gameFreak1Songs(bytes, eng2, (db?.banks ?: emptyList()).toIntArray(), values)
+                    // hors base : au moins 10 musiques dans les tables, sinon ce n'est pas ce moteur
+                    if (k >= (if (db == null) 10 else 1)) {
+                        eng2.copyInto(engine)
                         known = true
                         n = GbsNative.listValues(bytes, engine, values.copyOf(k), MEASURE_SECONDS, out) { step, total ->
                             setScan(key, ScanState("Lecture de la liste des musiques…", 30 + step * 70 / maxOf(1, total)))
                             cancelKey == key
                         }
+                        // rien d'audible : on revient à la recherche automatique avec le moteur d'origine
+                        if (n == 0) { known = false; eng2.fill(0); orig.copyInto(engine) }
                     }
                 }
                 if (!known) n = GbsNative.listTracks(bytes, engine, MEASURE_SECONDS, out) { step, _ ->

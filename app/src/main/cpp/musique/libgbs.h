@@ -200,6 +200,8 @@ struct gbs* gbs_open_buffer(char *buf, size_t size);
 void *gbs_snapshot(struct gbs* const gbs);
 void gbs_restore(struct gbs* const gbs, const void *snap);
 void gbs_snapshot_free(void *snap);
+void gbs_set_joy_off(struct gbs* const gbs, uint32_t f);
+uint32_t gbs_vbl_count(struct gbs* const gbs);
 void gbs_poke(struct gbs* const gbs, uint16_t addr, uint8_t v);
 uint8_t gbs_peek(struct gbs* const gbs, uint16_t addr);
 void gbs_set_analysis(struct gbs* const gbs, int on);

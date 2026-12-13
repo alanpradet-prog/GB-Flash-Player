@@ -1489,6 +1489,8 @@ void gbs_snapshot_free(void *snap)
 	free(s->map); free(s);
 }
 
+void gbs_set_joy_off(struct gbs* const gbs, uint32_t f) { gbs->gbhw.joy_off = f; }
+uint32_t gbs_vbl_count(struct gbs* const gbs) { return gbs->gbhw.vbl_count; }
 void gbs_poke(struct gbs* const gbs, uint16_t addr, uint8_t v) { gbcpu_mem_put(&gbs->gbhw.gbcpu, addr, v); }
 uint8_t gbs_peek(struct gbs* const gbs, uint16_t addr) { return gbcpu_mem_get(&gbs->gbhw.gbcpu, addr); }
 void gbs_set_analysis(struct gbs* const gbs, int on) { gbs->gbhw.analysis = on; }
@@ -1519,4 +1521,5 @@ void gbs_engine_mode(struct gbs* const gbs, uint16_t update, int irq)
 	REGS16_W(c->regs, PC, loop);
 	c->ime = 1; c->halted = 0;
 	gbhw_io_put(&gbs->gbhw, 0xffff, irq == 2 ? 0x04 : 0x01);
+	gbs->gbhw.lcd_seen = 0;   /* la boucle a besoin du vblank, même si le jeu avait éteint l'écran */
 }

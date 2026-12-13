@@ -206,7 +206,7 @@ static hj_session *hj_session_open(const uint8_t *rom, size_t romsize, const cha
 	gbs_set_analysis(s->g, 1);   /* recherche : pas de fabrication du son (bien plus rapide) */
 	pre_ctx p = { e->target, 0 };
 	gbs_set_call_hook(s->g, pre_hook, &p);
-	gbs_init(s->g, 0); gbs_boot_regs(s->g);
+	gbs_init(s->g, 0); gbs_boot_regs(s->g); gbs_set_joy_off(s->g, e->joy_off);
 	int stop = e->start_frame - 2;
 	int f = 0;
 	for (; f < stop; f++) if (!gbs_step(s->g, FRAME_MS)) { hj_session_close(s); return NULL; }
@@ -263,7 +263,7 @@ static int hijack_measure(const uint8_t *rom, size_t romsize, const char *tmpdir
 static int sounding(const double *rms, int n) { int k = 0; for (int i = 0; i < n; i++) if (rms[i] > LOUD) k++; return k; }
 
 /* ---------------------------------------------------------------- routine de mise à jour du son */
-typedef struct { int frame; int from, to; uint16_t *count; uint16_t skip; int snd; int *order; int seq; } upd_ctx;
+typedef struct { int frame; int from, to; uint16_t *count; uint16_t skip; int snd; int *order; int seq; uint32_t joy_off; } upd_ctx;
 static int upd_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 	upd_ctx *u = priv;
 	if (u->frame >= u->from && u->frame < u->to && u->count[target] < 0xFFFF) u->count[target]++;
@@ -282,7 +282,7 @@ static int upd_run(const uint8_t *rom, size_t romsize, const char *tmpdir, upd_c
 	gbs_set_call_hook(g, upd_hook, u);
 	gbs_set_io_callback(g, upd_io, u);
 	gbs_set_analysis(g, 1);
-	gbs_init(g, 0); gbs_boot_regs(g);
+	gbs_init(g, 0); gbs_boot_regs(g); gbs_set_joy_off(g, u->joy_off);
 	for (u->frame = 0; u->frame < u->to; u->frame++) if (!gbs_step(g, FRAME_MS)) break;
 	gbs_close(g);
 	return 1;
@@ -291,7 +291,7 @@ static int upd_run(const uint8_t *rom, size_t romsize, const char *tmpdir, upd_c
 static void find_update(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *e) {
 	const int span = 120;
 	upd_ctx u; memset(&u, 0, sizeof u);
-	u.from = e->start_frame + 10; u.to = u.from + span;
+	u.from = e->start_frame + 10; u.to = u.from + span; u.joy_off = e->joy_off;
 	u.count = calloc(65536, sizeof(uint16_t));
 	int *order = malloc(65536 * sizeof(int)); for (int t = 0; t < 65536; t++) order[t] = -1;
 	u.order = order;
@@ -312,7 +312,7 @@ static void find_update(const uint8_t *rom, size_t romsize, const char *tmpdir, 
 			}
 	for (int i = 0; i < nc; i++) {
 		memset(&u, 0, sizeof u);
-		u.from = e->start_frame + 10; u.to = u.from + span; u.count = calloc(65536, sizeof(uint16_t)); u.skip = cand[i];
+		u.from = e->start_frame + 10; u.to = u.from + span; u.joy_off = e->joy_off; u.count = calloc(65536, sizeof(uint16_t)); u.skip = cand[i];
 		upd_run(rom, romsize, tmpdir, &u);
 		free(u.count);
 		/* plus (presque) aucune écriture son : elle fait partie de la chaîne qui mène au moteur */
@@ -332,7 +332,7 @@ static void find_update(const uint8_t *rom, size_t romsize, const char *tmpdir, 
 	free(order); free(cnt);
 }
 
-int mus_discover(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv) {
+static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv, int joy) {
 	struct gbs *g = open_game(rom, romsize, tmpdir);
 	if (!g) return 0;
 	disc_ctx c; memset(&c, 0, sizeof c);
@@ -344,10 +344,19 @@ int mus_discover(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_eng
 	gbs_set_io_callback(g, disc_io, &c);
 	gbs_set_analysis(g, 1);
 	gbs_init(g, 0); gbs_boot_regs(g);
+	/* 2e passe : START appuyé de temps en temps (jeux sans musique avant la partie), jusqu'à ce que de la
+	 * musique dure ; on note l'image où on arrête d'appuyer (le lecteur refera exactement la même chose) */
+	uint32_t joy_off = 0; int loud_run = 0;
+	if (joy) gbs_set_joy_off(g, 0xFFFFFFFFu);
 	for (c.frame = 0; c.frame < MAX_FRAMES; c.frame++) {
 		if (!gbs_step(g, FRAME_MS)) break;
 		c.loud[c.frame] = (double)gbs_activity(g) * ACT_SCALE;
+		if (joy && !joy_off) {
+			loud_run = c.loud[c.frame] > LOUD ? loud_run + 1 : 0;
+			if (loud_run >= 3) { joy_off = gbs_vbl_count(g) + 1; gbs_set_joy_off(g, joy_off); }
+		}
 	}
+	if (joy && !joy_off) { gbs_close(g); free(c.count); free(c.snd); free(c.log); free(c.loud); return 0; }
 	gbs_close(g);
 
 	/* Débuts possibles de la musique : une image où le son démarre (ou repart) et reste audible au moins
@@ -392,6 +401,7 @@ int mus_discover(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_eng
 			if (progress && progress(priv, ci, nc)) { found = -1; break; }   /* annulé */
 			callrec *r = &c.log[cand[ci]];
 			mus_engine e = { r->target, r->occ, 0, 0, r->frame, 0, 0 };
+			e.joy_off = joy_off;
 			double base[8], alt[8]; uint32_t hb, ha;
 			hj_session *ses = hj_session_open(rom, romsize, tmpdir, &e);
 			if (!ses) continue;
@@ -427,6 +437,12 @@ int mus_discover(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_eng
 	}
 	free(c.count); free(c.snd); free(c.log); free(c.loud);
 	return found;
+}
+
+int mus_discover(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv) {
+	int r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 0);
+	if (r == 0) r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 1);
+	return r;
 }
 
 int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, const mus_engine *e,
@@ -474,6 +490,15 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 /* ---------------------------------------------------------------- Game Freak 1re génération */
 int mus_gamefreak1_songs(const uint8_t *rom, size_t romsize, const int *banks, int nbanks, int *values, int max) {
 	int n = 0;
+	/* banques inconnues (jeu absent de la base : version modifiée, colorisée…) : toutes les banques qui
+	 * commencent par FF FF FF (début de table des sons) */
+	int autob[64]; 
+	if (nbanks <= 0) {
+		nbanks = 0;
+		for (int b = 1; (size_t)(b + 1) * 0x4000 <= romsize && nbanks < 64; b++)
+			if (rom[b * 0x4000] == 0xFF && rom[b * 0x4000 + 1] == 0xFF && rom[b * 0x4000 + 2] == 0xFF) autob[nbanks++] = b;
+		banks = autob;
+	}
 	for (int b = 0; b < nbanks; b++) {
 		size_t base = (size_t)banks[b] * 0x4000;
 		if (base + 0x4000 > romsize) continue;
@@ -518,11 +543,17 @@ int mus_list_values(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 	hj_session *ses = hj_session_open(rom, romsize, tmpdir, e);
 	if (!ses) return 0;
 	int n = 0;
+	static uint8_t fps[256][128];
 	for (int k = 0; k < nvalues && n < max; k++) {
 		if (progress && progress(priv, k, nvalues)) { hj_session_close(ses); return -1; }
 		double rms[64]; uint32_t h;
 		if (!hj_session_measure(ses, values[k], classify_seconds, rms, &h)) continue;
 		if (sounding(rms, 6) == 0) continue;
+		/* même morceau qu'un autre (ex. banque de sons recopiée dans une version modifiée) : on ne le garde qu'une fois */
+		int dup = 0;
+		for (int j = 0; j < n && !dup; j++) if (fp_count(last_fp) >= 3 && fp_jacc(fps[j], last_fp) > 0.95) dup = 1;
+		if (dup) continue;
+		if (n < 256) memcpy(fps[n], last_fp, 128);
 		int last = 0; for (int s = 0; s < classify_seconds; s++) if (rms[s] > LOUD) last = s + 1;
 		out[n].value = values[k]; out[n].seconds = last;
 		out[n].jingle = last <= 12 && last < classify_seconds - 1;
@@ -557,7 +588,7 @@ mus_player *mus_player_open(const uint8_t *rom, size_t romsize, const char *tmpd
 	memset(&p->c, 0, sizeof p->c); p->c.e = &p->e; p->c.value = value; p->c.g = p->g;
 	setup_output(p->g, &p->ob, p->tmp, sizeof p->tmp, rate, pl_sound, p);
 	gbs_set_call_hook(p->g, hj_hook, &p->c);
-	gbs_init(p->g, 0); gbs_boot_regs(p->g);
+	gbs_init(p->g, 0); gbs_boot_regs(p->g); gbs_set_joy_off(p->g, e->joy_off);
 	/* avance rapide jusqu'au démarrage du morceau (le son d'avant est jeté) */
 	for (int f = 0; f < e->start_frame + 240 && !p->c.fired; f++) { p->c.frame = f; gbs_step(p->g, FRAME_MS); }
 	if (!p->c.fired) { mus_player_close(p); return NULL; }

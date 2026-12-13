@@ -14,6 +14,8 @@ typedef struct {
 	int start_frame;   /* image où le jeu lance ce morceau */
 	uint16_t update;   /* routine de mise à jour du son appelée à chaque image (0 = inconnue) */
 	int irq;           /* 0 = appelée au vblank, 2 = au timer */
+	uint32_t joy_off;  /* 0 = aucune touche ; sinon START appuyé de temps en temps jusqu'à cette image (jeu sans musique
+	                      avant la partie, ex. Super Mario Land) */
 	uint16_t bank_var; /* adresse RAM de la banque de sons (moteurs à plusieurs banques, ex. Pokémon 1re génération) ;
 	                      0 = aucune. Avec bank_var, un numéro > 255 vaut (banque << 8) | numéro */
 } mus_engine;

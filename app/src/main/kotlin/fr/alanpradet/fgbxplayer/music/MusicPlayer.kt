@@ -44,7 +44,7 @@ object MusicPlayer {
     val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     private var romBytes: ByteArray? = null
-    private var engine: IntArray = IntArray(8)
+    private var engine: IntArray = IntArray(9)
     private var thread: Thread? = null
     @Volatile private var generation = 0
     @Volatile private var paused = false

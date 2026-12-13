@@ -240,3 +240,16 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - 22 h 35 : Pokémon Bleu validé par Alan sur l'appareil. Bande-son : quand la liste est prête (fin de la recherche ou
   ouverture), la sélection va sur la **1re piste** au lieu de retomber sur l'onglet Musique en bas.
   Git : travail sur la branche `music`, envoyée automatiquement sur GitHub par Claude après chaque commit.
+- 13/12 6 h 30 : **Pokémon Rouge (version colorisée/modifiée) : plus de 100 morceaux** → le moteur Game Freak est
+  maintenant reconnu aussi pour les jeux absents de la base GB2MID (banques de sons cherchées dans la ROM : celles qui
+  commencent par FF FF FF ; au moins 10 musiques sinon on revient à la recherche automatique). Morceaux identiques
+  (banque recopiée par la version modifiée) gardés une seule fois : Rouge modifié 49 morceaux, Jaune 49, Bleu 45.
+  Titres : Rouge/Bleu et **Jaune** (pret/pokeyellow), appliqués si toutes les musiques du jeu sont trouvées.
+  **Super Mario Land 2 et Super Mario Land DX (moteur « non reconnu »)** : 3 défauts de l'émulation corrigés —
+  (1) une écriture en 0xFF7F écrasait IE (rangé à la même case) ; (2) vblank / STAT déclenchés écran éteint
+  (Mario Land DX copie le code de son interruption en RAM de cartouche pendant ce temps, il plantait) ;
+  (3) pas de touche : ces jeux n'ont pas de musique avant le début de la partie → 2e essai de recherche en appuyant
+  brièvement sur START toutes les 1,5 s, arrêté dès que la musique commence ; l'image d'arrêt est gardée (moteur à
+  9 entiers) et rejouée à l'identique à la lecture. Durées : un canal d'onde « plate » ne compte plus comme du son
+  (jingles reconnus). Résultats PC : Mario Land 2 → 39 morceaux en 4,5 s ; Mario Land DX → 27 morceaux en 9 s ;
+  Wario Land II, Pokémon Or et Bleu inchangés. ALGO 6 (nouvelle recherche automatique).

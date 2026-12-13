@@ -131,6 +131,9 @@ struct gbhw {
 	uint8_t vram[2][0x2000];
 	uint8_t oam[0xa0];
 	uint8_t svbk, vbk, key1;
+	uint8_t lcd_seen;
+	uint32_t vbl_count;  /* [GB Flash Player] nombre d'images depuis le démarrage */
+	uint32_t joy_off;    /* [GB Flash Player] 0 = aucune touche ; sinon START appuyé brièvement toutes les 1,5 s jusqu'à cette image */   /* [GB Flash Player] le jeu a écrit LCDC : écran éteint = pas d'interruption vblank / STAT */
 	/* [GB Flash Player] mode analyse : le son n'est pas fabriqué (seuls les compteurs des canaux avancent) */
 	int analysis;
 	struct get_entry boot_shadow_get;

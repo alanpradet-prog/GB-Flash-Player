@@ -33,11 +33,12 @@ static uint8_t *copy_rom(JNIEnv *env, jbyteArray rom, size_t *size) {
 }
 
 static void engine_from(JNIEnv *env, jintArray a, mus_engine *e) {
-	jint v[8] = {0};
+	jint v[9] = {0};
 	jsize len = (*env)->GetArrayLength(env, a);
-	(*env)->GetIntArrayRegion(env, a, 0, len < 8 ? len : 8, v);
+	(*env)->GetIntArrayRegion(env, a, 0, len < 9 ? len : 9, v);
 	e->target = (uint16_t)v[0]; e->occurrence = v[1]; e->reg = v[2]; e->orig_value = v[3];
 	e->start_frame = v[4]; e->update = (uint16_t)v[5]; e->irq = v[6]; e->bank_var = (uint16_t)v[7];
+	e->joy_off = (uint32_t)v[8];
 }
 
 /* engineOut : 7 entiers (appel, n°, registre, valeur titre, image, mise à jour, irq). 1 = trouvé, 0 = non, -1 = annulé. */
@@ -51,9 +52,9 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_discover(JNIEnv *env, jclass clazz
 	int res = mus_discover(r, n, NULL, &e, jni_progress, &p);
 	free(r);
 	if (res == 1) {
-		jint v[8] = { e.target, e.occurrence, e.reg, e.orig_value, e.start_frame, e.update, e.irq, e.bank_var };
+		jint v[9] = { e.target, e.occurrence, e.reg, e.orig_value, e.start_frame, e.update, e.irq, e.bank_var, (jint)e.joy_off };
 		jsize len = (*env)->GetArrayLength(env, engineOut);
-		(*env)->SetIntArrayRegion(env, engineOut, 0, len < 8 ? len : 8, v);
+		(*env)->SetIntArrayRegion(env, engineOut, 0, len < 9 ? len : 9, v);
 	}
 	return res;
 }
@@ -124,15 +125,16 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_gameFreak1Songs(JNIEnv *env, jclas
 	mus_engine e; engine_from(env, engine, &e);
 	jsize nb = (*env)->GetArrayLength(env, banks);
 	int bk[16] = {0}; if (nb > 16) nb = 16;
-	jint tmp[16]; (*env)->GetIntArrayRegion(env, banks, 0, nb, tmp);
+	jint tmp[16]; if (nb > 0) (*env)->GetIntArrayRegion(env, banks, 0, nb, tmp);
 	for (int i = 0; i < nb; i++) bk[i] = tmp[i];
 	uint16_t bv = mus_find_bank_var(r, n, e.target);
 	int out[256]; int k = 0;
 	if (bv) k = mus_gamefreak1_songs(r, n, bk, nb, out, 256);
 	free(r);
 	if (k > 0) {
-		jint ev[8] = { e.target, e.occurrence, e.reg, e.orig_value, e.start_frame, 0, 0, bv };
-		(*env)->SetIntArrayRegion(env, engine, 0, 8, ev);
+		jint ev[9] = { e.target, e.occurrence, e.reg, e.orig_value, e.start_frame, 0, 0, bv, (jint)e.joy_off };
+		jsize elen = (*env)->GetArrayLength(env, engine);
+		(*env)->SetIntArrayRegion(env, engine, 0, elen < 9 ? elen : 9, ev);
 		jsize cap = (*env)->GetArrayLength(env, values); if (k > cap) k = cap;
 		(*env)->SetIntArrayRegion(env, values, 0, k, (jint *)out);
 	}
