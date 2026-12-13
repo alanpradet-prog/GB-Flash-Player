@@ -1913,6 +1913,12 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                     if (!landscape) {
                         Spacer(Modifier.weight(1f))
                         val ds = RoundedCornerShape(10.dp)
+                        // Aléatoire (demandé le 13/12) : même carré que le Diagnostic, juste à côté
+                        Box(
+                            Modifier.size(34.dp).tvFocusGlow(ds).clip(ds).background(glassColor()).border(glassBorder(), ds)
+                                .clickable { playFrom(shown, 0, shuffle = true) },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(IconShuffle, contentDescription = tr(R.string.shuffle), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
                         Box(
                             Modifier.size(34.dp).tvFocusGlow(ds).clip(ds).background(glassColor()).border(glassBorder(), ds).clickable { showDiag = true },
                             contentAlignment = Alignment.Center

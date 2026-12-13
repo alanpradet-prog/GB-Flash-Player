@@ -524,4 +524,5 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   pilules « Musiques · N » et « Jingles · N », morceaux en cartes « verre » (2 colonnes télé et paysage), fondu.
   Retirés car absents des maquettes : « Tout lire », l'onglet « Tout », la ligne « Jouée depuis ta copie… »
   (chaînes supprimées). La variante « carte gardée » n'est pas codée.
+- 13/12 12 h 20 : page d'un jeu (Jukebox), téléphone portrait : bouton **Aléatoire** (carré 34) à côté du Diagnostic.
 
