@@ -4043,8 +4043,10 @@ private fun RomFoldersSection(vm: AppViewModel) {
         if (!dir.isDirectory || !dir.canRead()) { message = tr(R.string.romdir_unreadable, dir.absolutePath); return }
         prefs.setRomDir(ext, dir.absolutePath)
         vm.refreshLibrary()
-        val n = (dir.listFiles() ?: emptyArray()).count { it.isFile && it.extension.equals(ext, true) }
-        message = tr(R.string.romdir_set, n, ext.uppercase())
+        // Dossier GB ou GBC : on compte les .gb ET les .gbc (même console) ; dossier GBA : les .gba
+        val readExts = fr.alanpradet.fgbxplayer.data.Library.readExtsFor(ext)
+        val n = (dir.listFiles() ?: emptyArray()).count { it.isFile && it.extension.lowercase() in readExts }
+        message = tr(R.string.romdir_set, n, readExts.joinToString(" / ") { it.uppercase() })
         version++
     }
     val pickTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->

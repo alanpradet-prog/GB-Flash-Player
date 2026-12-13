@@ -414,7 +414,7 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="jukebox_search">Search for a soundtrack</string>
     <string name="tab_jukebox">Jukebox</string>
     <string name="settings_romdirs">ROM folders</string>
-    <string name="settings_romdirs_text">Read the ROMs from another folder, for example the RetroArch ones. Nothing is moved: the app just reads that folder (Reset goes back to the app folder). Saves always stay in the app.</string>
+    <string name="settings_romdirs_text">Read the ROMs from another folder, for example the RetroArch ones. Nothing is moved: the app just reads that folder (Reset goes back to the app folder). Game Boy and Game Boy Color are the same console: the GB folder also reads .gbc files and the GBC folder .gb files. The GBA folder only reads .gba files. A dumped cartridge goes to the folder of its format (.gb or .gbc). Saves always stay in the app.</string>
     <string name="romdir_default">App folder (default)</string>
     <string name="romdir_missing">Folder not found or not readable: %1$s (the app folder is used meanwhile)</string>
     <string name="romdir_change">Change</string>

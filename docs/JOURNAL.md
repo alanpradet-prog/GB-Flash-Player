@@ -564,3 +564,9 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   tout, donc Dot + Pixel Transparency choisi en GB passait aussi en GBA). Prefs.shaderModeGba (« shader_mode_gba »,
   repris de shader_mode tant qu'il n'existe pas : rien ne change pour les joueurs actuels) et integerScaleGba.
   Le SGB suit le réglage Game Boy. La palette était déjà réservée à la Game Boy.
+- 13/12 (Smalink, branche lecture-gb-gbc, suite de change-location) : lecture plus souple des dossiers de ROM.
+  `Library.readExtsFor(ext)` : gb / gbc → {gb, gbc}, gba → {gba}. `romFiles()` garde un fichier s'il est dans le
+  dossier d'une console de sa famille (avant : seulement celui de sa propre extension, donc un .gbc rangé dans le
+  dossier GB était ignoré) ; doublons retirés si GB et GBC pointent sur le même dossier. `findRomInLibrary` compare
+  aussi par famille. Écriture inchangée (`romWriteDirFor` / `romTarget` par extension exacte). Message du choix de
+  dossier : compte des .gb + .gbc (« GB / GBC »). Texte de Paramètres → Dossiers des ROM complété (FR / EN).
