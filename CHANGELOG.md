@@ -1,6 +1,7 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Jukebox** : nouvel onglet Musique (pochettes avec vinyle, accent menthe) et bandeau **Reprendre** pour relancer le dernier morceau là où il s'était arrêté.
 - **Musique DuckTales 2** : les 21 morceaux, avec leurs titres (moteur Make Software lu directement dans le jeu).
 - **Thème GBrewFR** dans Paramètres → Thème. Boutons mauves sur fond bleu nuit et piste en cours en vert menthe.
 - GBrewFR utilise un fond bleu nuit uni par défaut. Son fond d'écran se règle séparément de celui des autres thèmes.

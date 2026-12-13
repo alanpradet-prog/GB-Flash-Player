@@ -30,6 +30,10 @@ data class PlayerState(
     val durationSec: Int get() = current?.let { MusicPlayer.lengthOf(it) } ?: 0
 }
 
+/** Dernier morceau écouté (bandeau « Reprendre » du Jukebox). */
+data class Resume(val romPath: String, val gameTitle: String, val number: Int, val name: String, val value: Int,
+                  val params: String, val positionSec: Int, val durationSec: Int)
+
 /**
  * [GB Flash Player] Lecteur des musiques des jeux : le moteur C rend le son en continu (44,1 kHz stéréo) dans un
  * AudioTrack. Une musique qui boucle est jouée [LOOP_LENGTH_SEC] secondes (avec un fondu) avant la suivante ;
@@ -46,6 +50,35 @@ object MusicPlayer {
     val muted = MutableStateFlow(0)
     /** Diagnostic : moteur et état de la lecture en cours (mis à jour chaque seconde). */
     val status = MutableStateFlow("")
+
+    /** Dernier morceau écouté, gardé sur l'appareil (null = rien encore). */
+    val resume = MutableStateFlow<Resume?>(null)
+    /** Reprise demandée depuis le Jukebox : la page du jeu lance ce morceau à cette position dès qu'elle est prête. */
+    @Volatile var pendingResume: Resume? = null
+    @Volatile private var startAt = 0
+
+    /** Lit le dernier morceau écouté (une fois). */
+    fun loadResume(ctx: Context) {
+        if (resume.value != null) return
+        val p = ctx.getSharedPreferences("musique_reprendre", Context.MODE_PRIVATE)
+        val path = p.getString("rom", null) ?: return
+        resume.value = Resume(path, p.getString("jeu", "") ?: "", p.getInt("numero", 1), p.getString("titre", "") ?: "",
+            p.getInt("valeur", 0), p.getString("params", "") ?: "", p.getInt("position", 0), p.getInt("duree", 0))
+    }
+
+    private fun saveResume() {
+        val ctx = appCtx ?: return
+        val st = _state.value
+        val t = st.current ?: return
+        val rom = st.rom ?: return
+        val r = Resume(rom.absolutePath, st.gameTitle, t.number, t.name, t.value, t.params,
+            st.positionSec.coerceAtMost(maxOf(0, st.durationSec - 1)), st.durationSec)
+        resume.value = r
+        ctx.getSharedPreferences("musique_reprendre", Context.MODE_PRIVATE).edit()
+            .putString("rom", r.romPath).putString("jeu", r.gameTitle).putInt("numero", r.number).putString("titre", r.name)
+            .putInt("valeur", r.value).putString("params", r.params).putInt("position", r.positionSec).putInt("duree", r.durationSec)
+            .apply()
+    }
 
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
@@ -64,7 +97,7 @@ object MusicPlayer {
 
     /** Lance la lecture de [queue] à partir de [start] (mélangée si [shuffle]). */
     fun play(ctx: Context, gameKey: String, gameTitle: String, rom: File, music: GameMusic,
-             queue: List<MusicTrack>, start: Int, shuffle: Boolean = false) {
+             queue: List<MusicTrack>, start: Int, shuffle: Boolean = false, startSec: Int = 0) {
         if (queue.isEmpty()) return
         appCtx = ctx.applicationContext
         val st = _state.value
@@ -77,7 +110,8 @@ object MusicPlayer {
         val q = if (shuffle) listOf(first) + (queue - first).shuffled() else queue
         val idx = if (shuffle) 0 else start.coerceIn(0, queue.size - 1)
         _state.value = st.copy(gameKey = gameKey, gameTitle = gameTitle, rom = rom, queue = q, index = idx,
-            playing = true, positionSec = 0, shuffle = shuffle)
+            playing = true, positionSec = startSec.coerceAtLeast(0), shuffle = shuffle)
+        startAt = startSec.coerceAtLeast(0)
         startTrack()
     }
 
@@ -93,6 +127,7 @@ object MusicPlayer {
 
     fun pause() {
         if (thread == null || paused) return
+        saveResume()
         paused = true
         _state.value = _state.value.copy(playing = false)
     }
@@ -135,6 +170,7 @@ object MusicPlayer {
 
     /** Arrête la lecture (ex. au lancement de l'émulateur). */
     fun stop(keepQueue: Boolean = true) {
+        saveResume()
         generation++
         paused = false
         synchronized(lock) { lock.notifyAll() }
@@ -148,13 +184,15 @@ object MusicPlayer {
         val st = _state.value
         val track = st.current ?: return
         val bytes = romBytes ?: return
+        saveResume()
         val eng = engine.copyOf()
         val rt = route
+        val skipSec = startAt; startAt = 0
         val gen = ++generation
         paused = false
         synchronized(lock) { lock.notifyAll() }
         requestFocus()
-        val t = Thread({ playLoop(gen, bytes, eng, rt, track) }, "gbfp-musique")
+        val t = Thread({ playLoop(gen, bytes, eng, rt, track, skipSec) }, "gbfp-musique")
         t.priority = Thread.MAX_PRIORITY
         thread = t
         t.start()
@@ -162,7 +200,7 @@ object MusicPlayer {
 
     // Synchronisé : Maxmod (moteur de Smalink) n'a qu'une instance ; la piste précédente se ferme avant l'ouverture.
     @Synchronized
-    private fun playLoop(gen: Int, rom: ByteArray, eng: IntArray, rt: String, track: MusicTrack) {
+    private fun playLoop(gen: Int, rom: ByteArray, eng: IntArray, rt: String, track: MusicTrack, skipSec: Int = 0) {
         if (gen != generation) return
         // moteur de Smalink (route) ; sinon jeu GBA (MP2K, GbaNative : engine[0] = -1) ; sinon gbsplay
         val direct = if (rt.isEmpty()) null else try { Specialized.open(appCtx!!, rom, rt, track) } catch (_: Exception) { null }
@@ -223,6 +261,13 @@ object MusicPlayer {
         val buf = ShortArray(CHUNK * 2)
         var started = false   // la lecture ne démarre qu'une fois la réserve remplie
         var frames = 0L
+        // reprise (Jukebox) : le morceau est calculé sans être joué jusqu'à la position gardée
+        if (skipSec > 0) {
+            val target = skipSec.toLong() * RATE
+            try {
+                while (frames < target && gen == generation) { val n = render(buf); if (n <= 0) break; frames += n }
+            } catch (_: Exception) {}
+        }
         var silent = 0L
         var heard = false
         var ended = false

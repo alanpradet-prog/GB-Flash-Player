@@ -400,4 +400,10 @@
     <string name="diag_ch2">Square 2</string>
     <string name="diag_ch3">Wave</string>
     <string name="diag_ch4">Noise</string>
+    <string name="jukebox_title">Jukebox</string>
+    <string name="jukebox_count">%1$d soundtracks · %2$d tracks</string>
+    <string name="jukebox_resume">Resume</string>
+    <string name="jukebox_resume_play">Resume playback</string>
+    <string name="jukebox_all">All soundtracks</string>
+    <string name="jukebox_search">Search for a soundtrack</string>
 </resources>

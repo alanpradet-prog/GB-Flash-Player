@@ -360,4 +360,13 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   (`gbs_driver_mode`, `mus_make_songs`, JNI `makeSongs`, irq = 5). Résultat : 21 morceaux, jingles détectés
   (12, 13, 14, 17, 18, 20, 21), dans l'ordre de Zophar → titres appliqués. Notre moteur repasse donc avant la
   recherche SameBoy pour Make_Software (SMALINK_FIRST vide). ALGO 9 (nouvelle recherche des bandes-son).
+- 13/12 11 h 40 : **onglet Musique → « Jukebox »** (maquette Musique V2 validée, téléphone et télé). Accent menthe
+  #5EE6C8 et lueur menthe sur le fond ; en-tête « MUSIQUE » pixel + égaliseur, titre « Jukebox », « N bandes-son ·
+  M morceaux » (bandes-son trouvées sur l'appareil) ; bandeau **Reprendre** (dernier morceau écouté, position,
+  barre, bouton lecture : ouvre la bande-son et reprend le morceau là où il était — le morceau est calculé sans
+  être joué jusqu'à la position) ; filtres en pilules menthe ; loupe (téléphone : ouvre le champ) / « Rechercher une
+  bande-son » (télé) ; « Toutes les bandes-son » en **pochettes avec vinyle** (télé 6 par ligne, téléphone 2
+  colonnes) et « N ♪ » en menthe ; focus télé : contour blanc + lueur menthe ; onglet Musique en menthe dans la barre.
+  La jaquette réelle du jeu remplace le dégradé de la maquette (le dégradé n'est que l'image d'attente). Liste et
+  bande gardées (bouton d'affichage). Maquette : titre « Jukebox ». Textes fr/en.
 

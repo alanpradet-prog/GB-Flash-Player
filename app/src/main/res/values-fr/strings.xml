@@ -399,4 +399,10 @@
     <string name="diag_ch2">Carré 2</string>
     <string name="diag_ch3">Onde</string>
     <string name="diag_ch4">Bruit</string>
+    <string name="jukebox_title">Jukebox</string>
+    <string name="jukebox_count">%1$d bandes-son · %2$d morceaux</string>
+    <string name="jukebox_resume">Reprendre</string>
+    <string name="jukebox_resume_play">Reprendre la lecture</string>
+    <string name="jukebox_all">Toutes les bandes-son</string>
+    <string name="jukebox_search">Rechercher une bande-son</string>
 </resources>
