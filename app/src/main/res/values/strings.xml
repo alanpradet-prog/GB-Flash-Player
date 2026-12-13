@@ -236,6 +236,8 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="music_engine_unknown">Its sound engine was not recognized. This happens with some games: the search will be improved.</string>
     <string name="music_no_jingle">No jingle.</string>
     <string name="music_no_track">No track.</string>
+    <string name="music_notif_channel">Music playback</string>
+    <string name="music_notif_close">Close</string>
     <string name="music_none_auto">No music found automatically for this game.</string>
     <string name="music_none_found">No music found</string>
     <string name="music_scan_explain">The app runs the game to find its songs. This is done only once per game (one to a few minutes depending on the game and the device).</string>
@@ -285,6 +287,7 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="player_play">Play</string>
     <string name="player_previous">Previous</string>
     <string name="player_repeat">Repeat</string>
+    <string name="player_output">Audio output</string>
     <string name="player_volume">Volume</string>
 
     <string name="preparing">Preparing…</string>
@@ -395,6 +398,8 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="which_game_title">Which game does this save belong to?</string>
     <string name="theme_gbrewfr">GBrewFR</string>
     <string name="wallpaper_gbrewfr">GBrewFR solid</string>
+    <string name="diag_engine_section">Music engine</string>
+    <string name="diag_engine_button">Choose the engine and reset…</string>
     <string name="engine_choice_title">Engine for the new search</string>
     <string name="engine_auto">Automatic (recommended)</string>
     <string name="engine_specialized">Specialised engines (SameBoy, Game Music Emu, hUGEDriver, Maxmod)</string>

@@ -3,6 +3,76 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 13/12/2026 — Android Auto (Claude, branche `android-auto`)
+- Branche partie de `music-background`, qui contient `MusicService`.
+- `MusicService` devient un `MediaBrowserService` (classe d'Android, sans nouvelle bibliothèque).
+  - `onGetRoot` : racine pour l'appli, Android Auto, l'interface système et l'assistant ; racine vide pour les autres.
+    Les jeux s'affichent en grille, les morceaux en liste.
+  - Racine → un seul onglet « Jukebox » → grille des jeux → morceaux. Android Auto affiche les enfants de la racine
+    en onglets (4 au plus) : avec les jeux directement sous la racine, ceux au-delà de 4 étaient invisibles.
+  - `onLoadChildren` : les jeux de `Library.list()` dont la bande-son est déjà en cache (`MusicLibrary.load`, `found`),
+    puis leurs musiques (sans les jingles, sauf si le jeu n'a que ça). Lecture sur un fil à part, `result.detach()`.
+  - Lecture : `onPlayFromMediaId`, `onPlayFromSearch` (nom du jeu, sinon reprise), `onPlay` sans morceau chargé
+    (reprise du dernier morceau, `MusicPlayer.resume`).
+  - Le service peut être seulement lié par la voiture, sans avoir été démarré.
+    - `running` ne passe plus à vrai dans `onCreate`.
+    - `update` n'arrête le service que si un morceau était chargé avant (`hadTrack`).
+- Manifeste :
+  - service exporté avec l'intent-filter `android.media.browse.MediaBrowserService` ;
+  - `com.google.android.gms.car.application` → `res/xml/automotive_app_desc.xml` (`media`) ;
+  - petite icône des notifications dans la voiture.
+- Limites :
+  - pas de recherche de bande-son depuis la voiture (une à plusieurs minutes par jeu) ;
+  - hors Play Store, Android Auto n'affiche l'appli qu'avec les « Sources inconnues » de son mode développeur.
+- À tester : Desktop Head Unit (DHU) ou voiture ; démarrage de la lecture depuis la voiture, appli fermée.
+
+## 13/12/2026 — Musique en arrière-plan (Claude, branche `music-background`)
+- Branche partie de `music` (upstream, commit « Jukebox : onglet renommé… »).
+- `music/MusicService.kt` : service au premier plan de type `mediaPlayback` qui suit `MusicPlayer.state`.
+  - Notification MediaStyle : précédent, lecture/pause, suivant, fermer.
+  - `MediaSession` pour l'écran verrouillé, le casque et la télécommande.
+  - Pause sur `AUDIO_BECOMING_NOISY` (casque débranché).
+  - En pause, le service quitte le premier plan. La notification reste et se balaie pour fermer.
+  - Sans morceau (sortie de l'onglet Jukebox), le service s'arrête.
+- Petite icône de la notification : le logo Game Boy en silhouette (`ic_notif_music.xml`).
+- Jaquette dans la notification (`setLargeIcon`) et la MediaSession (`ALBUM_ART`). Ordre de recherche :
+  1. image personnalisée (`CustomMeta`) ;
+  2. cache Libretro ;
+  3. téléchargement (`BoxArt.getOrFetch`).
+  L'image est réduite à 512 px au plus.
+- `MusicPlayer` démarre le service quand un morceau commence ou reprend (`MusicService.ensure`).
+- `MainActivity.onStop` ne met plus la musique en pause. Le lancement d'un jeu ferme la notification.
+- Manifeste : permissions `FOREGROUND_SERVICE` et `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. Pas de demande de permission
+  de notification : sur Android 13+, les notifications liées à une MediaSession en sont dispensées.
+- Variante `beta` (`app/build.gradle.kts`) : identifiant `fr.alanpradet.fgbxplayer.beta`, nom « GB Flash Player (test) ».
+  Installable à côté de la version officielle, alors qu'un APK release signé avec une autre clé était refusé.
+  La CI la compile aussi et se lance désormais sur les branches `music*`.
+- Bouton « Sortie audio » (`music/AudioOutput.kt`) dans le mini lecteur et l'en-tête du Jukebox. Il ouvre la fenêtre
+  système de choix de sortie :
+  - Android 14+ : `MediaRouter2.showSystemOutputSwitcher()` ;
+  - Android 12–13 : diffusion `LAUNCH_MEDIA_OUTPUT_DIALOG` vers systemui ;
+  - Android 11 : panneau des Paramètres ;
+  - plus ancien : réglages Bluetooth.
+  Ce n'est pas un vrai Google Cast intégré : les appareils Cast n'apparaissent que si Android les propose lui-même.
+  Masqué sur Android TV.
+- La fenêtre « Réinitialiser la bande-son » (choix du moteur) ne s'ouvre plus par appui long, ni sur les pochettes du
+  Jukebox ni sur la jaquette de la page du jeu. Elle s'ouvre depuis le Diagnostic (`onReset`). Les boutons
+  Copier, Partager et Exporter sont dans un `FlowRow` : en `Row`, « Exporter » était écrasé en hauteur sur un téléphone
+  de 412 dp.
+- Le texte du Diagnostic est construit en deux versions par `report(en)`. La version affichée suit la langue de
+  l'interface. La version copiée, partagée et exportée est toujours en français, pour les rapports à Alan.
+  `MusicPlayer.status` reste écrit en français. Il n'est traduit qu'à l'affichage, par remplacement de quelques mots.
+- `MusicScreen` ne coupe plus la musique quand on quitte l'onglet (suppression du `DisposableEffect` → `stop`), à la
+  demande de Smalink. Seuls le lancement d'un jeu ou « Fermer » dans la notification l'arrêtent.
+- `MiniPlayer` aussi dans le `bottomBar` du Scaffold, au-dessus des onglets, mais seulement dans l'onglet Jukebox
+  (demande de Smalink : ailleurs, la notification suffit). Il est masqué
+  quand la page du jeu en cours est ouverte, puisqu'elle a déjà le sien. Nouveau paramètre `onOpen` : la jaquette et le
+  titre ouvrent la bande-son. Cela a du sens maintenant que la lecture continue en arrière-plan.
+- Onglet Jukebox : un point menthe de 6 dp « respire » (opacité 0,35 ↔ 1 en 1,2 s) quand une musique joue sur un autre
+  onglet (`TabIcon(…, musicPlaying)`). Il indique où retrouver les commandes, surtout à la télé.
+- Vérifié : compilation Kotlin du service (kotlinc). Aucune compilation Gradle locale (réseau). À tester sur appareil :
+  écran éteint, retour à l'appli par la notification, casque Bluetooth, Android TV (bouton Accueil), Android 14.
+
 ## 13/12/2026 — 0.9.6 : thème GBrewFR
 - Le thème GBrewFR reprend la palette de www.gbrew.fr et garde le logo de GB Flash Player.
 - À la demande du contributeur, remplacement de la bannière par un fond uni bleu nuit (#11111B),

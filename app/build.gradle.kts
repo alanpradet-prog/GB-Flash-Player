@@ -16,6 +16,8 @@ android {
         // arm64 (téléphones, Retroid…) + armeabi-v7a (Android TV 32 bits, ex. TCL). Les cœurs libretro doivent exister
         // dans jniLibs/<abi>/ pour CHAQUE architecture listée (voir CORES_32BITS.md).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // Nom affiché sous l'icône (la variante « beta » a le sien, voir plus bas)
+        manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
     buildTypes {
@@ -25,6 +27,16 @@ android {
             // installable directement, et les testeurs peuvent mettre à jour sans désinstaller.
             // (Pour la version publique, on passera à une vraie clé de publication.)
             signingConfig = signingConfigs.getByName("debug")
+        }
+        // [GB Flash Player] Version de test installable À CÔTÉ de la version officielle : autre identifiant
+        // (fr.alanpradet.fgbxplayer.beta), autre nom sous l'icône. Ses données (bibliothèque, saves, réglages)
+        // sont séparées de celles de la version officielle. Compilée par la CI : :app:assembleBeta.
+        create("beta") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = " (test)"
+            manifestPlaceholders["appLabel"] = "GB Flash Player (test)"
+            matchingFallbacks += listOf("release")   // modules :music et :libretrodroid : variante release
         }
     }
     compileOptions {

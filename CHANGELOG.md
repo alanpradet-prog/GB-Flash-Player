@@ -1,6 +1,34 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Android Auto** : GB Flash Player apparaît dans les applis de musique de la voiture.
+  - On y trouve les jeux dont la bande-son est déjà trouvée, avec leurs pochettes, puis leurs musiques.
+  - Les commandes au volant et la carte de musique à côté de la navigation (Waze, Maps) fonctionnent.
+  - « Lecture » sans rien de chargé reprend le dernier morceau écouté.
+  - La recherche des musiques d'un nouveau jeu se fait dans l'appli, pas dans la voiture.
+  - Tant que l'appli n'est pas sur le Play Store, Android Auto ne l'affiche qu'avec ses « Sources inconnues » activées
+    (mode développeur d'Android Auto).
+- **Musique en arrière-plan** : la lecture continue quand on quitte l'appli ou qu'on éteint l'écran. Une notification
+  permet de passer au morceau précédent ou suivant, de mettre en pause et de fermer. Les mêmes commandes sont disponibles
+  sur l'écran verrouillé et avec un casque Bluetooth. La musique se met en pause si on débranche le casque. Lancer un jeu
+  coupe la musique et retire la notification.
+  La notification et l'écran verrouillé affichent la jaquette du jeu quand elle existe.
+- **Réinitialiser la bande-son / choix du moteur** : déplacé de l'appui long sur la jaquette vers le **Diagnostic** de la
+  page du jeu (bouton « Choisir le moteur et réinitialiser… »). Sur téléphone, les boutons Copier, Partager et Exporter
+  du Diagnostic passent à la ligne : « Exporter » n'est plus écrasé.
+  Le texte du Diagnostic s'affiche en anglais pour une interface en anglais ; la copie, le partage et l'export
+  restent en français.
+- **La musique continue quand on change d'onglet** (avant : quitter le Jukebox la coupait). Seul le lancement d'un jeu
+  l'arrête. Pour l'arrêter sinon : pause, ou « Fermer » dans la notification.
+- **Barre de musique dans tout le Jukebox** (liste des jeux comprise) dès qu'un morceau est chargé. Toucher la jaquette
+  ou le titre ouvre la bande-son du jeu. Dans les autres onglets, on garde la notification.
+  Un petit point menthe clignote doucement sur l'icône du Jukebox quand une musique joue et qu'on est sur un autre
+  onglet.
+- **Bouton Sortie audio** dans la barre de musique et l'en-tête du Jukebox (téléphone et tablette, pas sur la télé).
+  Il ouvre la même fenêtre système que le bouton de la notification : choix d'une enceinte, d'un casque Bluetooth ou
+  d'un appareil Cast quand Android le propose.
+- **Version de test installable à côté de l'officielle** : APK « …-test.apk » de la CI, nommé
+  « GB Flash Player (test) ». Ses données (bibliothèque, saves, réglages) sont séparées de celles de la version officielle.
 - **Jukebox** : nouvel onglet Musique (pochettes avec vinyle, accent menthe) et bandeau **Reprendre** pour relancer le dernier morceau là où il s'était arrêté.
 - **Musique DuckTales 2** : les 21 morceaux, avec leurs titres (moteur Make Software lu directement dans le jeu).
 - **Thème GBrewFR** dans Paramètres → Thème. Boutons mauves sur fond bleu nuit et piste en cours en vert menthe.

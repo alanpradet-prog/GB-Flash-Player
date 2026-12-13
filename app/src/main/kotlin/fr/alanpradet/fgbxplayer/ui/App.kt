@@ -21,6 +21,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -48,6 +49,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -383,6 +385,15 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
             )
         },
         bottomBar = {
+          Column {
+            // Barre de musique dans tout le Jukebox (liste des jeux, page d'un autre jeu) dès qu'un morceau est chargé ;
+            // pas dans la page du jeu en cours, qui a déjà la sienne. Dans les autres onglets : la notification suffit.
+            val player by fr.alanpradet.fgbxplayer.music.MusicPlayer.state.collectAsStateWithLifecycle()
+            val playingRom = player.rom?.absolutePath
+            if (player.current != null && tab == Tab.MUSIC && musicOpen != playingRom) {
+                MiniPlayer(player, s.games.firstOrNull { it.rom.absolutePath == playingRom }, landscape, Modifier,
+                    onOpen = { musicOpen = playingRom; tab = Tab.MUSIC })
+            }
             // [GB Flash Player] Refonte V1 (0.9.4) : barre « verre » flottante à 4 onglets.
             // Téléphone portrait : icône + texte ; télé : plus fine, icône + texte côte à côte ; téléphone paysage : icônes seules.
             val barShape = RoundedCornerShape(barHeight / 4)
@@ -408,8 +419,10 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(if (landscape && !tv) 8.dp else 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val musicPlaying = fr.alanpradet.fgbxplayer.music.MusicPlayer.state.collectAsStateWithLifecycle().value.playing
                     Tab.entries.forEach { t ->
                         val selected = tab == t
+                        val dot = t == Tab.MUSIC && musicPlaying && tab != Tab.MUSIC
                         // Jukebox (maquette Musique V2) : onglet Musique en menthe
                         val accent = if (t == Tab.MUSIC) Mint else MaterialTheme.colorScheme.primary
                         val bg = if (selected) accent.copy(alpha = 0.2f) else Color.Transparent
@@ -432,22 +445,23 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                TabIcon(t, fg, barIcon)
+                                TabIcon(t, fg, barIcon, dot)
                                 Text(t.label, color = fg, fontSize = 13.sp, fontWeight = labelWeight, maxLines = 1)
                             }
-                            landscape -> Box(item, contentAlignment = Alignment.Center) { TabIcon(t, fg, barIcon) }
+                            landscape -> Box(item, contentAlignment = Alignment.Center) { TabIcon(t, fg, barIcon, dot) }
                             else -> Column(
                                 item,
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                             ) {
-                                TabIcon(t, fg, barIcon)
+                                TabIcon(t, fg, barIcon, dot)
                                 Text(t.label, color = fg, fontSize = 10.sp, fontWeight = labelWeight, maxLines = 1)
                             }
                         }
                     }
                 }
             }
+          }
         }
     ) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
@@ -465,12 +479,25 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
 
 /** Icône d'un onglet de la barre du bas (Game Boy et cartouche gardent leurs couleurs). */
 @Composable
-private fun TabIcon(t: Tab, fg: Color, size: androidx.compose.ui.unit.Dp) {
+private fun TabIcon(t: Tab, fg: Color, size: androidx.compose.ui.unit.Dp, musicPlaying: Boolean = false) {
     val m = Modifier.size(size)
     when (t) {
         Tab.PANEL -> Icon(TabHomeIcon, contentDescription = t.label, tint = fg, modifier = m)
         Tab.LIBRARY -> Icon(TabLibraryIcon, contentDescription = t.label, tint = fg, modifier = m)
-        Tab.MUSIC -> Icon(TabMusicIcon, contentDescription = t.label, tint = fg, modifier = m)
+        Tab.MUSIC -> Box {
+            Icon(TabMusicIcon, contentDescription = t.label, tint = fg, modifier = m)
+            // Musique en cours alors qu'on est sur un autre onglet : petit point menthe qui respire doucement
+            // (discret ; indique où retrouver les commandes, surtout à la télé où la notification est peu visible)
+            if (musicPlaying) {
+                val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "musique").animateFloat(
+                    initialValue = 0.35f, targetValue = 1f, label = "point",
+                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                        androidx.compose.animation.core.tween(1200), androidx.compose.animation.core.RepeatMode.Reverse)
+                )
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(6.dp)
+                    .alpha(pulse).clip(CircleShape).background(Mint))
+            }
+        }
         Tab.SETTINGS -> Icon(TabSettingsIcon, contentDescription = t.label, tint = fg, modifier = m)
     }
 }
@@ -744,6 +771,8 @@ private val IconRepeat by lazy {
     strokeIcon("Repeat", "M17 2l4 4-4 4", "M3 11V9a3 3 0 0 1 3-3h15", "M7 22l-4-4 4-4", "M21 13v2a3 3 0 0 1-3 3H3")
 }
 private val IconVolume by lazy { strokeIcon("Volume", "M4 9v6h4l5 4V5L8 9z", "M16 9a4 4 0 0 1 0 6") }
+// Sortie audio (enceinte / casque / Cast) : écran avec ondes, comme l'icône de la notification
+private val IconOutput by lazy { strokeIcon("Output", "M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6", "M3 13a6 6 0 0 1 6 6", "M3 17a2 2 0 0 1 2 2") }
 private val IconBack by lazy { strokeIcon("Back", "M15 5l-7 7 7 7") }
 private val IconDiag by lazy { strokeIcon("Diag", "M3 12h4l3-7 4 14 3-7h4") }
 
@@ -794,10 +823,8 @@ private fun MusicScreen(games: List<GameEntry>, openPath: String?, onOpenChange:
     var lastOpened by rememberSaveable { mutableStateOf<String?>(null) }
     val close = { lastOpened = openPath; onOpenChange(null) }
     androidx.activity.compose.BackHandler(enabled = open != null) { close() }
-    // Musique lancée depuis le Jukebox (bandeau Reprendre) : coupée quand on quitte l'onglet
-    // (sauf rotation de l'écran : l'activité est recréée, la musique continue)
-    val act = ctx as? android.app.Activity
-    DisposableEffect(Unit) { onDispose { if (act?.isChangingConfigurations != true) fr.alanpradet.fgbxplayer.music.MusicPlayer.stop(keepQueue = false) } }
+    // La musique continue quand on change d'onglet ou qu'on quitte l'appli (lecture en arrière-plan, notification) ;
+    // seul le lancement d'un jeu la coupe (MainActivity.startEmulator).
     val content: @Composable () -> Unit = {
         if (open != null) MusicAlbum(open, landscape, onBack = close)
         else MusicGamesPicker(musicGames, games.size - musicGames.size, landscape, mode, ::toggleMode,
@@ -917,9 +944,7 @@ private fun MusicGamesPicker(
             okF && (query.isBlank() || (names[g.name] ?: g.name).contains(query, true) || g.name.contains(query, true))
         }
     }
-    // Appui long sur la jaquette : réinitialiser la bande-son du jeu (elle sera recherchée de nouveau)
-    var resetGame by remember { mutableStateOf<GameEntry?>(null) }
-    resetGame?.let { g -> ResetSoundtrackDialog(g) { resetGame = null } }
+    // (Réinitialiser la bande-son / choix du moteur : dans le Diagnostic de la page du jeu, plus par appui long)
     // Le bouton d'affichage garde la sélection quand on change d'affichage
     val viewFocus = remember { FocusRequester() }
     var refocus by remember { mutableStateOf(false) }
@@ -946,7 +971,6 @@ private fun MusicGamesPicker(
             info = { g -> rememberMusicInfo(g) },
             focusName = games.firstOrNull { it.rom.absolutePath == focusPath }?.name,
             onFocused = onFocused,
-            onLongPress = { resetGame = it },
             onOpen = onOpen
         )
         return
@@ -999,6 +1023,21 @@ private fun MusicGamesPicker(
                 tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
         }
     }
+    // Sortie audio (enceinte, casque Bluetooth, Cast) : même fenêtre que le bouton de la notification
+    val outputBtn: @Composable () -> Unit = {
+        if (remember { fr.alanpradet.fgbxplayer.music.AudioOutput.available(ctx) }) {
+            val shape = RoundedCornerShape(6.dp)
+            Box(
+                Modifier.size(if (landscape) 34.dp else 44.dp).tvFocusGlow(shape).clip(shape)
+                    .background(glassColor()).border(glassBorder(), shape)
+                    .clickable { fr.alanpradet.fgbxplayer.music.AudioOutput.show(ctx) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(IconOutput, contentDescription = tr(R.string.player_output),
+                    tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
     val filters: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Tous", "GB", "GBC", "GBA", "Favoris").forEach { f -> MintPill(filterLabel(f), filter == f) { filter = f } }
@@ -1042,6 +1081,7 @@ private fun MusicGamesPicker(
                     filters()
                     Spacer(Modifier.weight(1f))
                     JukeboxSearchPill(query, { query = it })
+                    outputBtn()
                     viewBtn()
                 }
             } else if (landscape) {
@@ -1056,6 +1096,7 @@ private fun MusicGamesPicker(
                     filters()
                     Spacer(Modifier.weight(1f))
                     JukeboxSearchPill(query, { query = it })
+                    outputBtn()
                     viewBtn()
                 }
             } else {
@@ -1067,6 +1108,7 @@ private fun MusicGamesPicker(
                             .clickable { searching = !searching || query.isNotEmpty(); if (!searching) query = "" },
                         contentAlignment = Alignment.Center
                     ) { Icon(IconSearch, contentDescription = tr(R.string.jukebox_search), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
+                    outputBtn()
                     viewBtn()
                 }
                 // la loupe ouvre le champ de recherche (fermé, l'en-tête est celui de la maquette)
@@ -1121,8 +1163,7 @@ private fun MusicGamesPicker(
                     Row(
                         Modifier.fillMaxWidth().then(if (i == target) Modifier.focusRequester(itemFocus) else Modifier)
                             .tvFocusGlow(shape).clip(shape).background(glassColor()).border(glassBorder(), shape)
-                            .tvOkLongPress({ onOpen(g) }, { resetGame = g })
-                            .combinedClickable(onClick = { onOpen(g) }, onLongClick = { resetGame = g })
+                            .clickable { onOpen(g) }
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -1155,9 +1196,8 @@ private fun MusicGamesPicker(
                 val g = shown[i]
                 JukeboxSleeve(
                     g, rememberGameTitle(g), rememberMusicInfo(g, short = true), landscape,
-                    (if (i == target) Modifier.focusRequester(itemFocus) else Modifier)
-                        .tvOkLongPress({ onOpen(g) }, { resetGame = g }),
-                    onLongPress = { resetGame = g }
+                    (if (i == target) Modifier.focusRequester(itemFocus) else Modifier),
+                    onLongPress = {}
                 ) { onOpen(g) }
             }
         }
@@ -1375,7 +1415,7 @@ private fun JukeboxSleeve(g: GameEntry, title: String, info: String, tv: Boolean
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?, music: fr.alanpradet.fgbxplayer.music.GameMusic?,
-                                  onClose: () -> Unit) {
+                                  onReset: () -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val ML = fr.alanpradet.fgbxplayer.music.MusicLibrary
     val MP = fr.alanpradet.fgbxplayer.music.MusicPlayer
@@ -1385,37 +1425,46 @@ private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?,
     val scans by ML.scans.collectAsStateWithLifecycle()
     val gba = entry.rom.extension.equals("gba", true)
     val choice = remember(key) { if (key == null) null else ML.choiceOf(ctx, key) }
-    val text = remember(music, player.current, status, mask, scans, choice) {
+    // Deux versions du même diagnostic : affichée dans la langue de l'interface, et copiée / partagée / exportée
+    // toujours en français (pour Alan, qui lit les rapports).
+    fun report(en: Boolean): String {
+        fun l(fr: String, english: String) = if (en) english else fr
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
         val m = music
-        buildString {
-            appendLine("GB Flash Player $version — diagnostic musique")
-            appendLine("Appareil : ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
-            appendLine("Jeu : $title")
-            appendLine("Fichier : ${entry.rom.name} (${entry.rom.length()} octets)")
+        return buildString {
+            appendLine("GB Flash Player $version — " + l("diagnostic musique", "music diagnostic"))
+            appendLine(l("Appareil", "Device") + " : ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
+            appendLine(l("Jeu", "Game") + " : $title")
+            appendLine(l("Fichier", "File") + " : ${entry.rom.name} (${entry.rom.length()} " + l("octets", "bytes") + ")")
             appendLine("SHA-1 : ${key ?: "?"}")
-            appendLine("Choix du moteur : ${choice ?: "?"}")
-            key?.let { k -> scans[k]?.let { appendLine("Recherche en cours : ${it.phase} ${it.percent} %") } }
+            appendLine(l("Choix du moteur", "Engine choice") + " : ${choice ?: "?"}")
+            key?.let { k -> scans[k]?.let { appendLine(l("Recherche en cours", "Search in progress") + " : ${it.phase} ${it.percent} %") } }
             when {
-                m == null -> appendLine("Bande-son : pas encore cherchée")
-                !m.found -> appendLine("Bande-son : aucun morceau trouvé (moteur ${m.engine.joinToString(",")})")
+                m == null -> appendLine(l("Bande-son : pas encore cherchée", "Soundtrack: not searched yet"))
+                !m.found -> appendLine(l("Bande-son : aucun morceau trouvé (moteur ", "Soundtrack: no track found (engine ") + m.engine.joinToString(",") + ")")
                 else -> {
                     val eng = when {
                         m.route.isNotEmpty() -> fr.alanpradet.fgbxplayer.music.Specialized.engineName(m.route)
                         m.engine.firstOrNull() == fr.alanpradet.fgbxplayer.music.MusicLibrary.ENGINE_GBA -> "GB Flash Player · agbplay MP2K"
                         else -> "GB Flash Player · gbsplay · ${m.engine.joinToString(",")}"
                     }
-                    appendLine("Moteur : $eng")
-                    appendLine("Morceaux : ${m.tracks.size} (jingles : ${m.tracks.count { it.jingle }})")
+                    appendLine(l("Moteur", "Engine") + " : $eng")
+                    appendLine(l("Morceaux", "Tracks") + " : ${m.tracks.size} (jingles : ${m.tracks.count { it.jingle }})")
                 }
             }
             player.current?.let { t ->
-                appendLine("En lecture : ${t.number}. ${t.name} (n° ${t.value}${if (t.params.isNotEmpty()) " " + t.params else ""})")
-                appendLine("Lecteur : $status")
+                appendLine(l("En lecture", "Playing") + " : ${t.number}. ${t.name} (n° ${t.value}${if (t.params.isNotEmpty()) " " + t.params else ""})")
+                // état du lecteur (MusicPlayer.status, écrit en français) : traduit pour l'affichage seulement
+                val st = if (!en) status else status.replace("· moteur ", "· engine ").replace(" · morceau ", " · track ")
+                    .replace(" · son oui", " · sound yes").replace(" · son non", " · sound no")
+                appendLine(l("Lecteur", "Player") + " : $st")
             }
-            appendLine("Canaux coupés : " + if (mask == 0) "aucun" else (0..3).filter { (mask shr it) and 1 == 1 }.joinToString(",") { "${it + 1}" })
+            appendLine(l("Canaux coupés", "Muted channels") + " : " + if (mask == 0) l("aucun", "none") else (0..3).filter { (mask shr it) and 1 == 1 }.joinToString(",") { "${it + 1}" })
         }
     }
+    val english = fr.alanpradet.fgbxplayer.i18n.Lang.resources().configuration.locales[0].language != "fr"
+    val shownText = remember(music, player.current, status, mask, scans, choice, english) { report(english) }
+    val text = remember(music, player.current, status, mask, scans, choice) { report(false) }
     val export = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
     ) { uri -> if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } } catch (_: Exception) {} }
@@ -1424,7 +1473,7 @@ private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?,
         title = { Text(tr(R.string.diag_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Text(shownText, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Text(tr(R.string.diag_channels), fontWeight = FontWeight.SemiBold)
                 if (gba) Text(tr(R.string.diag_channels_gba), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1434,7 +1483,12 @@ private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?,
                             label = { Text(tr(label)) }, modifier = Modifier.tvFocusGlow(8.dp))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Moteur de la bande-son (Automatique / spécialisés / GB Flash Player) : choisi en réinitialisant
+                Text(tr(R.string.diag_engine_section), fontWeight = FontWeight.SemiBold)
+                OutlinedButton(onClick = onReset, modifier = Modifier.tvFocusGlow(7.dp)) { Text(tr(R.string.diag_engine_button)) }
+                // Boutons à la ligne si l'écran est étroit (avant : « Exporter » écrasé en hauteur sur téléphone)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("GB Flash Player diagnostic", text))
@@ -1564,10 +1618,10 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
     val player by MP.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(0) }
     var renameTrack by remember { mutableStateOf<fr.alanpradet.fgbxplayer.music.MusicTrack?>(null) }
-    // Appui long sur la jaquette : réinitialiser puis relancer la recherche tout de suite
+    // Diagnostic → « Choisir le moteur et réinitialiser » : réinitialiser puis relancer la recherche tout de suite
     var askReset by remember { mutableStateOf(false) }
     var showDiag by remember { mutableStateOf(false) }
-    if (showDiag) MusicDiagnosticDialog(entry, title, key, music) { showDiag = false }
+    if (showDiag) MusicDiagnosticDialog(entry, title, key, music, onReset = { showDiag = false; askReset = true }) { showDiag = false }
     // Liste prête (fin de la recherche ou ouverture) : la sélection va sur la 1re piste, pas sur la barre du bas
     val firstTrack = remember { FocusRequester() }
     LaunchedEffect(music?.key, music?.found, music?.tracks?.size) {
@@ -1619,10 +1673,8 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                 contentAlignment = Alignment.Center
             ) { Icon(IconBack, contentDescription = tr(R.string.music_back_to_games), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
             val cs = RoundedCornerShape(9.dp)
-            Box(Modifier.size(if (landscape) 96.dp else 92.dp).tvFocusGlow(cs).clip(cs)
-                .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), cs)
-                .tvOkLongPress({}, { askReset = true })
-                .combinedClickable(onClick = {}, onLongClick = { askReset = true })) {
+            Box(Modifier.size(if (landscape) 96.dp else 92.dp).clip(cs)
+                .border(androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)), cs)) {
                 GameCoverBox(entry, title, Modifier.fillMaxSize())
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1818,9 +1870,13 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
 
 /** Mini lecteur au-dessus de la barre du bas (maquette téléphone : 64 de haut ; télé : 54, avec plus de commandes). */
 @Composable
-private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: GameEntry?, landscape: Boolean, modifier: Modifier) {
+private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: GameEntry?, landscape: Boolean, modifier: Modifier,
+                       onOpen: (() -> Unit)? = null) {
+    // Barre affichée hors de la page du jeu : la jaquette et le titre ouvrent la bande-son en cours
+    val openable = if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier
     val MP = fr.alanpradet.fgbxplayer.music.MusicPlayer
     val ctx = LocalContext.current
+    val showOutput = remember { fr.alanpradet.fgbxplayer.music.AudioOutput.available(ctx) }
     val t = p.current ?: return
     val shape = RoundedCornerShape(if (landscape) 9.dp else 10.dp)
     val dur = p.durationSec.coerceAtLeast(1)
@@ -1854,9 +1910,9 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
                 .background(glassColor(), shape).border(glassBorder(), shape).padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(5.dp))) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(5.dp)).then(openable)) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
             // Hauteurs de ligne fixées : par défaut (24) les 2 lignes ne tenaient pas dans les 40 de haut (titre du jeu rogné)
-            Column(Modifier.width(170.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.width(170.dp).then(openable), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(t.name, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(p.gameTitle, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -1874,6 +1930,9 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
             progressBar(Modifier.weight(1f))
             Text(if (t.jingle || p.repeat != fr.alanpradet.fgbxplayer.music.RepeatMode.ONE) fmtTime(dur) else "↻",
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (showOutput) iconBtn(IconOutput, tr(R.string.player_output), 30.dp, 34.dp, 18.dp, dim) {
+                fr.alanpradet.fgbxplayer.music.AudioOutput.show(ctx)
+            }
             iconBtn(IconVolume, tr(R.string.player_volume), 30.dp, 34.dp, 18.dp, dim) {
                 val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
                 am.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_SAME, android.media.AudioManager.FLAG_SHOW_UI)
@@ -1885,14 +1944,17 @@ private fun MiniPlayer(p: fr.alanpradet.fgbxplayer.music.PlayerState, entry: Gam
                 .background(glassColor(), shape).border(glassBorder(), shape).padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(6.dp))) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(46.dp).clip(RoundedCornerShape(6.dp)).then(openable)) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
+            Column(Modifier.weight(1f).then(openable), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(t.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 progressBar(Modifier.fillMaxWidth())
             }
             iconBtn(IconPrev, tr(R.string.player_previous), 32.dp, 40.dp, 18.dp, on) { MP.previous() }
             playPause()
             iconBtn(IconNext, tr(R.string.player_next), 32.dp, 40.dp, 18.dp, on) { MP.next() }
+            if (showOutput) iconBtn(IconOutput, tr(R.string.player_output), 32.dp, 40.dp, 18.dp, dim) {
+                fr.alanpradet.fgbxplayer.music.AudioOutput.show(ctx)
+            }
         }
     }
 }
