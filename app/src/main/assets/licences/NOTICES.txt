@@ -73,14 +73,26 @@ Smalink's specialized music engines (GBMusicTest module): GB2MID (GPL v3),
 CARTRIDGE READERS
 -----------------
 
-FlashGBX — Copyright (C) Lesserkuma (Bernhard)
+FlashGBX — Copyright (C) Lesserkuma
   License: GNU GPL v3 (GPL-3.0.txt)
   Source: https://github.com/lesserkuma/FlashGBX
   Ported to Kotlin for GB Flash Player: GBxCart RW protocol, flash cartridge
   definitions (assets/flashcarts) and the No-Intro based game databases
   (assets/db_DMG.json, assets/db_AGB.json).
 
-usb-serial-for-android — Copyright (c) Google Inc. and Mike Wakerly (mik3y)
+beggar_socket — tautcony
+  License: WTFPL v2 (repository) and GNU GPL v3 (web-client); compatible with the
+  GPL v3 of GB Flash Player.
+  Source: https://github.com/tautcony/beggar_socket
+  The ChisFlash Burner protocol of GB Flash Player was written from it.
+
+gbopyrator — N0ciple
+  License: MIT (declared by the project; text below)
+  Source: https://github.com/N0ciple/gbopyrator
+  Used as documentation for the GB Operator firmware 9.x protocol.
+
+usb-serial-for-android — Copyright (c) 2011-2013 Google Inc.
+                         Copyright (c) 2013 Mike Wakerly
   License: MIT (text below)
   Source: https://github.com/mik3y/usb-serial-for-android (version 3.8.1)
 
@@ -118,7 +130,7 @@ Box art: downloaded on demand from Libretro Thumbnails
 (https://github.com/libretro-thumbnails); no image is included in the app.
 
 
-MIT LICENSE (libretro-common, usb-serial-for-android, {fmt})
+MIT LICENSE (libretro-common, usb-serial-for-android, gbopyrator, {fmt})
 -----------
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

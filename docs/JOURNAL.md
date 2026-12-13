@@ -533,5 +533,6 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   `libretrodroid/LICENSE` (GPL v3) et `MODIFICATIONS.md` ; mention « Modified in 2026 for GB Flash Player » en tête
   des fichiers modifiés (GPL v3 §5a). À propos : adresse du code source + bouton « Licences open source » (fenêtre
   avec un onglet par fichier, paragraphes sélectionnables à la télécommande). Textes fr/en.
-  Restent à vérifier par Alan : le copyright exact d'usb-serial-for-android (LICENSE.txt du tag 3.8.1), et la
-  licence de beggar_socket (ChisFlash) et de gbopyrator si du code en a été traduit (pas seulement le protocole).
+  Vérifié dans les dépôts : usb-serial-for-android = MIT, © 2011-2013 Google Inc. et © 2013 Mike Wakerly ;
+  beggar_socket = WTFPL v2 (dépôt) et GPL v3 (web-client), compatibles ; gbopyrator = MIT (déclaré dans setup.py,
+  sans fichier LICENSE). Les trois sont dans NOTICES.txt.
