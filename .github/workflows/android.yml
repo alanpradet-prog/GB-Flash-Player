@@ -79,13 +79,15 @@ jobs:
               --lineage "$RUNNER_TEMP/lineage.bin" --rotation-min-sdk-version 28 \
               --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
               "$APK"
-            "$BT/apksigner" verify --verbose --print-certs "$APK" | grep -E "Verified using|Signer|certificate SHA-256" || true
+            echo "=== $APK"
+            "$BT/apksigner" verify --verbose --print-certs --min-sdk-version 26 "$APK" | grep -E "Verified using v[23] |DN:" || true
+            "$BT/apksigner" lineage --in "$APK" --print-certs | grep -E "DN:|Signer #" || true
           done
           # Google Play : le fichier .aab est signé avec la clé de publication (clé d'importation ; Google le
           # re-signe ensuite avec la clé de signature de l'appli, la même, transmise une fois dans la Play Console).
           jarsigner -keystore "$RUNNER_TEMP/release.jks" -storepass:env RELEASE_PASS -keypass:env RELEASE_PASS \
             -sigalg SHA256withRSA -digestalg SHA-256 "${{ steps.apk.outputs.aab }}" gbfp
-          jarsigner -verify "${{ steps.apk.outputs.aab }}" | tail -1
+          jarsigner -verify -verbose -certs "${{ steps.apk.outputs.aab }}" | grep -m2 -E "CN=|jar verified" || true
           rm -f "$RUNNER_TEMP/release.jks" "$RUNNER_TEMP/lineage.bin"
 
       - uses: actions/upload-artifact@v4
