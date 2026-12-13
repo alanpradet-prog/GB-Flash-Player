@@ -5,6 +5,10 @@
   (couleurs de l'écran de la Game Boy Advance, Pokefan531 d'après Color Mangler de hunterk, domaine public), puis Dot
   avec les mêmes réglages que « Dot + Pixel Transparency v1.1 ». Une ligne de plus dans la liste des shaders ; à
   choisir dans le réglage du shader GBA (séparé de celui du GB/GBC). Crédits ajoutés dans « À propos » et les licences.
+- **Émulateur, option « Correction des couleurs GBC »** (Smalink) dans le menu des jeux Game Boy / Color : la
+  correction des couleurs de Gambatte (mode « accurate », qui imite l'écran de la Game Boy Color). Cochée par défaut,
+  comme le cœur le faisait déjà : rien ne change tant qu'on n'y touche pas. Décochée, les couleurs sont brutes, plus
+  saturées. Mémorisée, appliquée tout de suite ; cachée en GBA et en Super Game Boy.
 - **Licences** : « À propos » donne l'adresse du code source (GPL v3) et un bouton **Licences open source**. Ce
   bouton affiche les auteurs, licences et sources de chaque composant repris, et le texte complet de chaque licence :
   GPL v1/v2/v3, LGPL v3, MPL 2.0, Apache 2.0, OFL de la police Silkscreen, MIT, et les licences du module musique.

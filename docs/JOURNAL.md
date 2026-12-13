@@ -610,3 +610,13 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   chaîne complète à ±1 d'une référence calculée à 100 %.
 - Crédits : about_credits EN/FR, licences/NOTICES.txt (section Shaders, avec Dot et Pixel Transparency qui n'y
   étaient pas), libretrodroid/MODIFICATIONS.md.
+
+## 13/12/2026 — Option « Correction des couleurs GBC » (Smalink)
+- Ligne à cocher dans le menu de l'émulateur, sous « Affichage GB » (mêmes conditions : jeux GB/GBC sur Gambatte,
+  pas en GBA ni en Super Game Boy). `Prefs.gbcColorCorrection` (défaut true).
+- Variables Gambatte : `gambatte_gbc_color_correction` = « GBC only » (cochée) ou « disabled », et
+  `gambatte_gbc_color_correction_mode` = « accurate ». Ce sont les valeurs par défaut du cœur
+  (libretro_core_options.h) : cochée = comportement d'avant. Envoyées au démarrage avec la palette, et par
+  `updateVariables` quand on coche, comme la palette.
+- Maquettes 3 formats (menu et liste des shaders avec « GBA Color + Dot ») :
+  https://claude.ai/artifact/AtY3WkxduySQWCTsPE8yeG — à valider par Alan avant intégration.
