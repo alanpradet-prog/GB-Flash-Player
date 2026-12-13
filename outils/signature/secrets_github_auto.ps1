@@ -1,6 +1,7 @@
 # GB Flash Player - envoie les cles de signature dans les secrets GitHub, SANS rien taper.
 # Utilise GitHub CLI (gh) : installe-le s'il manque, connexion GitHub une fois dans le navigateur.
-$ErrorActionPreference = 'Stop'
+# (Continue : gh écrit ses messages normaux sur la sortie d'erreur ; avec Stop, Windows PowerShell s'arrêtait)
+$ErrorActionPreference = 'Continue'
 $repo = 'alanpradet-prog/GB-Flash-Player'
 $d = Join-Path $env:USERPROFILE 'GBFP_cles'
 $note = Join-Path $d 'MOTS DE PASSE - A GARDER PRECIEUSEMENT.txt'
@@ -16,7 +17,7 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Write-Host "[!] GitHub CLI installe : relance ce script."; exit 1 }
 }
-gh auth status 2>$null | Out-Null
+& gh auth status *> $null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Connexion a GitHub : une page va s'ouvrir, valide avec ton compte GitHub."
     gh auth login --hostname github.com --git-protocol https --web
