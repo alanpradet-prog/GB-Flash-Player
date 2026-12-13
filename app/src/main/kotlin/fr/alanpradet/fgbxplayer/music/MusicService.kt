@@ -204,7 +204,7 @@ class MusicService : MediaBrowserService() {
             .setMediaId(GAME + g.rom.absolutePath)
             .setTitle(g.title)
             .setSubtitle(tr(R.string.music_tracks_count, g.queue.size))
-            .apply { coverOf(g.rom, 256)?.let { setIconBitmap(it) } }
+            .setIconBitmap(coverOf(g.rom, 256) ?: noCover(g.title, g.rom, 256))
             .build()
         MediaBrowser.MediaItem(d, MediaBrowser.MediaItem.FLAG_BROWSABLE)
     }.toMutableList()
@@ -316,10 +316,16 @@ class MusicService : MediaBrowserService() {
                         ?: BoxArt.getOrFetch(this@MusicService, rom)   // pas encore téléchargée : comme la page du jeu
                     f?.let { decodeScaled(it, 512) }
                 } catch (_: Exception) { null }
+                    ?: noCover(MusicPlayer.state.value.gameTitle.ifBlank { rom.nameWithoutExtension }, rom, 512)
             }
             if (artRom == path) artFlow.value = bmp
         }
     }
+
+    /** Jeu sans jaquette : la jaquette dessinée du Jukebox (dégradé, titre en écriture pixel, cartouche). */
+    private fun noCover(title: String, rom: File, size: Int): Bitmap? = try {
+        fr.alanpradet.fgbxplayer.ui.noCoverBitmap(this, title, rom.extension.equals("gba", ignoreCase = true), size)
+    } catch (_: Exception) { null }
 
     /** Image réduite (≤ [max] px) : une notification refuse les très grandes images. */
     private fun decodeScaled(f: File, max: Int): Bitmap? {

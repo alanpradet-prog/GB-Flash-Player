@@ -6,6 +6,9 @@
   GPL v1/v2/v3, LGPL v3, MPL 2.0, Apache 2.0, OFL de la police Silkscreen, MIT, et les licences du module musique.
   Les cœurs Gambatte et mGBA sont documentés comme la dernière version de leurs dépôts libretro. LibretroDroid a
   maintenant son fichier LICENSE et la liste datée de ses modifications (`libretrodroid/MODIFICATIONS.md`).
+- **Android Auto, jeux sans jaquette** : la jaquette dessinée du Jukebox (dégradé, titre en écriture pixel, cartouche
+  Game Boy) remplace le triangle d'avertissement de la voiture. Même image dans la notification, sur l'écran
+  verrouillé et sur le lecteur de la voiture.
 - **Android Auto** : GB Flash Player apparaît dans les applis de musique de la voiture.
   - On y trouve les jeux dont la bande-son est déjà trouvée, avec leurs pochettes, puis leurs musiques.
   - Les commandes au volant et la carte de musique à côté de la navigation (Waze, Maps) fonctionnent.

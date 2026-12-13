@@ -542,3 +542,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Vérifié dans les dépôts : usb-serial-for-android = MIT, © 2011-2013 Google Inc. et © 2013 Mike Wakerly ;
   beggar_socket = WTFPL v2 (dépôt) et GPL v3 (web-client), compatibles ; gbopyrator = MIT (déclaré dans setup.py,
   sans fichier LICENSE). Les trois sont dans NOTICES.txt.
+- 13/12 (Smalink, essai en voiture) : Android Auto affichait un triangle d'avertissement pour les jeux sans jaquette
+  (aucune image envoyée dans la grille). `noCoverBitmap` (App.kt, à côté de NoCoverArt) rend la même jaquette dessinée
+  que le Jukebox en image (même palette selon le titre, titre Silkscreen, drawFlatCartridge) avec
+  CanvasDrawScope + TextMeasurer. MusicService s'en sert pour la grille (256 px) et en secours de la jaquette pour la
+  notification, l'écran verrouillé et le lecteur de la voiture (512 px).

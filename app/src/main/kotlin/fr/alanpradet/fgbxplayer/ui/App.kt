@@ -64,6 +64,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -232,6 +234,56 @@ private fun NoCoverArt(title: String?, modifier: Modifier = Modifier, gba: Boole
                 .size(width = cw * 1.03f, height = cw * 1.154f + cw * 0.035f)
         ) { drawFlatCartridge(c1, c2, gba) }
     }
+}
+
+/**
+ * [GB Flash Player] La même jaquette dessinée que [NoCoverArt], en image : pour Android Auto (grille des jeux,
+ * lecteur), la notification et l'écran verrouillé, quand le jeu n'a pas de jaquette (sinon la voiture affiche un
+ * triangle d'avertissement). [px] = côté de l'image carrée.
+ */
+internal fun noCoverBitmap(ctx: android.content.Context, title: String?, gba: Boolean, px: Int): android.graphics.Bitmap {
+    val clean = title?.substringBefore(" (")?.trim()?.ifBlank { null }
+    val idx = if (clean == null) 0 else (clean.lowercase().hashCode() and 0x7fffffff) % NO_COVER_PALETTE.size
+    val c1 = Color(NO_COVER_PALETTE[idx].first)
+    val c2 = Color(NO_COVER_PALETTE[idx].second)
+    val side = px.toFloat()
+    val density = androidx.compose.ui.unit.Density(1f)
+    val ld = androidx.compose.ui.unit.LayoutDirection.Ltr
+    val showTitle = clean != null
+    // même mise en page que NoCoverArt (1 px = 1 dp ici)
+    val cw = side * (if (showTitle) 0.40f else 0.50f)
+    val cartW = cw * 1.03f
+    val cartH = cw * 1.154f + cw * 0.035f
+    val cart = androidx.compose.ui.graphics.ImageBitmap(kotlin.math.ceil(cartW).toInt(), kotlin.math.ceil(cartH).toInt())
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(density, ld,
+        androidx.compose.ui.graphics.Canvas(cart), androidx.compose.ui.geometry.Size(cartW, cartH)) {
+        drawFlatCartridge(c1, c2, gba)
+    }
+    val img = androidx.compose.ui.graphics.ImageBitmap(px, px)
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(density, ld,
+        androidx.compose.ui.graphics.Canvas(img), androidx.compose.ui.geometry.Size(side, side)) {
+        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c1, c2)))
+        if (showTitle) {
+            val measurer = androidx.compose.ui.text.TextMeasurer(
+                androidx.compose.ui.text.font.createFontFamilyResolver(ctx), density, ld)
+            val fs = (side * 0.095f).sp
+            val layout = measurer.measure(
+                androidx.compose.ui.text.AnnotatedString(clean!!.uppercase()),
+                style = androidx.compose.ui.text.TextStyle(
+                    fontFamily = PixelFont, fontSize = fs, lineHeight = fs * 1.15f, color = Color.White,
+                    textAlign = TextAlign.Center,
+                    shadow = androidx.compose.ui.graphics.Shadow(Color(0x40000000), androidx.compose.ui.geometry.Offset(2f, 2f), 0f)
+                ),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
+                constraints = androidx.compose.ui.unit.Constraints.fixedWidth((side * 0.84f).toInt())
+            )
+            drawText(layout, topLeft = androidx.compose.ui.geometry.Offset(side * 0.08f, side * 0.16f))
+        }
+        val top = if (showTitle) side - side * 0.06f - cartH else (side - cartH) / 2
+        drawImage(cart, androidx.compose.ui.geometry.Offset((side - cartW) / 2, top))
+    }
+    return img.asAndroidBitmap()
 }
 
 /**
