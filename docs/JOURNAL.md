@@ -586,3 +586,11 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   ploop_times) : couvre la fin de liste (repeat_position) et les sauts Bxx/Cxx en arrière. Maxmod n'a qu'un état
   global : mesure faite dans le constructeur, avant start(), et gardée en cache (Maxmod.passMs la relit).
   Pas testé sur un vrai module (mmutil non disponible ici) : compilation vérifiée, CI.
+- 13/12 17 h 15 : **fusion des PR #6 à #10 de Smalink** dans `music` : #6 licences (NOTICES.txt, textes des licences
+  dans l'APK, « Licences open source » et adresse du code dans À propos, mentions de modification de LibretroDroid),
+  #7 jaquette dessinée pour Android Auto, #8 palette BGB 0.3 + option « Pixels entiers » + shader Dot + Pixel
+  Transparency, #9 dossiers GB / GBC lus ensemble, #10 durée réelle des musiques hUGEDriver, Maxmod et GBA (1 tour
+  puis fondu). Conflits résolus en gardant les deux côtés (À propos : mentions obligatoires puis code source et
+  licences ; CHANGELOG ; JOURNAL). Le dépôt reste **privé** jusqu'à la publication (décision d'Alan), malgré la
+  demande de la PR #6. Les PR #1 et #2 (vers `main`) sont déjà dans `music` : elles se fermeront à la fusion dans `main`.
+
