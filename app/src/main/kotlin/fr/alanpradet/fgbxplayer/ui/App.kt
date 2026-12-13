@@ -1400,37 +1400,46 @@ private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?,
     val scans by ML.scans.collectAsStateWithLifecycle()
     val gba = entry.rom.extension.equals("gba", true)
     val choice = remember(key) { if (key == null) null else ML.choiceOf(ctx, key) }
-    val text = remember(music, player.current, status, mask, scans, choice) {
+    // Deux versions du même diagnostic : affichée dans la langue de l'interface, et copiée / partagée / exportée
+    // toujours en français (pour Alan, qui lit les rapports).
+    fun report(en: Boolean): String {
+        fun l(fr: String, english: String) = if (en) english else fr
         val version = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
         val m = music
-        buildString {
-            appendLine("GB Flash Player $version — diagnostic musique")
-            appendLine("Appareil : ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
-            appendLine("Jeu : $title")
-            appendLine("Fichier : ${entry.rom.name} (${entry.rom.length()} octets)")
+        return buildString {
+            appendLine("GB Flash Player $version — " + l("diagnostic musique", "music diagnostic"))
+            appendLine(l("Appareil", "Device") + " : ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}")
+            appendLine(l("Jeu", "Game") + " : $title")
+            appendLine(l("Fichier", "File") + " : ${entry.rom.name} (${entry.rom.length()} " + l("octets", "bytes") + ")")
             appendLine("SHA-1 : ${key ?: "?"}")
-            appendLine("Choix du moteur : ${choice ?: "?"}")
-            key?.let { k -> scans[k]?.let { appendLine("Recherche en cours : ${it.phase} ${it.percent} %") } }
+            appendLine(l("Choix du moteur", "Engine choice") + " : ${choice ?: "?"}")
+            key?.let { k -> scans[k]?.let { appendLine(l("Recherche en cours", "Search in progress") + " : ${it.phase} ${it.percent} %") } }
             when {
-                m == null -> appendLine("Bande-son : pas encore cherchée")
-                !m.found -> appendLine("Bande-son : aucun morceau trouvé (moteur ${m.engine.joinToString(",")})")
+                m == null -> appendLine(l("Bande-son : pas encore cherchée", "Soundtrack: not searched yet"))
+                !m.found -> appendLine(l("Bande-son : aucun morceau trouvé (moteur ", "Soundtrack: no track found (engine ") + m.engine.joinToString(",") + ")")
                 else -> {
                     val eng = when {
                         m.route.isNotEmpty() -> fr.alanpradet.fgbxplayer.music.Specialized.engineName(m.route)
                         m.engine.firstOrNull() == fr.alanpradet.fgbxplayer.music.MusicLibrary.ENGINE_GBA -> "GB Flash Player · agbplay MP2K"
                         else -> "GB Flash Player · gbsplay · ${m.engine.joinToString(",")}"
                     }
-                    appendLine("Moteur : $eng")
-                    appendLine("Morceaux : ${m.tracks.size} (jingles : ${m.tracks.count { it.jingle }})")
+                    appendLine(l("Moteur", "Engine") + " : $eng")
+                    appendLine(l("Morceaux", "Tracks") + " : ${m.tracks.size} (jingles : ${m.tracks.count { it.jingle }})")
                 }
             }
             player.current?.let { t ->
-                appendLine("En lecture : ${t.number}. ${t.name} (n° ${t.value}${if (t.params.isNotEmpty()) " " + t.params else ""})")
-                appendLine("Lecteur : $status")
+                appendLine(l("En lecture", "Playing") + " : ${t.number}. ${t.name} (n° ${t.value}${if (t.params.isNotEmpty()) " " + t.params else ""})")
+                // état du lecteur (MusicPlayer.status, écrit en français) : traduit pour l'affichage seulement
+                val st = if (!en) status else status.replace("· moteur ", "· engine ").replace(" · morceau ", " · track ")
+                    .replace(" · son oui", " · sound yes").replace(" · son non", " · sound no")
+                appendLine(l("Lecteur", "Player") + " : $st")
             }
-            appendLine("Canaux coupés : " + if (mask == 0) "aucun" else (0..3).filter { (mask shr it) and 1 == 1 }.joinToString(",") { "${it + 1}" })
+            appendLine(l("Canaux coupés", "Muted channels") + " : " + if (mask == 0) l("aucun", "none") else (0..3).filter { (mask shr it) and 1 == 1 }.joinToString(",") { "${it + 1}" })
         }
     }
+    val english = fr.alanpradet.fgbxplayer.i18n.Lang.resources().configuration.locales[0].language != "fr"
+    val shownText = remember(music, player.current, status, mask, scans, choice, english) { report(english) }
+    val text = remember(music, player.current, status, mask, scans, choice) { report(false) }
     val export = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain")
     ) { uri -> if (uri != null) try { ctx.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) } } catch (_: Exception) {} }
@@ -1439,7 +1448,7 @@ private fun MusicDiagnosticDialog(entry: GameEntry, title: String, key: String?,
         title = { Text(tr(R.string.diag_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(text, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                Text(shownText, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Text(tr(R.string.diag_channels), fontWeight = FontWeight.SemiBold)
                 if (gba) Text(tr(R.string.diag_channels_gba), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -9,6 +9,8 @@
 - **Réinitialiser la bande-son / choix du moteur** : déplacé de l'appui long sur la jaquette vers le **Diagnostic** de la
   page du jeu (bouton « Choisir le moteur et réinitialiser… »). Sur téléphone, les boutons Copier, Partager et Exporter
   du Diagnostic passent à la ligne : « Exporter » n'est plus écrasé.
+  Le texte du Diagnostic s'affiche en anglais pour une interface en anglais ; la copie, le partage et l'export
+  restent en français.
 - **Bouton Sortie audio** dans la barre de musique et l'en-tête du Jukebox (téléphone et tablette, pas sur la télé).
   Il ouvre la même fenêtre système que le bouton de la notification : choix d'une enceinte, d'un casque Bluetooth ou
   d'un appareil Cast quand Android le propose.

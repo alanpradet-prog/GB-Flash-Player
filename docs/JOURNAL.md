@@ -36,6 +36,9 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   Jukebox ni sur la jaquette de la page du jeu. Elle s'ouvre depuis le Diagnostic (`onReset`). Les boutons
   Copier, Partager et Exporter sont dans un `FlowRow` : en `Row`, « Exporter » était écrasé en hauteur sur un téléphone
   de 412 dp.
+- Le texte du Diagnostic est construit en deux versions par `report(en)`. La version affichée suit la langue de
+  l'interface. La version copiée, partagée et exportée est toujours en français, pour les rapports à Alan.
+  `MusicPlayer.status` reste écrit en français. Il n'est traduit qu'à l'affichage, par remplacement de quelques mots.
 - Vérifié : compilation Kotlin du service (kotlinc). Aucune compilation Gradle locale (réseau). À tester sur appareil :
   écran éteint, retour à l'appli par la notification, casque Bluetooth, Android TV (bouton Accueil), Android 14.
 
