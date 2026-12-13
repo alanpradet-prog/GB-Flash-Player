@@ -36,6 +36,15 @@ class Library(ctx: Context) {
         const val STATE_SLOTS = 10
         /** Extensions reconnues comme sauvegardes à l'import. */
         val SAVE_EXTS = setOf("sav", "srm", "sa1", "ram", "dsv", "bak")
+
+        /**
+         * Extensions LUES dans le dossier d'une console. Game Boy et Game Boy Color sont la même famille : le dossier
+         * GB accepte aussi les .gbc et le dossier GBC les .gb (beaucoup de collections, dont celles de RetroArch,
+         * les mélangent). La GBA est à part : seulement les .gba. L'ÉCRITURE reste stricte (romWriteDirFor) :
+         * une cartouche lue en .gb va dans le dossier GB, en .gbc dans le dossier GBC.
+         */
+        fun readExtsFor(ext: String): Set<String> =
+            if (ext.equals("gba", true)) setOf("gba") else setOf("gb", "gbc")
     }
 
     // ------------------------------------------------------------------ dossiers des ROM
@@ -52,13 +61,16 @@ class Library(ctx: Context) {
     /** Tous les dossiers lus (sans doublon). */
     fun romDirs(): List<File> = exts.map { romDirFor(it) }.distinctBy { it.absolutePath }
 
-    /** Les ROM de tous les dossiers : pour chaque console, seulement celles de son dossier. */
+    /**
+     * Les ROM de tous les dossiers. Un fichier est pris s'il est dans le dossier d'une console de sa famille :
+     * un .gb ou un .gbc dans le dossier GB ou GBC, un .gba seulement dans le dossier GBA (voir [readExtsFor]).
+     */
     fun romFiles(): List<File> = romDirs().flatMap { dir ->
         (dir.listFiles() ?: emptyArray()).filter { f ->
             val e = f.extension.lowercase()
-            f.isFile && e in exts && romDirFor(e).absolutePath == dir.absolutePath
+            f.isFile && e in exts && readExtsFor(e).any { romDirFor(it).absolutePath == dir.absolutePath }
         }
-    }
+    }.distinctBy { it.absolutePath }
 
     fun list(): List<GameEntry> =
         romFiles()

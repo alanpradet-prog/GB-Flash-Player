@@ -869,13 +869,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Cherche une ROM déjà présente (même fileBase, ou même titre + extension). */
+    /** Cherche une ROM déjà présente (même fileBase, ou même titre + extension de la même console : .gb et .gbc
+     *  comptent ensemble, voir Library.readExtsFor). */
     private fun findRomInLibrary(info: CartInfo): File? {
         val exact = File(library.romDirFor(info.romExtension), "${info.fileBase}.${info.romExtension}")
         if (exact.isFile && exact.length() > 0) return exact
         val base = info.fileBase
+        val sameConsole = Library.readExtsFor(info.romExtension)
         return library.romFiles().firstOrNull { f ->
-            f.isFile && f.extension.equals(info.romExtension, true) &&
+            f.isFile && f.extension.lowercase() in sameConsole &&
                     (f.nameWithoutExtension == base ||
                             f.nameWithoutExtension.startsWith(info.title.replace(' ', '_').take(12), ignoreCase = true))
         }

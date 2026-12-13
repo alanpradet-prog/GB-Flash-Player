@@ -1,6 +1,10 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Dossiers des ROM : GB et GBC lus ensemble.** Le dossier GB lit aussi les .gbc et le dossier GBC les .gb : c'est la
+  même console, et beaucoup de collections (dont celles de RetroArch) les mélangent. Le dossier GBA ne lit que les
+  .gba. Une cartouche lue va toujours dans le dossier de son format (.gb ou .gbc). Une ROM déjà présente en .gb est
+  reconnue quand on lit la même cartouche en .gbc, et inversement.
 - **Android Auto** : GB Flash Player apparaît dans les applis de musique de la voiture.
   - On y trouve les jeux dont la bande-son est déjà trouvée, avec leurs pochettes, puis leurs musiques.
   - Les commandes au volant et la carte de musique à côté de la navigation (Waze, Maps) fonctionnent.

@@ -413,7 +413,7 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="jukebox_search">Rechercher une bande-son</string>
     <string name="tab_jukebox">Jukebox</string>
     <string name="settings_romdirs">Dossiers des ROM</string>
-    <string name="settings_romdirs_text">Lire les ROM dans un autre dossier, par exemple ceux de RetroArch. Rien n\'est déplacé : l\'appli lit simplement ce dossier (Réinitialiser revient au dossier de l\'appli). Les saves restent toujours dans l\'appli.</string>
+    <string name="settings_romdirs_text">Lire les ROM dans un autre dossier, par exemple ceux de RetroArch. Rien n\'est déplacé : l\'appli lit simplement ce dossier (Réinitialiser revient au dossier de l\'appli). Game Boy et Game Boy Color sont la même console : le dossier GB lit aussi les .gbc et le dossier GBC les .gb. Le dossier GBA ne lit que les .gba. Une cartouche lue va dans le dossier de son format (.gb ou .gbc). Les saves restent toujours dans l\'appli.</string>
     <string name="romdir_default">Dossier de l\'appli (par défaut)</string>
     <string name="romdir_missing">Dossier introuvable ou illisible : %1$s (le dossier de l\'appli est utilisé en attendant)</string>
     <string name="romdir_change">Changer</string>
