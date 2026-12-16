@@ -120,6 +120,10 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="emu_size_smaller">Smaller</string>
     <string name="emu_size_bigger">Bigger</string>
     <string name="emu_size_reset">Original size</string>
+    <string name="emu_ab_mirror">Mirror A/B</string>
+    <string name="emu_ab_rotate">Rotate A/B by 45°</string>
+    <string name="emu_ab_split">Split</string>
+    <string name="emu_ab_group">Group A-B</string>
     <string name="emu_no_rom">No ROM provided.</string>
     <string name="emu_none_lower">none</string>
     <string name="emu_normal_speed">Normal speed</string>

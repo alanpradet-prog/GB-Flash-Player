@@ -119,6 +119,10 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="emu_size_smaller">Plus petit</string>
     <string name="emu_size_bigger">Plus grand</string>
     <string name="emu_size_reset">Taille d\'origine</string>
+    <string name="emu_ab_mirror">Miroir A/B</string>
+    <string name="emu_ab_rotate">Tourner A/B de 45°</string>
+    <string name="emu_ab_split">Séparer</string>
+    <string name="emu_ab_group">Grouper A-B</string>
     <string name="emu_no_rom">Aucune ROM fournie.</string>
     <string name="emu_none_lower">aucun</string>
     <string name="emu_normal_speed">Vitesse normale</string>

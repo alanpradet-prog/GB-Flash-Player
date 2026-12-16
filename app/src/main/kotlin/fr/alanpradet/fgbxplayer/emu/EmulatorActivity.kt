@@ -281,20 +281,21 @@ class EmulatorActivity : ComponentActivity() {
                 val offsets = remember(orient) {
                     mutableStateMapOf<String, Offset>().apply {
                         prefs.loadLayout(orient).forEach { (k, v) -> put(k, Offset(v.first, v.second)) }
-                        // Ancienne disposition : A et B formaient un seul bloc « ab » -> même décalage pour les deux
-                        remove("ab")?.let { o -> if ("a" !in this) put("a", o); if ("b" !in this) put("b", o) }
                     }
                 }
                 // Taille de chaque bouton (1 = taille d'origine), elle aussi par orientation
                 val scales = remember(orient) {
                     mutableStateMapOf<String, Float>().apply { putAll(prefs.loadScales(orient)) }
                 }
+                // Bouton sélectionné (mode disposition), sa zone à l'écran, et le bloc A/B (séparé, angle)
+                val layoutEdit = remember(orient) {
+                    LayoutEdit(scales).apply { split = prefs.abSplit(orient); angle = prefs.abAngle(orient) }
+                }
                 val persist: () -> Unit = {
                     prefs.saveLayout(orient, offsets.mapValues { it.value.x to it.value.y })
                     prefs.saveScales(orient, scales.toMap())
+                    prefs.saveAbBlock(orient, layoutEdit.split, layoutEdit.angle)
                 }
-                // Bouton sélectionné (mode disposition) et sa zone à l'écran, pour placer la barre de taille
-                val layoutEdit = remember(orient) { LayoutEdit(scales) }
                 LaunchedEffect(editing) { if (!editing) layoutEdit.selected = null }
                 // Zone occupée par l'image du jeu (position finale, décalage compris) :
                 // les boutons déplacés au doigt ne peuvent pas y entrer.
@@ -501,12 +502,43 @@ class EmulatorActivity : ComponentActivity() {
                                 color = Color.White, fontSize = 13.sp
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { offsets.clear(); scales.clear(); persist() }) { Text(tr(R.string.common_reset)) }
+                                Button(onClick = {
+                                    offsets.clear(); scales.clear()
+                                    layoutEdit.split = false; layoutEdit.angle = null; layoutEdit.selected = null
+                                    persist()
+                                }) { Text(tr(R.string.common_reset)) }
                                 Button(onClick = { persist(); editing = false }) { Text(tr(R.string.common_done)) }
                             }
                         }
                         val sel = layoutEdit.selected
                         val selRect = layoutEdit.selectedRect
+                        val abExtra: @Composable RowScope.() -> Unit = {
+                            BarIcon("⇋", tr(R.string.emu_ab_mirror)) {
+                                layoutEdit.angle = 180f - (layoutEdit.angle ?: AB_DEFAULT_ANGLE)
+                                persist()
+                            }
+                            BarIcon("⟳", tr(R.string.emu_ab_rotate)) {
+                                layoutEdit.angle = ((layoutEdit.angle ?: AB_DEFAULT_ANGLE) + 45f + 540f) % 360f - 180f
+                                persist()
+                            }
+                            BarPill(tr(R.string.emu_ab_split), Modifier.weight(1f)) {
+                                // A et B repartent de la place et de la taille du bloc
+                                offsets["ab"]?.let { offsets["a"] = it; offsets["b"] = it }
+                                scales["ab"]?.let { scales["a"] = it; scales["b"] = it }
+                                layoutEdit.split = true
+                                layoutEdit.selected = null
+                                persist()
+                            }
+                        }
+                        val groupExtra: @Composable RowScope.() -> Unit = {
+                            BarPill(tr(R.string.emu_ab_group), Modifier.weight(1f)) {
+                                // Le bloc revient à la place de A
+                                offsets["a"]?.let { offsets["ab"] = it }
+                                layoutEdit.split = false
+                                layoutEdit.selected = null
+                                persist()
+                            }
+                        }
                         if (sel != null && selRect != null) {
                             SizeBar(
                                 selRect, screenRect,
@@ -515,7 +547,12 @@ class EmulatorActivity : ComponentActivity() {
                                     scales[sel] = (((scales[sel] ?: 1f) * 10).roundToInt() + d).coerceIn(6, 16) / 10f
                                     persist()
                                 },
-                                onReset = { scales.remove(sel); persist() }
+                                onReset = { scales.remove(sel); persist() },
+                                extra = when (sel) {
+                                    "ab" -> abExtra
+                                    "a", "b" -> groupExtra
+                                    else -> null
+                                }
                             )
                         }
                     }
@@ -1447,12 +1484,19 @@ private val LocalGameScreenRect = compositionLocalOf<() -> Rect?> { { null } }
 /** Mode « disposition des boutons » : tailles, bouton sélectionné et sa zone (coordonnées de la fenêtre). */
 private class LayoutEdit(val scales: MutableMap<String, Float>) {
     var selected by mutableStateOf<String?>(null)
+    /** A et B séparés (sinon un seul bloc, où le pouce glisse de B à A). */
+    var split by mutableStateOf(false)
+    /** Direction de B vers A dans le bloc, en degrés ; null = disposition d'origine. */
+    var angle by mutableStateOf<Float?>(null)
     var selectedRect by mutableStateOf<Rect?>(null)
 }
 
 private val LocalLayoutEdit = compositionLocalOf<LayoutEdit?> { null }
 
-/** A et B : deux boutons déplaçables et redimensionnables séparément, au départ à la place du bloc A/B. */
+/**
+ * A et B : un seul bloc (le pouce glisse de B à A ; miroir et rotation possibles) ou deux boutons
+ * séparés, chacun avec sa place et sa taille. Séparés, ils partent de la place du bloc d'origine.
+ */
 @Composable
 private fun SplitAB(
     orient: String,
@@ -1464,6 +1508,13 @@ private fun SplitAB(
     press: (Int, Boolean) -> Unit,
     modifier: Modifier
 ) {
+    val edit = LocalLayoutEdit.current
+    if (edit?.split != true) {
+        Movable("ab", orient, editing, offsets, persist, modifier) {
+            GbButtonsAB(Modifier, press, s, gba, edit?.angle)
+        }
+        return
+    }
     val (gw, gh) = abGroupSize(s, gba)
     Box(modifier.size(gw, gh)) {
         Movable("b", orient, editing, offsets, persist, Modifier.align(Alignment.TopStart).offset(0.dp, s)) {
@@ -1498,11 +1549,14 @@ private fun Modifier.scaled(s: Float): Modifier = if (s == 1f) this else layout 
  * Toucher le pourcentage remet la taille d'origine.
  */
 @Composable
-private fun SizeBar(target: Rect, game: Rect?, pct: Int, onStep: (Int) -> Unit, onReset: () -> Unit) {
+private fun SizeBar(
+    target: Rect, game: Rect?, pct: Int, onStep: (Int) -> Unit, onReset: () -> Unit,
+    extra: (@Composable RowScope.() -> Unit)? = null
+) {
     val view = LocalView.current
     val d = LocalDensity.current
     val barW = with(d) { 180.dp.toPx() }
-    val barH = with(d) { 56.dp.toPx() }
+    val barH = with(d) { (if (extra != null) 104.dp else 56.dp).toPx() }
     val gap = with(d) { 8.dp.toPx() }
     val m = with(d) { 4.dp.toPx() }
     val top = WindowInsets.statusBars.getTop(d).toFloat()
@@ -1514,12 +1568,16 @@ private fun SizeBar(target: Rect, game: Rect?, pct: Int, onStep: (Int) -> Unit, 
     val y = if (target.top - gap - barH >= top + m) target.top - gap - barH
     else if (target.bottom + gap + barH <= view.height - m) target.bottom + gap
     else (target.top + m).coerceAtLeast(top + m)
-    Row(
+    Column(
         Modifier
             .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-            .width(180.dp).height(56.dp)
-            .background(Color(0xD9000000), RoundedCornerShape(28.dp))
-            .padding(horizontal = 6.dp),
+            .width(180.dp)
+            .background(Color(0xD9000000), RoundedCornerShape(26.dp))
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+    Row(
+        Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -1535,6 +1593,39 @@ private fun SizeBar(target: Rect, game: Rect?, pct: Int, onStep: (Int) -> Unit, 
         }
         Box(btn.semantics { contentDescription = more }.pointerInput(Unit) { detectTapGestures { onStep(1) } },
             contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 22.sp) }
+    }
+    if (extra != null) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            content = extra
+        )
+    }
+    }
+}
+
+/** Bouton rond de la barre de taille (miroir, rotation). */
+@Composable
+private fun BarIcon(glyph: String, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).background(Color(0x24FFFFFF), CircleShape)
+            .semantics { contentDescription = label }
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
+        contentAlignment = Alignment.Center
+    ) { Text(glyph, color = Color.White, fontSize = 20.sp) }
+}
+
+/** Pastille texte de la barre de taille (Séparer / Grouper A-B). */
+@Composable
+private fun BarPill(text: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(44.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, softWrap = false)
     }
 }
 

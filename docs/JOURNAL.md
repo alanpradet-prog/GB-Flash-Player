@@ -13,11 +13,15 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
     deux doigts = pincer (arrondi à 10 % en lâchant). Après un changement de taille, le bouton est repoussé
     hors de l'image du jeu s'il y entre.
   - `SizeBar` : barre − / % / + au-dessus du bouton sélectionné (sinon en dessous), de son côté de l'écran de jeu.
-  - `SplitAB` : A et B sont deux `Movable` (« a », « b »), placés au départ comme l'ancien bloc. L'ancien
-    décalage « ab » est recopié sur « a » et « b » au chargement.
+  - `SplitAB` : bloc `Movable("ab")` (glissé B → A gardé) ou, une fois séparés, deux `Movable` « a » et « b »
+    placés au départ comme le bloc. `LayoutEdit.split` / `angle`, enregistrés par `Prefs.saveAbBlock`
+    (`ab_split_<orient>`, `ab_angle_<orient>`). Séparer recopie place et taille du bloc sur A et B ; Grouper
+    remet le bloc à la place de A.
+  - Barre de taille : 2ᵉ ligne selon la sélection (bloc : ⇋, ⟳, Séparer ; A ou B : Grouper A-B).
   - L'entrée du menu est cachée si `noTouch` (TV, pas d'écran tactile).
-- `GbStyle` : `GbSingleButton` (un seul rond A ou B, même dessin), `abGroupSize`, `gbSingleSize`.
-- Reste à faire : test sur téléphone (pincer, barre de taille près des bords, GBA L/R, ancienne disposition).
+- `GbStyle` : `GbButtonsAB(angle)` (null = dessin d'origine ; sinon même écart entre les centres, direction de B
+  vers A en degrés, lettres droites), `AB_DEFAULT_ANGLE` (−36°), `GbSingleButton`, `abGroupSize`, `gbSingleSize`.
+- Reste à faire : test sur téléphone (pincer, barre près des bords, rotation à 90° en paysage, GBA L/R).
 
 ## 13/12/2026 — Android Auto (Claude, branche `android-auto`)
 - Branche partie de `music-background`, qui contient `MusicService`.

@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 // ───────────────────────────── Palette Game Boy ─────────────────────────────
@@ -170,14 +173,34 @@ internal fun GbDpad(modifier: Modifier, press: (Int, Boolean) -> Unit, size: Dp,
  *  - GBA      : boutons gris, lettre « gravée » dans le bouton.
  */
 @Composable
-internal fun GbButtonsAB(modifier: Modifier, press: (Int, Boolean) -> Unit, s: Dp, gba: Boolean = false) {
+internal fun GbButtonsAB(modifier: Modifier, press: (Int, Boolean) -> Unit, s: Dp, gba: Boolean = false, angle: Float? = null) {
     val sv = s.value
-    val w = sv * 2 + 20f
     val extra = if (gba) 0f else sv * 0.45f       // place pour les libellés GB sous les boutons
-    val h = sv * 2 + extra
     val r = sv / 2f
-    val bC = Offset(r, sv * 2 - r)                // centre de B (dp)
-    val aC = Offset(w - r, r)                     // centre de A (dp)
+    val w: Float
+    val h: Float
+    val bC: Offset
+    val aC: Offset
+    if (angle == null) {
+        // Disposition d'origine : B en bas à gauche, A en haut à droite
+        w = sv * 2 + 20f
+        h = sv * 2 + extra
+        bC = Offset(r, sv * 2 - r)                // centre de B (dp)
+        aC = Offset(w - r, r)                     // centre de A (dp)
+    } else {
+        // Bloc tourné / en miroir : même écart entre les centres, [angle] = direction de B vers A (degrés,
+        // 0 = A à droite, sens des aiguilles d'une montre). Les lettres restent droites.
+        val half = hypot(sv + 20f, sv) / 2f
+        val t = Math.toRadians(angle.toDouble())
+        val dx = (half * cos(t)).toFloat()
+        val dy = (half * sin(t)).toFloat()
+        val labelW = if (gba) 0f else sv * 0.4f
+        w = abs(dx) * 2 + sv + labelW
+        h = abs(dy) * 2 + sv + extra
+        val c = Offset(r + abs(dx), r + abs(dy))
+        aC = c + Offset(dx, dy)
+        bC = c - Offset(dx, dy)
+    }
     val items = listOf(
         HitItem(KeyEvent.KEYCODE_BUTTON_B, bC.x / w, bC.y / h, r / w),
         HitItem(KeyEvent.KEYCODE_BUTTON_A, aC.x / w, aC.y / h, r / w),
@@ -277,6 +300,9 @@ internal fun GbSingleButton(modifier: Modifier, press: (Int, Boolean) -> Unit, k
 }
 
 /** Taille du bloc A/B d'origine ([GbButtonsAB]) : place de départ de A et B séparés. */
+/** Direction de B vers A dans le bloc d'origine (environ −36°) : point de départ du miroir et de la rotation. */
+internal const val AB_DEFAULT_ANGLE = -36f
+
 internal fun abGroupSize(s: Dp, gba: Boolean): Pair<Dp, Dp> {
     val sv = s.value
     return (sv * 2 + 20f).dp to (sv * 2 + if (gba) 0f else sv * 0.45f).dp
