@@ -106,8 +106,8 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="emu_gb_display">Affichage Game Boy</string>
     <string name="emu_gb_display_hint">Pour les jeux Game Boy classiques (DMG). Les jeux Game Boy Color gardent leurs couleurs d\'origine.</string>
     <string name="emu_later">Plus tard</string>
-    <string name="emu_layout_h">Disposition HORIZONTALE : glisse les boutons (hors de l\'écran de jeu) et l\'écran (← →)</string>
-    <string name="emu_layout_v">Disposition VERTICALE : glisse les boutons (hors de l\'écran de jeu) et l\'écran (↑ ↓)</string>
+    <string name="emu_layout_h">Disposition HORIZONTALE : glisse un bouton pour le déplacer, touche-le pour changer sa taille (− / +) ou pince-le à deux doigts. L\'écran se glisse (← →).</string>
+    <string name="emu_layout_v">Disposition VERTICALE : glisse un bouton pour le déplacer, touche-le pour changer sa taille (− / +) ou pince-le à deux doigts. L\'écran se glisse (↑ ↓).</string>
     <string name="emu_load_btn">Charger</string>
     <string name="emu_load_failed">Échec chargement</string>
     <string name="emu_menu">Menu</string>
@@ -115,7 +115,10 @@ Un grand merci à Binc, Mister Chocos, GBrew (Smalink) et Mugen pour leurs tests
     <string name="emu_menu_shader">"Shader : %1$s  ▸"</string>
     <string name="emu_mode_console">Mode console : plein écran, sans boutons tactiles</string>
     <string name="emu_mode_touch">Mode tactile : boutons à l\'écran</string>
-    <string name="emu_move_buttons">Déplacer les boutons</string>
+    <string name="emu_move_buttons">Disposition des boutons (place et taille)</string>
+    <string name="emu_size_smaller">Plus petit</string>
+    <string name="emu_size_bigger">Plus grand</string>
+    <string name="emu_size_reset">Taille d\'origine</string>
     <string name="emu_no_rom">Aucune ROM fournie.</string>
     <string name="emu_none_lower">aucun</string>
     <string name="emu_normal_speed">Vitesse normale</string>

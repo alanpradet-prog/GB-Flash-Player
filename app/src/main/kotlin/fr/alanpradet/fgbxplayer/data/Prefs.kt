@@ -135,6 +135,22 @@ class Prefs(ctx: Context) {
         sp.edit().putString("layout_$orient", raw).apply()
     }
 
+    /** Taille des boutons de l'émulateur (1 = taille d'origine), par orientation ("port" / "land"). */
+    fun loadScales(orient: String): Map<String, Float> {
+        val raw = sp.getString("scale_$orient", "") ?: ""
+        val out = HashMap<String, Float>()
+        raw.split(';').forEach { part ->
+            val p = part.split(':')
+            if (p.size == 2) p[1].toFloatOrNull()?.let { out[p[0]] = it }
+        }
+        return out
+    }
+
+    fun saveScales(orient: String, scales: Map<String, Float>) {
+        val raw = scales.entries.joinToString(";") { "${it.key}:${it.value}" }
+        sp.edit().putString("scale_$orient", raw).apply()
+    }
+
     companion object {
         /** Android TV / Google TV : pas d'écran tactile -> même mode que la console portable. */
         fun isTelevision(ctx: Context): Boolean = try {

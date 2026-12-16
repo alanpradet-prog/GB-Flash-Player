@@ -3,6 +3,22 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 16/12/2026 — Taille des boutons tactiles (Claude, branche `boutons-taille`)
+- Branche partie de `upstream/music`. Maquette 3 formats validée par Smalink (pas de version TV : pas de tactile).
+- `Prefs.loadScales` / `saveScales` : taille par bouton et par orientation (`scale_port`, `scale_land`).
+- `EmulatorActivity` :
+  - `Movable` dessine son contenu à l'échelle (`Modifier.scaled` : mesure à la taille d'origine puis couche
+    agrandie ; la place occupée, le glisser et la zone tactile suivent la taille).
+  - En mode disposition, un seul détecteur de gestes : toucher = sélectionner, un doigt = glisser,
+    deux doigts = pincer (arrondi à 10 % en lâchant). Après un changement de taille, le bouton est repoussé
+    hors de l'image du jeu s'il y entre.
+  - `SizeBar` : barre − / % / + au-dessus du bouton sélectionné (sinon en dessous), de son côté de l'écran de jeu.
+  - `SplitAB` : A et B sont deux `Movable` (« a », « b »), placés au départ comme l'ancien bloc. L'ancien
+    décalage « ab » est recopié sur « a » et « b » au chargement.
+  - L'entrée du menu est cachée si `noTouch` (TV, pas d'écran tactile).
+- `GbStyle` : `GbSingleButton` (un seul rond A ou B, même dessin), `abGroupSize`, `gbSingleSize`.
+- Reste à faire : test sur téléphone (pincer, barre de taille près des bords, GBA L/R, ancienne disposition).
+
 ## 13/12/2026 — Android Auto (Claude, branche `android-auto`)
 - Branche partie de `music-background`, qui contient `MusicService`.
 - `MusicService` devient un `MediaBrowserService` (classe d'Android, sans nouvelle bibliothèque).

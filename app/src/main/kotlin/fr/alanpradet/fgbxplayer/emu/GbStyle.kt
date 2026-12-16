@@ -226,6 +226,62 @@ internal fun GbButtonsAB(modifier: Modifier, press: (Int, Boolean) -> Unit, s: D
     }
 }
 
+/** Taille de la zone d'UN bouton A ou B : rond de diamètre [s] + place du libellé GB (en bas à droite). */
+internal fun gbSingleSize(s: Dp, gba: Boolean): Pair<Dp, Dp> =
+    if (gba) s to s else (s * 1.4f) to (s * 1.45f)
+
+/**
+ * Un seul bouton A ou B (même dessin que [GbButtonsAB]) : sert quand A et B se placent
+ * et se règlent séparément. Le rond est en haut à gauche de la zone.
+ */
+@Composable
+internal fun GbSingleButton(modifier: Modifier, press: (Int, Boolean) -> Unit, key: Int, label: String, s: Dp, gba: Boolean = false) {
+    val sv = s.value
+    val (wd, hd) = gbSingleSize(s, gba)
+    val w = wd.value
+    val h = hd.value
+    val r = sv / 2f
+    val items = listOf(HitItem(key, r / w, r / h, r / w))
+    SlideZone(modifier.size(wd, hd), press, { p, z -> nearestHit(p, z, items) }) { act ->
+        Canvas(Modifier.size(wd, hd)) {
+            val k = size.width / w
+            val c = Offset(r * k, r * k)
+            val rr = r * k
+            val down = key in act
+            drawCircle(Color(0x44000000), rr, c + Offset(0f, rr * if (down) 0.05f else 0.14f))
+            val cc = c + Offset(0f, if (down) rr * 0.05f else 0f)
+            val light = if (gba) Color(0xFFBDBDC5) else GbMagentaLight
+            val dark = if (gba) Color(0xFF8A8A94) else GbMagentaDark
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(if (down) dark else light, dark),
+                    center = cc + Offset(-rr * 0.3f, -rr * 0.3f), radius = rr * 1.4f
+                ),
+                rr * if (down) 0.96f else 1f, cc
+            )
+        }
+        if (gba) {
+            val fs = (sv * 0.42f).sp
+            Box(Modifier.size(s), contentAlignment = Alignment.Center) {
+                Text(label, color = Color(0x99FFFFFF), fontSize = fs, fontWeight = FontWeight.Black,
+                    modifier = Modifier.offset(1.2.dp, 1.2.dp))
+                Text(label, color = Color(0xFF55555F), fontSize = fs, fontWeight = FontWeight.Black)
+            }
+        } else {
+            Text(
+                label, color = GbBlue, fontSize = (sv * 0.36f).sp, fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic,
+                modifier = Modifier.align(Alignment.TopStart).offset((r + r * 0.65f).dp, (r + r * 0.7f).dp).rotate(-20f)
+            )
+        }
+    }
+}
+
+/** Taille du bloc A/B d'origine ([GbButtonsAB]) : place de départ de A et B séparés. */
+internal fun abGroupSize(s: Dp, gba: Boolean): Pair<Dp, Dp> {
+    val sv = s.value
+    return (sv * 2 + 20f).dp to (sv * 2 + if (gba) 0f else sv * 0.45f).dp
+}
+
 // ───────────────────────────── SELECT / START GB ─────────────────────────────
 
 private const val SS_W = 220f

@@ -1,6 +1,14 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Émulateur, disposition des boutons** (Smalink) : « Déplacer les boutons » devient **Disposition des boutons
+  (place et taille)** dans le menu du jeu, en mode tactile.
+  - Toucher un bouton le sélectionne : une barre **− 120 % +** apparaît à côté (60 % à 160 %, par pas de 10 %).
+    Toucher le pourcentage remet la taille d'origine. On peut aussi pincer le bouton à deux doigts.
+  - **A et B se placent et se règlent séparément.** Ils ne forment plus un seul bloc : on ne glisse plus le pouce de
+    B à A sans le lever. Une ancienne disposition du bloc A/B est reprise pour les deux boutons.
+  - Taille gardée par bouton et par orientation, comme la place. « Réinitialiser » remet aussi les tailles.
+  - L'entrée n'apparaît pas sur TV ni sur un appareil sans écran tactile.
 - **Saves** : un jeu GBA et un jeu GB du même nom n'écrasent plus la save l'un de l'autre (dossier « (GBA) » à part).
 - **Licences** : « À propos » donne l'adresse du code source (GPL v3) et un bouton **Licences open source**. Ce
   bouton affiche les auteurs, licences et sources de chaque composant repris, et le texte complet de chaque licence :
