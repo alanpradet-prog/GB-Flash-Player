@@ -26,6 +26,11 @@
   une note tenue (ou du silence). La routine choisie doit maintenant faire écrire le pilote dans la puce son
   pendant l'essai. Sur les 12 jeux de contrôle, seul Final Fantasy Legend change. Pour un jeu déjà trouvé :
   « Réinitialiser la bande-son ».
+- **Jukebox : pilotes sans numéro de morceau** (Claude, à la demande de Smalink) : certains pilotes (Alberto José
+  González : Schtroumpfs Nightmare…) n'ont pas de numéro de musique, chaque musique a sa propre entrée dans une table
+  de sauts. Quand la recherche habituelle ne trouve presque rien, l'appel qui lance la musique est redirigé vers
+  chaque entrée de la table. Schtroumpfs Nightmare : 3 musiques → 16 musiques et 3 jingles. Les autres jeux de
+  contrôle ne changent pas. Pour un jeu déjà trouvé : « Réinitialiser la bande-son ».
 - **Jukebox : listes de musiques plus propres** (Claude) : un numéro qui rejoue une musique déjà trouvée avec ses
   parties passées d'un canal à l'autre, ou qui mélange les canaux de plusieurs musiques, n'est plus compté ; une
   piste dont le son reste figé (pilote planté, note tenue) est écartée, ainsi que les numéros qui ne jouent que

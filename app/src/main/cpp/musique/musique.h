@@ -9,7 +9,9 @@
 typedef struct {
 	uint16_t target;   /* adresse appelée pour démarrer la musique */
 	int occurrence;    /* n-ième appel de cette adresse (0 = premier) */
-	int reg;           /* registre portant le numéro : 0=A 1=C 2=E 3=L 4=B 5=D 6=H */
+	int reg;           /* registre portant le numéro : 0=A 1=C 2=E 3=L 4=B 5=D 6=H ; 7 = MUS_REG_JUMP (pas de numéro :
+	                      l'appel est détourné vers une entrée d'une table de sauts, numéro = adresse de l'entrée,
+	                      orig_value = adresse de la 1re entrée de la table) */
 	int orig_value;    /* numéro utilisé par le jeu à l'écran titre */
 	int start_frame;   /* image où le jeu lance ce morceau */
 	uint16_t update;   /* routine de mise à jour du son appelée à chaque image (0 = inconnue) */
@@ -41,6 +43,9 @@ int mus_gamefreak1_songs(const uint8_t *rom, size_t romsize, const int *banks, i
 /* irq = MUS_IRQ_DRIVER : moteur « pilote » (le jeu ne tourne pas) — occurrence = banque, target = init, update = mise
  * à jour, bank_var = adresse de la demande de son (voir gbs_driver_mode). */
 #define MUS_IRQ_DRIVER 5
+/* reg = MUS_REG_JUMP : pilote sans numéro de morceau, une entrée « jp » par morceau (ex. pilote d'Alberto José González,
+ * Schtroumpfs Nightmare) */
+#define MUS_REG_JUMP 7
 /* Moteur Make Software (DuckTales 2…) : complète [e] et liste les numéros de morceaux. 0 = pas ce moteur. */
 int mus_make_songs(const uint8_t *rom, size_t romsize, mus_engine *e, int *values, int max);
 /* Variable RAM de la banque de sons, trouvée dans le code juste avant [target] (0 = pas trouvée). */

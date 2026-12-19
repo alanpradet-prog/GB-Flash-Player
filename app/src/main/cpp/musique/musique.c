@@ -146,7 +146,9 @@ static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 	int n = c->seen++;
 	if (n < c->e->occurrence) return 0;          /* appels précédents : inchangés */
 	if (n == c->e->occurrence) {                 /* l'appel de l'écran titre : on change le numéro */
-		if (c->value >= 0) {
+		int jump = 0;
+		if (c->value >= 0 && c->e->reg == MUS_REG_JUMP) jump = 0x10000 | (c->value & 0xFFFF);   /* appel détourné */
+		else if (c->value >= 0) {
 			*reg_ptr(regs, c->e->reg) = (uint8_t)(c->value & 0xFF);
 			/* moteur à plusieurs banques : on choisit aussi la banque de sons (et sa copie de sauvegarde) */
 			if (c->e->bank_var && c->value > 0xFF) {
@@ -158,7 +160,7 @@ static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 		/* le jeu continue derrière la musique : ses changements d'écran (écran éteint) ne doivent plus couper
 		 * l'interruption qui fait avancer la musique (sinon petits ralentissements) */
 		if (!c->e->update) gbs_lcd_ignore(c->g);
-		return 0;
+		return jump;
 	}
 	return 1;                                    /* appels suivants : ignorés (le morceau continue) */
 }
@@ -410,7 +412,52 @@ static void find_update(const uint8_t *rom, size_t romsize, const char *tmpdir, 
 	free(order); free(cnt);
 }
 
-static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv, int joy) {
+/* ---------------------------------------------------------------- tables de sauts (un « jp » par morceau) */
+/* Suites d'au moins 10 « jp nnnn » dans une banque (vers 0x4000-0x7FFF, ou 0x0000-0x7FFF en banque 0) : adresse
+ * (vue du processeur) de la 1re entrée et nombre d'entrées. Certains pilotes n'ont pas de numéro de morceau : chaque
+ * morceau a sa propre routine de lancement, rangée dans une telle table (Schtroumpfs Nightmare : banque 2, 0x404A,
+ * 8 fonctions du pilote puis les morceaux ; d'après GB2MID, © turboboy215, GPL v3). */
+static int jp_tables(const uint8_t *rom, size_t romsize, uint16_t *addr, int *len, int max) {
+	int n = 0;
+	for (size_t b = 0; (b + 1) * 0x4000 <= romsize; b++) {
+		const uint8_t *p = rom + b * 0x4000;
+		for (int off = 0; off + 30 <= 0x4000; off++) {
+			int k = 0;
+			while (off + 3 * k + 2 < 0x4000 && p[off + 3 * k] == 0xC3 &&
+			       (b == 0 ? p[off + 3 * k + 2] < 0x80 : (p[off + 3 * k + 2] >= 0x40 && p[off + 3 * k + 2] < 0x80))) k++;
+			if (k < 10) continue;
+			uint16_t a = (uint16_t)((b ? 0x4000 : 0) + off);
+			int j; for (j = 0; j < n; j++) if (addr[j] == a) { if (k > len[j]) len[j] = k; break; }
+			if (j == n && n < max) { addr[n] = a; len[n] = k; n++; }
+			off += 3 * k - 1;
+		}
+	}
+	return n;
+}
+static int jp_table_len(const uint8_t *rom, size_t romsize, uint16_t start) {
+	uint16_t a[64]; int l[64]; int n = jp_tables(rom, romsize, a, l, 64);
+	for (int i = 0; i < n; i++) if (a[i] == start) return l[i] > 128 ? 128 : l[i];
+	return 0;
+}
+
+/* Nombre de musiques différentes (dont celle du jeu) avec les 24 numéros avant et après celui de l'écran titre. */
+static int reg_distinct(const uint8_t *rom, size_t romsize, const char *tmpdir, const mus_engine *e) {
+	hj_session *ses = hj_session_open(rom, romsize, tmpdir, e);
+	if (!ses) return 0;
+	uint8_t seen[32][128]; int nseen = 0; double rms[8]; uint32_t h;
+	if (hj_session_measure(ses, -1, 6, rms, &h)) memcpy(seen[nseen++], last_fp, 128);
+	for (int d = -24; d <= 24 && nseen < 32; d++) {
+		if (d == 0) continue;
+		if (!hj_session_measure(ses, (e->orig_value + d) & 0xFF, 6, rms, &h)) continue;
+		int dup = fp_count(last_fp) < 3; for (int j = 0; j < nseen && !dup; j++) if (fp_jacc(seen[j], last_fp) > 0.6) dup = 1;
+		if (!dup && sounding(rms, 6) >= 4) memcpy(seen[nseen++], last_fp, 128);
+	}
+	hj_session_close(ses);
+	if (getenv("GBFP_DEBUG")) fprintf(stderr, "registre %d : %d musiques différentes à ±24 numéros\n", e->reg, nseen);
+	return nseen;
+}
+
+static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv, int joy, int jmode) {
 	struct gbs *g = open_game(rom, romsize, tmpdir);
 	if (!g) return 0;
 	disc_ctx c; memset(&c, 0, sizeof c);
@@ -475,7 +522,7 @@ static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir,
 					int dup = 0; for (int j = 0; j < nc; j++) if (c.log[cand[j]].target == r->target && c.log[cand[j]].occ == r->occ) dup = 1;
 					if (!dup) cand[nc++] = i;
 				}
-		for (int ci = 0; ci < nc && !found; ci++) {
+		for (int ci = 0; ci < nc && !found && !jmode; ci++) {
 			if (progress && progress(priv, ci, nc)) { found = -1; break; }   /* annulé */
 			callrec *r = &c.log[cand[ci]];
 			mus_engine e = { r->target, r->occ, 0, 0, r->frame, 0, 0 };
@@ -510,6 +557,32 @@ static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir,
 			}
 			hj_session_close(ses);
 		}
+		/* pilote à table de sauts (passe jmode, voir mus_discover) : on détourne l'appel vers les entrées de la table ;
+		 * il faut au moins 4 AUTRES musiques */
+		uint16_t jt[16]; int jl[16]; int njt = jmode ? jp_tables(rom, romsize, jt, jl, 16) : 0;
+		int jfound = 0;
+		for (int ci = 0; ci < nc && !jfound && njt > 0; ci++) {
+			if (progress && progress(priv, ci, nc)) { found = -1; break; }   /* annulé */
+			callrec *r = &c.log[cand[ci]];
+			mus_engine e = { r->target, r->occ, MUS_REG_JUMP, 0, r->frame, 0, 0 };
+			e.joy_off = joy_off;
+			double base[8], alt[8]; uint32_t hb, ha;
+			hj_session *ses = hj_session_open(rom, romsize, tmpdir, &e);
+			if (!ses) continue;
+			if (!hj_session_measure(ses, -1, 6, base, &hb) || sounding(base, 6) < 4) { hj_session_close(ses); continue; }
+			uint8_t seen[8][128]; int nseen = 0; memcpy(seen[nseen++], last_fp, 128);
+			for (int t = 0; t < njt && !jfound; t++) {
+				int ok = 0; nseen = 1;
+				for (int k = 0; k < jl[t] && k < 16 && ok < 4; k++) {
+					if (!hj_session_measure(ses, jt[t] + 3 * k, 6, alt, &ha)) continue;
+					int dup = fp_count(last_fp) < 3; for (int j = 0; j < nseen && !dup; j++) if (fp_jacc(seen[j], last_fp) > 0.6) dup = 1;
+					if (!dup && sounding(alt, 6) >= 4 && nseen < 8) { ok++; memcpy(seen[nseen++], last_fp, 128); }
+				}
+				if (getenv("GBFP_DEBUG")) fprintf(stderr, "cand %04X n°%d image %d, table %04X (%d) : %d autres musiques\n", r->target, r->occ, r->frame, jt[t], jl[t], ok);
+				if (ok >= 4) { e.orig_value = jt[t]; find_update(rom, romsize, tmpdir, &e); *out = e; found = 1; jfound = 1; }
+			}
+			hj_session_close(ses);
+		}
 		free(cand);
 	}
 	}
@@ -518,8 +591,21 @@ static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir,
 }
 
 int mus_discover(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv) {
-	int r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 0);
-	if (r == 0) r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 1);
+	int r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 0, 0);
+	if (r == 0) r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 1, 0);
+	/* Rien, ou presque (moins de 4 autres musiques à ±24 numéros : Schtroumpfs Nightmare, 3 variantes trouvées par
+	 * hasard dans H) : pilote sans numéro de morceau ? On essaie les tables de sauts. Astérix & Obélix, même pilote
+	 * mais avec un numéro de morceau, garde sa liste. */
+	if (r >= 0) {
+		uint16_t jt[16]; int jl[16];
+		if (jp_tables(rom, romsize, jt, jl, 16) > 0 && (r == 0 || reg_distinct(rom, romsize, tmpdir, out) < 5)) {
+			mus_engine j;
+			int rj = discover_pass(rom, romsize, tmpdir, &j, progress, priv, 0, 1);
+			if (rj == 0) rj = discover_pass(rom, romsize, tmpdir, &j, progress, priv, 1, 1);
+			if (rj < 0) return rj;
+			if (rj > 0) { *out = j; r = 1; }
+		}
+	}
 	return r;
 }
 
@@ -534,12 +620,16 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 	static uint8_t vfp[256][128]; int chans[256]; for (int i = 0; i < 256; i++) chans[i] = 0;
 	if (classify_seconds < 8) classify_seconds = 8;
 	if (classify_seconds > 60) classify_seconds = 60;
+	/* numéros essayés : 0 à 255, ou les entrées de la table de sauts (MUS_REG_JUMP) */
+	int nvals = 256, jbase = 0;
+	if (e->reg == MUS_REG_JUMP) { jbase = e->orig_value; nvals = jp_table_len(rom, romsize, (uint16_t)jbase); }
 	hj_session *ses = hj_session_open(rom, romsize, tmpdir, e);
 	if (!ses) return 0;
-	for (int v = 0; v < 256 && n < max; v++) {
-		if (progress && progress(priv, v, 256)) { hj_session_close(ses); return -1; }   /* annulé */
+	for (int v = 0; v < nvals && n < max; v++) {
+		if (progress && progress(priv, v, nvals)) { hj_session_close(ses); return -1; }   /* annulé */
 		double rms[64]; uint32_t h;
-		int ok = hj_session_measure(ses, v, classify_seconds, rms, &h);
+		int val = e->reg == MUS_REG_JUMP ? jbase + 3 * v : v;
+		int ok = hj_session_measure(ses, val, classify_seconds, rms, &h);
 		int dup = 0, dup_of = -1;
 		if (ok) { memcpy(vfp[v], last_fp, 128); for (int i = 0; i < n; i++) if (fp_jacc_perm(fps[i], last_fp) > 0.85) { dup = 1; dup_of = out[i].value; }
 		          if (!dup && fp_recomposed(last_fp, fps, n)) dup = 2; }
@@ -549,19 +639,19 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 		int partial = ok && nch == 1 && ((v >= 1 && chans[v - 1] >= 2 && fp_in(last_fp, vfp[v - 1]) > 0.8) ||
 		                                 (v >= 2 && chans[v - 2] >= 2 && fp_in(last_fp, vfp[v - 2]) > 0.8));
 		if (ok) chans[v] = nch;
-		if (getenv("GBFP_DEBUG")) fprintf(stderr, "v=%02X ok=%d son=%d dup=%d canaux=%d partiel=%d notes=%d de=%d ecr=%d,%d,%d,%d,%d,%d,%d,%d\n", v, ok, ok ? sounding(rms, 6) : -1, dup, nch, partial, ok ? fp_count(last_fp) : -1, dup_of, last_wr[0], last_wr[1], last_wr[2], last_wr[3], last_wr[4], last_wr[5], last_wr[6], last_wr[7]);
+		if (getenv("GBFP_DEBUG")) fprintf(stderr, "v=%02X ok=%d son=%d dup=%d canaux=%d partiel=%d notes=%d de=%d ecr=%d,%d,%d,%d,%d,%d,%d,%d\n", val, ok, ok ? sounding(rms, 6) : -1, dup, nch, partial, ok ? fp_count(last_fp) : -1, dup_of, last_wr[0], last_wr[1], last_wr[2], last_wr[3], last_wr[4], last_wr[5], last_wr[6], last_wr[7]);
 		/* son figé : ça sonne mais le pilote n'écrit plus rien dans la puce son (pilote planté, numéro hors de sa
 		 * table : une note reste tenue). Ce n'est pas une musique (ex. Schtroumpfs Nightmare 35 et 43). */
 		int frozen = ok && sounding(rms, 6) >= 4 && last_wr[2] + last_wr[3] + last_wr[4] + last_wr[5] == 0;
 		if (!ok || sounding(rms, 6) == 0 || dup || partial || frozen) {
 			/* fin de la liste : 4 numéros de suite sans nouveau morceau, une fois passé le numéro de l'écran titre */
-			if (n > 0 && v > e->orig_value && ++misses >= 4) break;
+			if (n > 0 && e->reg != MUS_REG_JUMP && v > e->orig_value && ++misses >= 4) break;
 			continue;
 		}
 		misses = 0;
 		memcpy(fps[n], last_fp, 128);
 		int last = 0; for (int s = 0; s < classify_seconds; s++) if (rms[s] > LOUD) last = s + 1;
-		out[n].value = v;
+		out[n].value = val;
 		out[n].seconds = last;
 		out[n].jingle = last <= 12 && last < classify_seconds - 1;
 		{ int w[7]; for (int s = 0; s < 7; s++) w[s] = last_wr[s + 1];
