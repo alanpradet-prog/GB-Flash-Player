@@ -3,6 +3,15 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 19/12/2026 — Vérification avec GB2MID (Claude, branche `duree-generique`)
+Smalink : « vérifie au max avec GB2MID… pas d'autres surprises », puis « la question c'est sur les 3413 autres ». GB2MID (turboboy215) compilé sous Linux pour la vérification (scratchpad, hors dépôt : `gcc -m32`, en-têtes Windows remplacés, 8 pilotes non compilables remplacés par des bouchons) et lancé sur les 12 ROM de contrôle.
+- Schtroumpfs Nightmare : GB2MID 18 morceaux = entrées 8 à 25 de la table (0x4062–0x4095). Nous : les 18, l'entrée 21 (titre) étant vue par l'entrée 0 (0x404A = mise à jour du pilote, qui laisse jouer la musique du titre) ; en trop : 0x4056 (bruitage 5 s puis note tenue, GB2MID ne le prend pas). Correctif : jingle si le pilote cesse d'écrire avant 12 s (`wend`, via `last_wr`).
+- Final Fantasy Legend : GB2MID 17 musiques (son n° 1 = silence) = nos 1 à 17 ; en trop 18, 21, 24 (données après la table). Correctif : deux numéros « pauvres » de suite après le numéro du titre = fin de table, la suite est écartée (21, 24 ; 18 reste).
+- DuckTales : GB2MID 11 = nos 65 à 75 (9 musiques + 74, 75 jingles) ; nos 1–33 sont des bruitages classés jingles. Astérix : GB2MID 16 = nos 16 musiques.
+- Listes avant/après sur les 9 jeux : seuls FFL et Schtroumpfs changent.
+- Pour les ~3 400 autres jeux (pas de ROM) : audit par pilote d'après le code et les docs `Info/` de GB2MID. Familles où le jeu ne lance pas ses musiques par un numéro (adresses dans le code) : Digital Eclipse (Jeremy Mikas, 31 jeux : Powerpuff Girls, Mortal Kombat 4, 1942, Army Men…), anciennes versions d'Alberto José González (Pop Up, Bomb Jack, Astérix 1993, Metal Masters…), Alleyway / Baseball, Nintendo Software Technology (Bionic Commando Elite Forces, Crystalis), Distinctive Software (4 jeux), début de Kouji Murata (routines par niveau). 774 entrées de GB2MID ont une liste faite à la main (CFG : TOSE, Sachen…), sans dire comment le jeu lance la musique.
+Reste à faire : tester une ROM de ces familles (Powerpuff Girls, Alleyway, Crystalis…) avant d'envisager un mode « sites d'appel » (relever dans la ROM les `ld hl/de, adresse` ou `ld a, n` avant chaque appel de la routine qui lance la musique).
+
 ## 19/12/2026 — Tables de sauts : Schtroumpfs Nightmare (Claude, branche `duree-generique`)
 Smalink : « on peut rien faire pour les Schtroumpfs ? ». GB2MID (turboboy215, `GBMLIB/AJG.C`, version 4 du pilote d'Alberto José González, ligne Lucky Luke / Smurfs' Nightmare) : pas de numéro de morceau ; table « jp » en début de banque (ici banque 2, 0x404A, 27 entrées) = 8 fonctions du pilote puis une routine de lancement par morceau (`ld de, liste / call StartMusicChN`). D'où l'échec de tous les essais de registres. Rip GBS de la version GBC : 34 morceaux (OCRemix chip/539).
 - `gbcpu.c` : le crochet d'appel peut renvoyer `0x10000 | adresse` pour détourner l'appel (1 = ignoré, 0 = normal, comme avant).

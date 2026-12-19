@@ -653,6 +653,10 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 		int last = 0; for (int s = 0; s < classify_seconds; s++) if (rms[s] > LOUD) last = s + 1;
 		out[n].value = val;
 		out[n].seconds = last;
+		/* le pilote cesse d'écrire dans la puce son avant 12 s et ne reprend plus : c'est un jingle ou un bruitage,
+		 * même si une note reste tenue ensuite (ex. Schtroumpfs Nightmare, entrée 0x4056 : 5 s puis note figée) */
+		int wend = 0; for (int s = 0; s < classify_seconds && s < 64; s++) if (last_wr[s] > 0) wend = s + 1;
+		if (wend < last) last = wend;
 		out[n].jingle = last <= 12 && last < classify_seconds - 1;
 		{ int w[7]; for (int s = 0; s < 7; s++) w[s] = last_wr[s + 1];
 		  for (int a = 0; a < 7; a++) for (int b = a + 1; b < 7; b++) if (w[b] < w[a]) { int t = w[a]; w[a] = w[b]; w[b] = t; }
@@ -671,10 +675,15 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 	if (nm >= 5) {
 		for (int a = 0; a < nm; a++) for (int b = a + 1; b < nm; b++) if (ws[b] < ws[a]) { int t = ws[a]; ws[a] = ws[b]; ws[b] = t; }
 		int p90 = ws[nm * 9 / 10];
-		int j = 0;
-		for (int i = 0; i < k; i++) {
+		/* fin de la table : deux numéros pauvres de suite après celui de l'écran titre, la table du jeu est finie et
+		 * tout ce qui suit est lu dans d'autres données (ex. Final Fantasy Legend 21 et 24 après 19 et 20 ; GB2MID
+		 * y compte 17 musiques, nos numéros 1 à 17) */
+		int j = 0, run = 0, cut = 0;
+		for (int i = 0; i < k && !cut; i++) {
 			int poor = !out[i].jingle && nnotes[i] < 20 && wmed[i] * 5 < p90;
 			if (getenv("GBFP_DEBUG") && poor) fprintf(stderr, "pauvre : %d (notes %d, %d écr/s, 9e décile %d)\n", out[i].value, nnotes[i], wmed[i], p90);
+			run = poor && out[i].value > e->orig_value ? run + 1 : 0;
+			if (run >= 2) { cut = 1; if (getenv("GBFP_DEBUG")) fprintf(stderr, "fin de table après %d\n", out[i].value); }
 			if (!poor) out[j++] = out[i];
 		}
 		k = j;

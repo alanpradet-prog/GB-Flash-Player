@@ -31,6 +31,11 @@
   de sauts. Quand la recherche habituelle ne trouve presque rien, l'appel qui lance la musique est redirigé vers
   chaque entrée de la table. Schtroumpfs Nightmare : 3 musiques → 16 musiques et 3 jingles. Les autres jeux de
   contrôle ne changent pas. Pour un jeu déjà trouvé : « Réinitialiser la bande-son ».
+- **Jukebox : listes vérifiées avec GB2MID** (Claude, à la demande de Smalink) : un son dont le jeu cesse de
+  s'occuper avant 12 s est classé en jingle, même si une note reste tenue ensuite (Schtroumpfs Nightmare : un
+  bruitage de 5 s n'est plus une musique). Les numéros lus après la fin de la table du jeu ne sont plus gardés
+  (Final Fantasy Legend : 20 → 18 pistes, les 17 musiques que GB2MID trouve + 1). Les autres jeux de contrôle ne
+  changent pas. Pour un jeu déjà trouvé : « Réinitialiser la bande-son ».
 - **Jukebox : listes de musiques plus propres** (Claude) : un numéro qui rejoue une musique déjà trouvée avec ses
   parties passées d'un canal à l'autre, ou qui mélange les canaux de plusieurs musiques, n'est plus compté ; une
   piste dont le son reste figé (pilote planté, note tenue) est écartée, ainsi que les numéros qui ne jouent que
