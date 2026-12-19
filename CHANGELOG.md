@@ -21,6 +21,11 @@
     Corrections : les vibratos et les réglages de longueur de note ne cachent plus la boucle, une longue intro n'est
     plus prise pour une boucle courte, un canal qui répète une seule note est ignoré. Les routes génériques
     « Extraits » (DuckTales 2) ne sont pas mesurées : elles gardent 3 min.
+- **Jukebox : musique figée sur certains jeux du commerce** (Claude, signalé par Smalink sur Final Fantasy Legend) :
+  la recherche pouvait garder une mauvaise routine de mise à jour du son : la musique démarrait puis restait sur
+  une note tenue (ou du silence). La routine choisie doit maintenant faire écrire le pilote dans la puce son
+  pendant l'essai. Sur les 12 jeux de contrôle, seul Final Fantasy Legend change. Pour un jeu déjà trouvé :
+  « Réinitialiser la bande-son ».
 - **Jukebox : musiques GBT Player** (Smalink) :
   - Le Jukebox trouve le pilote GBT Player dans les ROM Game Boy et Game Boy Color (variantes GB Studio / GBVM,
     GBDK et RGBDS) et joue ses morceaux avec SameBoy. Chaque morceau candidat est vérifié à l'écoute avant d'être

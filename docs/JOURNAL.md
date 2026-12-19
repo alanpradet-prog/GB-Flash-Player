@@ -3,6 +3,10 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 19/12/2026 — Final Fantasy Legend : note figée (Claude, branche `duree-generique`)
+Smalink : FF Legend joue une note tenue. `find_update` (musique.c) avait gardé 0x0722 : ignorée, elle coupe bien le son du jeu, mais appelée seule au vblank elle n'appelle pas le pilote ; la note en cours reste dans la puce son, donc l'essai « ça sonne 6 s sur 8 » passait. Ajout de `wr_sec` (écritures FF10–FF26 par seconde dans `hj_io`, copiées dans `last_wr`) : la routine doit aussi faire écrire le pilote au moins 6 s sur 7. FF Legend → 0x4003, mêmes écritures que le jeu complet. Les 11 autres jeux de contrôle : moteur trouvé identique avant/après. Un album déjà enregistré garde l'ancien moteur (réinitialiser la bande-son).
+Reste : la liste FF Legend est trop longue (117 pistes, les numéros au-delà de ~85 rejouent les premiers, beaucoup de bruitages) ; Schtroumpfs Nightmare : 2 pistes cassées (plantage, note figée), autre cause.
+
 ## 19/12/2026 — Jeux de contrôle (Claude, branche `duree-generique`)
 Vérification sur les ROM de contrôle de Smalink, avec correction de ce qu'elles ont montré :
 - **Tetris** réécrit FF24–26 à chaque image : la fin d'un morceau n'était jamais vue. `LoopFinder.last` ne compte plus que les canaux 1–4 ; codage `ended(s) = -2 - s` (les fins très courtes passent).

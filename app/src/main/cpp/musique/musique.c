@@ -103,6 +103,7 @@ typedef struct {
 	double sec_acc[64]; long sec_cnt[64]; long rate;
 	unsigned chmask;      /* canaux déclenchés après le lancement du morceau (bit 0..3) */
 	uint8_t fp[128];      /* notes jouées : ensemble des (canal, fréquence) écrits après le lancement */
+	int wr_sec[64];       /* écritures dans la puce son, par seconde après le lancement */
 } hj_ctx;
 
 static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
@@ -181,6 +182,10 @@ static void hj_sound(struct gbs *g, struct gbs_output_buffer *b, void *priv) {
 static void hj_io(struct gbs *g, cycles_t cy, uint32_t addr, uint8_t v, void *priv) {
 	hj_ctx *c = priv;
 	if (!c->fired) return;
+	if (addr >= 0xff10 && addr <= 0xff26) {
+		int sec = (c->frame - c->fired_frame) * FRAME_MS / 1000;
+		if (sec >= 0 && sec < 64) c->wr_sec[sec]++;
+	}
 	/* empreinte des notes (insensible aux petits décalages dans le temps) */
 	int bank = addr == 0xff13 ? 0 : addr == 0xff18 ? 1 : addr == 0xff1d ? 2 : addr == 0xff22 ? 3 : -1;
 	if (bank >= 0) { int bit = bank * 256 + v; c->fp[bit >> 3] |= (uint8_t)(1u << (bit & 7)); }
@@ -189,6 +194,7 @@ static void hj_io(struct gbs *g, cycles_t cy, uint32_t addr, uint8_t v, void *pr
 	else if (addr == 0xff1e) c->chmask |= 4; else if (addr == 0xff23) c->chmask |= 8;
 }
 static int last_chmask;   /* canaux du dernier morceau mesuré (fil de la recherche) */
+static int last_wr[64];   /* écritures son par seconde du dernier morceau mesuré */
 static uint8_t last_fp[128];
 static int fp_count(const uint8_t *a) { int n = 0; for (int i = 0; i < 128; i++) n += __builtin_popcount(a[i]); return n; }
 /* ressemblance (0..1) : notes communes / toutes les notes */
@@ -272,6 +278,7 @@ static int hj_session_measure(hj_session *s, int value, int seconds, double *sec
 	for (int k = 0; k < seconds && k < 64; k++) sec_rms[k] = c.sec_cnt[k] ? c.sec_acc[k] / c.sec_cnt[k] : 0;
 	*hash = c.hash;
 	last_chmask = c.chmask;
+	memcpy(last_wr, c.wr_sec, sizeof last_wr);
 	memcpy(last_fp, c.fp, sizeof last_fp);
 	return 1;
 }
@@ -353,7 +360,12 @@ static void find_update(const uint8_t *rom, size_t romsize, const char *tmpdir, 
 		mus_engine t = *e; t.update = killers[i];
 		t.irq = (cnt[killers[i]] + span / 2) / span > 1 ? 2 : 0;
 		double rms[64]; uint32_t h;
-		if (hijack_measure(rom, romsize, tmpdir, &t, -1, 8, rms, &h) && sounding(rms, 8) >= 6) { *e = t; break; }
+		/* le pilote doit continuer d'écrire dans la puce son : une note figée (routine qui n'appelle pas le
+		 * pilote, ex. Final Fantasy Legend 0x0722) « sonne » encore mais n'est pas de la musique */
+		if (hijack_measure(rom, romsize, tmpdir, &t, -1, 8, rms, &h) && sounding(rms, 8) >= 6) {
+			int live = 0; for (int k = 1; k < 8; k++) if (last_wr[k] > 0) live++;
+			if (live >= 6) { *e = t; break; }
+		}
 	}
 	free(order); free(cnt);
 }
