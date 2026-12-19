@@ -27,7 +27,7 @@ public final class Playlist {
     public final String profile;
     public final boolean ladx, generic, gba;
     private final byte[] driver;
-    private final boolean tetris,maxmod,oracle;
+    private final boolean tetris,maxmod,oracle,gbt;
     private int[] hugeRoutines;
     private boolean huge;   // [GB Flash Player] profil hUGEDriver (GB Studio)
     public byte[] legacyDriver;
@@ -42,6 +42,7 @@ public final class Playlist {
     public Playlist(byte[] rom, SongTables.Catalog catalog, String recognition,byte[] driver) {
         this.driver=driver;
         this.rom=rom;
+        gbt="GBT".equals(recognition);
         generic=recognition.startsWith("APU/");
         maxmod="MAXMOD".equals(recognition);
         tetris="TETRIS".equals(recognition);
@@ -58,6 +59,10 @@ public final class Playlist {
             start=0;
             profile="Oracle of "+("AGES".equals(recognition) ? "Ages" : "Seasons")+" · SameBoy";
             Oracles.songs(recognition,tracks);
+        } else if(gbt && Gbt.matches(rom)) {
+            start=0;
+            profile="GBT Player · SameBoy";
+            Gbt.songs(rom,tracks);
         } else if(tetris) {
             if(!Tetris.matches(rom)) throw new IllegalArgumentException("Révision de Tetris inconnue");
             start=0;
@@ -198,6 +203,12 @@ public final class Playlist {
         }
         if(maxmod) return new Maxmod(rom,t);
         if(oracle) return new RomAudio(Oracles.build(rom,t.id),Player.RATE,new int[0]);
+        if(gbt) {
+            // Validate the bank/address pair even for a cached or renamed track.
+            for(Track song:tracks) if(song.index==t.index && song.id==t.id)
+                return new RomAudio(Gbt.build(rom,song),Player.RATE,new int[0]);
+            throw new IllegalArgumentException("Invalid GBT track");
+        }
         if(tetris) return new RomAudio(Tetris.build(rom,t.id),Player.RATE,new int[0]);
         if(hugeMode==0 && hugeRoutines!=null)
             return new RomAudio(Huge.embedded(rom,t,hugeRoutines),Player.RATE,new int[0]);

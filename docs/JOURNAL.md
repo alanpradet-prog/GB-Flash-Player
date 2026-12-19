@@ -3,6 +3,20 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 19/12/2026 — Détection GBT Player générique (Smalink, branche `gbt-player-alan`)
+La banque fixe est contrôlée lors du calcul de l’empreinte. La recherche associe les routines de démarrage, de boucle et de mise à jour par leurs adresses de RAM communes. Le profil de Sanctuary DX reste prioritaire. Les autres ROM utilisent le menu musical reconnu, les références de scripts GBVM ou les tables à entrées de 2, 3 ou 4 octets. Vérification des 64 lignes, du premier motif lu et de la présence de PCM actif avec SameBoy. En cas d’échec, la recherche habituelle reste disponible.
+
+Limites connues. Les pilotes modifiés peuvent échapper aux signatures. Les effets et jingles peuvent apparaître sans titre. Une introduction silencieuse de plus de neuf secondes peut être ignorée. La vitesse par défaut est 6 avec une mise à jour par trame quand la cadence n’est pas identifiable. Le pilote GB Studio reconnu utilise le timer à 64 Hz. Maximum de 256 entrées. Les albums réussis et les pilotes forcés sont conservés.
+
+Tests sur ordinateur. Quatre ROM synthétiques avec les pilotes RGBDS de référence, deux notes distinctes par ROM, vérification des doublons et des tables invalides. MBC5 vérifié aussi en banques 258 et 259. Pour reproduire, utiliser RGBDS 0.9.4 et lancer après la compilation hôte `bash music/tests/test-gbt-rgbds.sh <rgbds_example-v2.1.1> <gb/rgbds/rgbds_example-130e486> <build-hôte> <rgbds_example-v1.2.1>`. Référence [GBT Player](https://github.com/AntonioND/gbt-player), aucun pilote externe intégré à l’APK. À tester sur d’autres jeux et téléphones.
+
+## 19/12/2026 — Sanctuary DX v3.1 (rajout-gbt-player)
+Profil GBT Player ciblé par la clé SHA-1 de la bibliothèque. Les commandes du menu GBVM donnent les titres, banques et adresses, dédoublonnés par banque et adresse. SameBoy exécute les routines de la ROM sur une copie en mémoire. Vitesse 7, mise à jour à 64 Hz. Le choix manuel du moteur reste prioritaire.
+
+Contrôles locaux sur la ROM fournie, sans l’ajouter au dépôt. Les 18 extraits de 12 secondes produisent 18 empreintes PCM distinctes. Pause, reprise, ancien cache vide, conservation des titres, renommage et relecture depuis le cache vérifiés sur ordinateur. Tests synthétiques du module réussis. À confirmer sur Android pour la fidélité et les boucles complètes.
+
+Pour reproduire le test optionnel avec une copie locale, lancer `bash music/test-host.sh /chemin/vers/SanctuaryDX.gbc`. Sans argument, le script utilise uniquement les tests synthétiques.
+
 ## 13/12/2026 — Android Auto (Claude, branche `android-auto`)
 - Branche partie de `music-background`, qui contient `MusicService`.
 - `MusicService` devient un `MediaBrowserService` (classe d'Android, sans nouvelle bibliothèque).

@@ -37,6 +37,7 @@ public final class LibraryIndex {
         if (oracle!=null) return oracle;
         if (Tetris.matches(data)) return "TETRIS";
         if (Kanto.matches(data)) return "KANTO";
+        if (Gbt.matches(data)) return "GBT";
         return Huge.scan(data,null) ? "HUGE" : null;
     }
     static boolean validHeader(byte[] rom) {

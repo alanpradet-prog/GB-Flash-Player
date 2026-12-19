@@ -2,6 +2,9 @@ package fr.alanpradet.fgbxplayer.music
 
 import android.content.Context
 import music.CallDriver
+import music.GbtDriver
+import fr.alanpradet.fgbxplayer.R
+import fr.alanpradet.fgbxplayer.i18n.tr
 import music.LibraryIndex
 import music.Playlist
 import music.SongTables
@@ -10,7 +13,7 @@ import java.util.function.BooleanSupplier
 /**
  * [GB Flash Player] Moteurs de musique spécialisés de Smalink (GBRew.fr, GBMusicTest, module :music) :
  * - profils dédiés, essayés EN PREMIER : Zelda Link's Awakening DX (libgme, 97 titres), Zelda Oracle of Ages /
- *   Seasons, Tetris (SameBoy), jeux GB Studio (hUGEDriver), homebrews GBA Butano (Maxmod) ;
+ *   Seasons, Tetris (SameBoy), jeux GB Studio (hUGEDriver, GBT Player), homebrews GBA Butano (Maxmod) ;
  * - recherche générique SameBoy (tables GB2MID, puis appels), essayée EN DERNIER, si notre moteur ne trouve rien.
  * Pokémon Rouge / Bleu (profil KANTO) et les jeux GBA du commerce (MP2K) restent sur nos moteurs (titres,
  * versions modifiées). Route enregistrée avec le jeu : "" = nos moteurs (gbsplay / libgbfpgba).
@@ -31,11 +34,17 @@ internal object Specialized {
     }
 
     /** Profil dédié (1er essai). null = aucun : on passe à nos moteurs. */
-    fun dedicated(ctx: Context, data: ByteArray, md5: String, gba: Boolean): Pair<String, List<MusicTrack>>? {
+    fun dedicated(ctx: Context, data: ByteArray, md5: String, gba: Boolean, cancel: BooleanSupplier = BooleanSupplier { false }): Pair<String, List<MusicTrack>>? {
         val route = if (gba) {
             LibraryIndex().findGba("", data.size.toLong()) { data }     // seulement "MAXMOD" (homebrews Butano)
         } else {
             if (data.size < 32768) return null
+            if (md5 != CHANTEY && GbtDriver.supported(data) && !music.Gbt.matches(data)) {
+                val songs = GbtDriver.discover(data, cancel)
+                if (songs.isNotEmpty()) return "GBT_AUTO" to tracksOf(songs).map {
+                    if (it.name.isEmpty()) it.copy(name = tr(R.string.track_default, it.number)) else it
+                }
+            }
             if (md5 == CHANTEY) "HUGE" else LibraryIndex.direct(data)?.takeIf { it != "KANTO" }
         } ?: return null
         val tracks = tracksOf(playlist(ctx, data, route).tracks)
@@ -61,6 +70,7 @@ internal object Specialized {
 
     /** Nom du moteur réellement utilisé pour une route (moteurs existants, intégrés par Smalink). */
     fun engineName(route: String): String = when {
+        route == "GBT" || route == "GBT_AUTO" -> "GBT Player · SameBoy"
         route == "MAXMOD" -> "Maxmod"
         route == "HUGE" -> "hUGEDriver · SameBoy"
         route == "AGES" || route == "SEASONS" || route == "TETRIS" || route == "CALL" || route.startsWith("APU/") -> "SameBoy"
@@ -79,6 +89,7 @@ internal object Specialized {
     fun open(ctx: Context, data: ByteArray, route: String, track: MusicTrack): Pair<music.AudioSource, Playlist.Track> {
         val p = track.params
         val t = Playlist.Track(p[0], p[1], p[2], p[3], p[4], track.name)
+        if (route == "GBT_AUTO") return GbtDriver.open(data, t) to t
         return if (route == "CALL") CallDriver.open(data, t) to t else playlist(ctx, data, route).open(t) to t
     }
 }

@@ -1,6 +1,13 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Jukebox : musiques GBT Player** (Smalink) :
+  - Le Jukebox trouve le pilote GBT Player dans les ROM Game Boy et Game Boy Color (variantes GB Studio / GBVM,
+    GBDK et RGBDS) et joue ses morceaux avec SameBoy. Chaque morceau candidat est vérifié à l'écoute avant d'être
+    gardé.
+  - The Mayor of Sanctuary DX v3.1 : les 18 morceaux de son menu musical, avec leurs titres.
+  - Les jeux dont la bande-son n'avait pas été trouvée sont réexaminés une fois. Les albums déjà trouvés ne
+    changent pas.
 - **Saves** : un jeu GBA et un jeu GB du même nom n'écrasent plus la save l'un de l'autre (dossier « (GBA) » à part).
 - **Licences** : « À propos » donne l'adresse du code source (GPL v3) et un bouton **Licences open source**. Ce
   bouton affiche les auteurs, licences et sources de chaque composant repris, et le texte complet de chaque licence :
