@@ -77,11 +77,12 @@ internal object Specialized {
         else -> "Game Music Emu (GBS)"   // Zelda Link's Awakening DX
     } + " · " + route
 
-    /** Durée d'un tour (intro + boucle) en secondes, ou -1 si inconnue. Seulement hUGEDriver (GB Studio) pour l'instant. */
+    /** Durée d'un tour (intro + boucle) en secondes, ou -1 si inconnue : hUGEDriver, Maxmod et GBT Player (GB Studio, GBDK, RGBDS). */
     fun passSeconds(ctx: Context, data: ByteArray, route: String, track: MusicTrack): Double {
-        if (route != "HUGE" && route != "MAXMOD") return -1.0
+        if (route != "HUGE" && route != "MAXMOD" && route != "GBT" && route != "GBT_AUTO") return -1.0
         val p = track.params
-        return try { playlist(ctx, data, route).passSeconds(Playlist.Track(p[0], p[1], p[2], p[3], p[4], track.name)) }
+        val t = Playlist.Track(p[0], p[1], p[2], p[3], p[4], track.name)
+        return try { if (route == "GBT_AUTO") GbtDriver.passSeconds(data, t) else playlist(ctx, data, route).passSeconds(t) }
         catch (_: Exception) { -1.0 }
     }
 

@@ -236,11 +236,94 @@ public final class GbtDriver {
         return tracks;
     }
 
-    public static RomAudio open(byte[] r,Playlist.Track t) {
+    /** Sanctuary DX v3.1 : routines connues (voir Gbt.build), lignes de longueur variable, 64 Hz. */
+    private static GbtDriver sanctuary() { return new GbtDriver(0x06f0,0x07bc,0x07d5,2,true,7,false); }
+
+    /**
+     * [GB Flash Player] Durée d'UN tour du morceau (intro + boucle) en secondes, ou -1 si on ne peut pas la calculer.
+     * Pilote de la ROM détecté (ou profil Sanctuary DX) ; mise à jour à 64 Hz (minuteur, GB Studio) ou 59,73 Hz (VBlank).
+     */
+    public static double passSeconds(byte[] r,Playlist.Track t) {
+        GbtDriver d=Gbt.matches(r) ? sanctuary() : detect(r);
+        if(d==null || r.length%BANK!=0 || t.index<=0 || t.index>=r.length/BANK ||
+            t.id<BANK || t.id>2*BANK-d.width) return -1;
+        long ticks=d.passTicks(r,t);
+        return ticks>0 ? ticks/(d.timer ? 64.0 : 4194304.0/70224) : -1;
+    }
+
+    /**
+     * Ticks d'un tour, comme gbt_update : une ligne dure « vitesse » ticks (00 = 256), la fin de la liste d'ordres
+     * ramène à l'ordre 0, le tour est fini quand on retombe sur une position déjà jouée (ordre, ligne, vitesse).
+     * v1 (lignes fixes, 2 octets par canal) : effet 1 = saut à l'ordre xx, 2 = coupure vers la ligne xx de l'ordre
+     * suivant, 3 = vitesse ; après un saut la ligne n'avance pas.
+     * v2/v3 (lignes variables) : effet 8 = saut, 9 = coupure, 10 = vitesse, appliqués APRÈS l'avancée de la ligne
+     * (une coupure sur la ligne 63 saute donc un ordre de plus, comme le pilote). Canaux traités dans l'ordre 1 à 4.
+     * Inconnue (-1) quand le pilote lirait hors de la liste : saut au-delà de la fin (v2/v3), ou coupure sur le
+     * dernier ordre avec un pilote v2 (GB Studio, GBDK), qui joue alors l'adresse 0 au lieu de revenir au début.
+     */
+    private long passTicks(byte[] r,Playlist.Track t) {
+        try {
+            List<Integer> patterns=order(r,(t.index-1)*BANK+t.id);
+            if(patterns==null) return -1;
+            int count=patterns.size(),speed=tempo(r,t)&255,pattern=0,step=0;
+            long ticks=0;
+            Set<Integer> seen=new HashSet<>();
+            while(seen.add(pattern<<16|step<<8|speed)) {
+                int pos=patterns.get(pattern);
+                if(fixedRows) pos+=step*8;
+                else for(int i=0;i<step*4;i++) pos+=command(r,pos);
+                boolean jumped=false;
+                if(!fixedRows && ++step==64) { step=0; if(++pattern==count) pattern=0; }
+                for(int ch=0;ch<4;ch++) {
+                    int op=r[pos]&255,fx=-1,arg=0;
+                    if(fixedRows) {
+                        if(op<128) { fx=op&7; arg=r[pos+1]&255; }
+                        // v1 -> codes v2/v3
+                        fx=fx==1 ? 8 : fx==2 ? 9 : fx==3 ? 10 : -1;
+                        pos+=2;
+                    } else {
+                        if(op>=128 && r[pos+1]<0) {
+                            int b=r[pos+1]&255;
+                            fx=ch==2 ? (b>>4)&7 : b&15;
+                            arg=r[pos+2]&255;
+                        } else if(op>=64 && op<128) { fx=op&15; arg=r[pos+1]&255; }
+                        pos+=command(r,pos);
+                    }
+                    if(fx==8) {
+                        // v2/v3 don't check the target: past the list they read a null pointer.
+                        if(!fixedRows && arg>=count) return -1;
+                        pattern=arg; step=0; jumped=true;
+                    } else if(fx==9) {
+                        step=arg; jumped=true;
+                        // Only v3 (width 3/4) loops here; v2 then plays from address 0.
+                        if(++pattern==count) { if(width==2 && !fixedRows) return -1; pattern=0; }
+                    }
+                    else if(fx==10) speed=arg;
+                }
+                ticks+=speed==0 ? 256 : speed;
+                if(fixedRows && !jumped && ++step==64) { step=0; pattern++; }
+                if(pattern==count) pattern=0;
+                if(pattern>count || step>=64) return -1;
+            }
+            return ticks;
+        } catch(RuntimeException e) {
+            return -1;
+        }
+    }
+
+    // Length of one channel command in the variable-row format (see patternEnd).
+    private static int command(byte[] r,int pos) {
+        int op=r[pos]&255;
+        return op>=128 ? (r[pos+1]<0 ? 3 : 2) : op>=64 ? 2 : 1;
+    }
+
+    public static RomAudio open(byte[] r,Playlist.Track t) { return open(r,t,Player.RATE,new int[0]); }
+
+    static RomAudio open(byte[] r,Playlist.Track t,int rate,int[] watch) {
         GbtDriver d=detect(r);
         if(d==null || r.length%BANK!=0 || t.index<=0 || t.index>=r.length/BANK ||
             t.id<BANK || t.id>2*BANK-d.width || d.order(r,(t.index-1)*BANK+t.id)==null)
             throw new IllegalArgumentException("Invalid GBT table");
-        return new RomAudio(d.image(r,t),Player.RATE,new int[0]);
+        return new RomAudio(d.image(r,t),rate,watch);
     }
 }

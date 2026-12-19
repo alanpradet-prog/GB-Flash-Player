@@ -74,7 +74,10 @@ public final class TestGbt {
             }
             String signature=Base64.getEncoder().encodeToString(md.digest());
             assert prints.add(signature);
-            System.out.printf("%02X:%04X %d %s %s%n",t.index,t.id,active,signature,t.label);
+            // One pass from the song data, -1 if the driver would leave the order list.
+            double pass=list.passSeconds(t);
+            assert pass==-1 || pass>1 : pass;
+            System.out.printf("%02X:%04X %d %s %s (tour %.1f s)%n",t.index,t.id,active,signature,t.label,pass);
         }
         assert Arrays.equals(before,rom);
         rom[0x4000]^=1;

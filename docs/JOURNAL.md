@@ -3,6 +3,13 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 19/12/2026 — Durée réelle des morceaux GBT (Claude, branche `gbt-player-alan`)
+`GbtDriver.passSeconds` rejoue seulement l'avancée des lignes, comme `gbt_update` : vitesse (ticks par ligne, 00 = 256), saut à un ordre, coupure vers une ligne de l'ordre suivant, fin de la liste = ordre 0. Le tour s'arrête quand (ordre, ligne, vitesse) se répète. v1 (lignes fixes) : effets 1/2/3, la ligne n'avance pas après un saut. v2/v3 : effets 8/9/10 appliqués après l'avancée de la ligne. Cadence 64 Hz (minuteur, GB Studio) ou 59,73 Hz (VBlank). Branché sur les routes `GBT` (Sanctuary DX) et `GBT_AUTO` via `Specialized.passSeconds`, donc même règle que hUGEDriver : 1 tour (2 sous 30 s) puis fondu de 8 s.
+
+Durée inconnue (repli 3 min) quand le pilote lirait hors de la liste : saut au-delà de la fin, ou coupure sur le dernier ordre avec un pilote v2 (GB Studio, GBDK). Vérifié sur le pilote v2.1.1 : il joue alors des octets depuis l'adresse 0 au lieu de revenir au début.
+
+Tests sur ordinateur. Fixtures RGBDS v1.2.1, v2.1.1, v3 et v3 MBC5 étendues avec deux morceaux à effets (changement de vitesse + coupure, saut d'ordre). Pour chaque pilote, la durée calculée est comparée à la boucle mesurée en émulation (relecture d'une même ligne dans SameBoy) : écart sous 2 ms. `TestGbt` affiche aussi le tour des 18 morceaux de Sanctuary DX quand la ROM est fournie. À vérifier sur téléphone avec de vrais jeux GB Studio.
+
 ## 19/12/2026 — Détection GBT Player générique (Smalink, branche `gbt-player-alan`)
 La banque fixe est contrôlée lors du calcul de l’empreinte. La recherche associe les routines de démarrage, de boucle et de mise à jour par leurs adresses de RAM communes. Le profil de Sanctuary DX reste prioritaire. Les autres ROM utilisent le menu musical reconnu, les références de scripts GBVM ou les tables à entrées de 2, 3 ou 4 octets. Vérification des 64 lignes, du premier motif lu et de la présence de PCM actif avec SameBoy. En cas d’échec, la recherche habituelle reste disponible.
 

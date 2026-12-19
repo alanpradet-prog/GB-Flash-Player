@@ -187,8 +187,10 @@ public final class Playlist {
      * [GB Flash Player] Durée d'un tour du morceau (intro + boucle) en secondes, ou -1 si inconnue.
      * hUGEDriver (GB Studio), avec les règles du pilote réellement utilisé : pilote du jeu (Auto, format reconnu
      * par Huge.legacy), Ancien ou Récent. Maxmod (homebrews GBA) : séquenceur du moteur, voir Maxmod.passMs.
+     * GBT Player (Sanctuary DX) : lignes et effets du pilote, voir GbtDriver.passSeconds.
      */
     public double passSeconds(Track t) {
+        if(gbt) return GbtDriver.passSeconds(rom,t);
         if(maxmod) { long ms=Maxmod.passMs(rom,t); return ms>0 ? ms/1000.0 : -1; }
         if(!huge) return -1;
         boolean legacy=hugeMode==0 && hugeRoutines!=null ? Huge.legacy(rom,t) : useLegacy(t);

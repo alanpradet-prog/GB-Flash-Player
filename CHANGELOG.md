@@ -8,6 +8,9 @@
   - The Mayor of Sanctuary DX v3.1 : les 18 morceaux de son menu musical, avec leurs titres.
   - Les jeux dont la bande-son n'avait pas été trouvée sont réexaminés une fois. Les albums déjà trouvés ne
     changent pas.
+  - Durée réelle des morceaux GBT : un tour complet (intro + boucle) est calculé depuis les données du morceau
+    (vitesse, sauts et coupures du pilote). Le lecteur joue 1 tour (2 sous 30 s) puis un fondu de 8 s, comme pour
+    hUGEDriver. Si le tour n'est pas calculable, la durée fixe de 3 minutes reste utilisée.
 - **Saves** : un jeu GBA et un jeu GB du même nom n'écrasent plus la save l'un de l'autre (dossier « (GBA) » à part).
 - **Licences** : « À propos » donne l'adresse du code source (GPL v3) et un bouton **Licences open source**. Ce
   bouton affiche les auteurs, licences et sources de chaque composant repris, et le texte complet de chaque licence :

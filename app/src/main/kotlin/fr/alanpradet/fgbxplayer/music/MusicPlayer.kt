@@ -41,7 +41,7 @@ data class Resume(val romPath: String, val gameTitle: String, val number: Int, v
  * [GB Flash Player] Lecteur des musiques des jeux : le moteur C rend le son en continu (44,1 kHz stéréo) dans un
  * AudioTrack. Une musique qui boucle est jouée [LOOP_LENGTH_SEC] secondes (avec un fondu) avant la suivante ;
  * un jingle s'arrête de lui-même. Répéter « une » = la musique boucle sans fin.
- * Quand la durée d'un tour de la boucle est connue (hUGEDriver / GB Studio, Maxmod, GBA MP2K : voir [passSecondsOf]), on joue
+ * Quand la durée d'un tour de la boucle est connue (hUGEDriver / GB Studio, GBT Player, Maxmod, GBA MP2K : voir [passSecondsOf]), on joue
  * 1 tour (2 si le tour fait moins de [SHORT_LOOP_SEC] s) puis un fondu de [LOOP_FADE_SEC] s sur le tour suivant.
  */
 object MusicPlayer {
@@ -120,7 +120,7 @@ object MusicPlayer {
 
     /**
      * Durée d'un tour (intro + boucle) en secondes, ou -1 si inconnue. Calculée sans jouer : hUGEDriver (GB Studio,
-     * d'après les données de la musique, pilote Ancien ou Récent), Maxmod (homebrews GBA : séquenceur seul jusqu'au
+     * d'après les données de la musique, pilote Ancien ou Récent), GBT Player (lignes et effets du pilote de la ROM), Maxmod (homebrews GBA : séquenceur seul jusqu'au
      * retour de boucle) et GBA MP2K (agbplay s'arrête au premier retour de boucle). Les autres moteurs gardent la durée fixe. Résultat gardé en mémoire.
      */
     fun passSecondsOf(gameKey: String, rom: ByteArray, rt: String, gba: Boolean, track: MusicTrack): Double {
