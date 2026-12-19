@@ -18,7 +18,7 @@ void gbs_set_call_hook(struct gbs* const gbs, int (*fn)(void *priv, uint16_t tar
 #define ACT_SCALE 400.0   /* activité (somme des volumes 0..60) -> même échelle que LOUD : 1 canal audible suffit */
 
 static uint8_t *reg_ptr(gbcpu_regs_u *r, int reg) {
-	switch (reg & 0x0F) {
+	switch (reg) {
 	case 0: return &r->rn.a; case 1: return &r->rn.c; case 2: return &r->rn.e; case 3: return &r->rn.l;
 	case 4: return &r->rn.b; case 5: return &r->rn.d; default: return &r->rn.h;
 	}
@@ -160,8 +160,6 @@ static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 		if (!c->e->update) gbs_lcd_ignore(c->g);
 		return 0;
 	}
-	/* routine de demande appelée à chaque image (numéro 0 = « rien ») : les appels suivants doivent passer */
-	if (c->e->reg & MUS_REG_PASS) return 0;
 	return 1;                                    /* appels suivants : ignorés (le morceau continue) */
 }
 static void hj_sound(struct gbs *g, struct gbs_output_buffer *b, void *priv) {
