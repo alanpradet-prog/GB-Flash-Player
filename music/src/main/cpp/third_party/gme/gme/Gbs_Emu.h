@@ -48,6 +48,7 @@ public:
 public:
 	Gbs_Emu();
 	~Gbs_Emu();
+	Gb_Apu* gbfp_apu() { return &apu; }   // [GB Flash Player] relevé des écritures (bridge.cpp)
 protected:
 	blargg_err_t track_info_( track_info_t*, int track ) const;
 	blargg_err_t load_( Data_Reader& );

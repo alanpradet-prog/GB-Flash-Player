@@ -15,6 +15,12 @@
   - Morceau qui ne boucle pas et s'arrête (le jeu cesse d'écrire dans la puce son) : sa vraie durée est affichée et la
     lecture s'arrête à sa fin, au lieu de 3:00.
   - Plus de coupure à 3 min pendant la mesure : tant qu'elle n'a pas répondu, le morceau continue (6 min au plus).
+  - Vérifié sur les jeux de contrôle de Smalink : Pokémon Bleu (US et FR, 44 musiques sur 44, contre presque aucune),
+    Tetris (les fins de morceau sont maintenant vues), Link's Awakening DX (mesuré aussi : environ 67 boucles et 27
+    morceaux qui s'arrêtent), Oracle of Seasons (52 boucles, 4 sans durée), DuckTales (8 sur 9), Bomberman Quest.
+    Corrections : les vibratos et les réglages de longueur de note ne cachent plus la boucle, une longue intro n'est
+    plus prise pour une boucle courte, un canal qui répète une seule note est ignoré. Les routes génériques
+    « Extraits » (DuckTales 2) ne sont pas mesurées : elles gardent 3 min.
 - **Jukebox : musiques GBT Player** (Smalink) :
   - Le Jukebox trouve le pilote GBT Player dans les ROM Game Boy et Game Boy Color (variantes GB Studio / GBVM,
     GBDK et RGBDS) et joue ses morceaux avec SameBoy. Chaque morceau candidat est vérifié à l'écoute avant d'être

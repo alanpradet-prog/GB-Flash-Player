@@ -50,6 +50,12 @@ public:
 
 	void set_tempo( double );
 
+	// [GB Flash Player] Relevé des écritures dans la puce son (mesure de la boucle, voir apu_trace.h) :
+	// horloge absolue = trace_base + temps dans l'image.
+	void (*trace)( void* data, long long time, unsigned addr, int value );
+	void* trace_data;
+	long long trace_base;
+
 public:
 	Gb_Apu();
 private:

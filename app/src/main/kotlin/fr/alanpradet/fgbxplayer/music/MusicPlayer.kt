@@ -173,41 +173,42 @@ object MusicPlayer {
     }
 
     /** Version de la méthode de mesure : la changer fait refaire les durées gardées sur le téléphone. */
-    private const val PASS_VERSION = "3"
+    private const val PASS_VERSION = "4"
     /** Musique simulée au plus pour trouver la boucle (s) ; fréquence du son jeté pendant la mesure (gbsplay). */
     private const val PROBE_MAX_SEC = 900
     private const val PROBE_RATE = 11025
 
     /**
      * Mesure générique (Game Boy) : le morceau tourne sans être joué, dans une 2e instance du moteur, et
-     * music.LoopFinder cherche la répétition des écritures dans la puce son. Maxmod (une seule instance), LADX (gme) et
-     * la GBA ne sont pas mesurés ainsi.
+     * music.LoopFinder cherche la répétition des écritures dans la puce son (SameBoy, gbsplay, libgme pour LADX).
+     * Maxmod (une seule instance), la GBA et les routes génériques à extraits ne sont pas mesurés ainsi.
      */
     private fun genericPass(rom: ByteArray, rt: String, eng: IntArray, track: MusicTrack, cancelled: () -> Boolean): Double {
+        val r = genericMeasure(rom, rt, eng, track, cancelled)
+        // Tour de plus de [PENDING_MAX_SEC] : plus probablement un cycle du jeu (démo…) qu'une boucle de musique
+        return if (r > PENDING_MAX_SEC) -1.0 else r
+    }
+
+    private fun genericMeasure(rom: ByteArray, rt: String, eng: IntArray, track: MusicTrack, cancelled: () -> Boolean): Double {
         if (rt.isEmpty()) {   // jeux du commerce (gbsplay)
             val h = GbsNative.open(rom, eng, track.value, PROBE_RATE)
             if (h == 0L) return -1.0
             try { return music.LoopFinder.measure({ ms, out -> GbsNative.probe(h, ms, out) }, PROBE_MAX_SEC) { cancelled() } }
             finally { GbsNative.close(h) }
         }
-        if (rt == "MAXMOD") return -1.0
+        // Routes génériques (extraits joués avec des touches simulées) : après le morceau, le jeu revient à l'écran
+        // titre et le cycle trouvé serait « morceau + musique du titre » (vu sur DuckTales 2), pour une mesure très
+        // lente. Maxmod : une seule instance possible.
+        if (rt == "MAXMOD" || rt.startsWith("APU/") || rt == "CALL") return -1.0
         val ctx = appCtx ?: return -1.0
-        val (src, t) = Specialized.open(ctx, rom, rt, track)
-        val audio = src as? music.RomAudio ?: run { src.close(); return -1.0 }
-        try {
-            // routes génériques : mêmes touches et même pré-roulement que la lecture (début du morceau trouvé)
-            val keyed = rt.startsWith("APU/") || rt == "CALL"
-            val pcm = ShortArray(2048)
-            fun step(): Boolean = if (keyed) audio.readKeys(pcm, t.keys((audio.elapsedMs() * 16 / 1000).toInt())) else audio.read(pcm)
-            if (keyed) while (audio.elapsedMs() < (t.block - 1) * 1000L / 16) { if (cancelled() || !step()) return -1.0 }
-            audio.probeApu()
-            return music.LoopFinder.measure({ ms, out ->
-                val target = audio.elapsedMs() + ms
-                var ok = true
-                while (ok && audio.elapsedMs() < target) ok = step()
-                if (ok) audio.drainApu(out) else -1
-            }, PROBE_MAX_SEC) { cancelled() }
-        } finally { audio.close() }
+        val (src, _) = Specialized.open(ctx, rom, rt, track)
+        val probe = when (src) {
+            is music.RomAudio -> music.LoopFinder.of(src)
+            is music.Player -> music.LoopFinder.of(src)   // Zelda Link's Awakening DX (libgme)
+            else -> null
+        }
+        try { return if (probe == null) -1.0 else music.LoopFinder.measure(probe, PROBE_MAX_SEC) { cancelled() } }
+        finally { src.close() }
     }
 
     /** Lance la lecture de [queue] à partir de [start] (mélangée si [shuffle]). */

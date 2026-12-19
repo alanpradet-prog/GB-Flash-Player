@@ -27,6 +27,7 @@ using std::max;
 Gb_Apu::Gb_Apu()
 {
 	memset(regs, 0, sizeof(regs));
+	trace = 0; trace_data = 0; trace_base = 0;   // [GB Flash Player]
 
 	square1.synth = &square_synth;
 	square2.synth = &square_synth;
@@ -201,11 +202,13 @@ void Gb_Apu::end_frame( blip_time_t end_time )
 
 	assert( last_time >= end_time );
 	last_time -= end_time;
+	trace_base += end_time;   // [GB Flash Player]
 }
 
 void Gb_Apu::write_register( blip_time_t time, unsigned addr, int data )
 {
 	require( (unsigned) data < 0x100 );
+	if ( trace ) trace( trace_data, trace_base + time, addr, data );   // [GB Flash Player]
 
 	int reg = addr - start_addr;
 	if ( (unsigned) reg >= register_count )

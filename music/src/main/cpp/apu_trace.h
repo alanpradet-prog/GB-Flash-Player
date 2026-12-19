@@ -2,7 +2,9 @@
  * (0 = réglages communs FF24-FF26, 1-4 = canaux, onde comprise pour le 3). Une salve = écritures du même canal séparées
  * de moins de 4 ms ; on garde son heure de début (µs) et une empreinte de son contenu (registre et valeur, dans
  * l'ordre), dont les 3 bits du bas donnent le canal. Quand un morceau reboucle, le pilote refait les mêmes salves :
- * music.LoopFinder les compare. Licence GPL v3. Même fichier dans app/src/main/cpp/musique et music/src/main/cpp. */
+ * music.LoopFinder les compare. Ne comptent pas, car certains pilotes les font tourner sans les remettre à zéro au
+ * rebouclage (Pokémon) : les salves qui ne font que changer la hauteur sans lancer de note (vibrato, glissando) et le
+ * champ « durée » des registres NRx1 (seul le rapport cyclique est gardé). Licence GPL v3. Même fichier dans app/src/main/cpp/musique et music/src/main/cpp. */
 #ifndef GBFP_APU_TRACE_H
 #define GBFP_APU_TRACE_H
 #include <stdint.h>
@@ -10,7 +12,7 @@
 
 typedef struct {
 	uint64_t start, last, hash;
-	int open;
+	int open, note;   /* note : la salve fait autre chose que changer la hauteur */
 } apu_burst;
 
 typedef struct {
@@ -29,9 +31,10 @@ static inline void apu_trace_emit(apu_trace *t, int c) {
 	apu_burst *b = &t->ch[c];
 	if (!b->open) return;
 	b->open = 0;
+	if (!b->note) return;
 	if (t->n + 2 > t->cap) {
 		int cap = t->cap ? t->cap * 2 : 4096;
-		int64_t *d = realloc(t->data, (size_t)cap * sizeof(int64_t));
+		int64_t *d = (int64_t *)realloc(t->data, (size_t)cap * sizeof(int64_t));
 		if (!d) return;
 		t->data = d; t->cap = cap;
 	}
@@ -52,8 +55,13 @@ static inline void apu_trace_write(apu_trace *t, uint64_t now, unsigned addr, un
 	int c = apu_channel(addr);
 	apu_burst *b = &t->ch[c];
 	if (b->open && now - b->last > t->gap) apu_trace_emit(t, c);
-	if (!b->open) { b->open = 1; b->start = now; b->hash = 0xcbf29ce484222325ULL; }
-	b->hash = (b->hash ^ (((addr & 0xff) << 8) | (value & 0xff))) * 0x100000001b3ULL;
+	if (!b->open) { b->open = 1; b->note = 0; b->start = now; b->hash = 0xcbf29ce484222325ULL; }
+	unsigned r = addr & 0xff, v = value & 0xff;
+	int pitch = r == 0x13 || r == 0x18 || r == 0x1d || ((r == 0x14 || r == 0x19 || r == 0x1e) && !(v & 0x80));
+	if (!pitch) b->note = 1;
+	if (r == 0x11 || r == 0x16) v &= 0xc0;          /* rapport cyclique seul */
+	else if (r == 0x1b || r == 0x20) v = 0;         /* durée seule */
+	b->hash = (b->hash ^ ((r << 8) | v)) * 0x100000001b3ULL;
 	b->last = now;
 }
 

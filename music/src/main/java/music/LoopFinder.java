@@ -12,15 +12,17 @@ import java.util.Arrays;
  * Chaque canal est étudié seul : certains pilotes (Konami…) font avancer chaque canal à son propre rythme, si bien
  * que l'entrelacement des canaux et l'heure exacte des salves varient d'un tour à l'autre. Pour un canal, la boucle
  * est la plus petite période (en salves) telle que le contenu se répète à l'identique jusqu'à maintenant et que la
- * durée d'un tour reste la même à {@link #JITTER_US} près. Le morceau boucle sur le plus petit multiple commun des
- * boucles des canaux (vérifié canal par canal), à partir du moment où le dernier canal devient périodique. Le tour finit au début de la 2e
- * occurrence de cette boucle (prise au point le plus tôt où tout devient périodique : si la fin de l'intro ressemble
- * à la fin de la boucle, on a quand même entendu l'intro puis la boucle entière).
+ * durée d'un tour reste la même à {@link #JITTER_US} près. Le morceau boucle sur la plus longue de ces boucles (ou un
+ * multiple), vérifiée canal par canal, à partir du moment où le dernier canal devient périodique. Un canal qui ne
+ * fait que répéter une même salve toutes les quelques secondes (rafraîchissement) est ignoré. Le tour finit au début
+ * de la 2e occurrence de cette boucle (prise au point le plus tôt où tout devient périodique : si la fin de l'intro
+ * ressemble à la fin de la boucle, on a quand même entendu l'intro puis la boucle entière).
  *
- * Une boucle n'est acceptée qu'après avoir tenu au moins une boucle entière de plus et au moins {@link #CONFIRM_US} :
- * un passage répété deux ou trois fois n'est pas pris pour la boucle. Un pilote qui ne se répète jamais à l'identique
- * (aléatoire, compteur qui tourne) ne donne rien : on garde alors la durée fixe. Les réglages communs (FF24-FF26 :
- * volume général, stéréo) sont ignorés.
+ * Une boucle n'est acceptée qu'après avoir tenu au moins une boucle entière de plus, au moins {@link #CONFIRM_US} et
+ * au moins aussi longtemps que l'intro : un passage répété deux ou trois fois n'est pas pris pour la boucle. Un
+ * pilote qui ne se répète jamais à l'identique (aléatoire, compteur qui tourne) ne donne rien : on garde alors la
+ * durée fixe. Les réglages communs (FF24-FF26 : volume général, stéréo) sont ignorés. Un pilote qui se tait 20 s
+ * donne la fin du morceau ({@link #ended}).
  */
 public final class LoopFinder {
     /** Boucle la plus courte acceptée pour le morceau. */
@@ -35,7 +37,7 @@ public final class LoopFinder {
 
     private final long[][] times = new long[CHANNELS][], keys = new long[CHANNELS][];
     private final int[] count = new int[CHANNELS];
-    private long last = -1, nextEval = EVAL_US, pass = -1;
+    private long last = -1, now = -1, nextEval = EVAL_US, pass = -1, loopUs = -1;
 
     public LoopFinder() {
         for (int c = 0; c < CHANNELS; c++) { times[c] = new long[1024]; keys[c] = new long[1024]; }
@@ -43,7 +45,9 @@ public final class LoopFinder {
 
     /** Durée d'un tour trouvée (µs depuis le début du morceau), ou -1 tant qu'elle n'est pas confirmée. */
     public long passUs() { return pass; }
-    /** Heure de la dernière salve reçue (µs), -1 si aucune. */
+    /** Durée de la boucle trouvée (µs), -1 tant qu'elle n'est pas confirmée (contrôles). */
+    public long loopUs() { return pass >= 0 ? loopUs : -1; }
+    /** Heure de la dernière salve reçue sur un canal (1-4, µs), -1 si aucune. */
     public long lastUs() { return last; }
 
     /** Ajoute des paires (début en µs, empreinte | canal) telles que les donne le moteur. Retourne {@link #passUs()}. */
@@ -64,19 +68,24 @@ public final class LoopFinder {
         times[c][n] = timeUs;
         keys[c][n] = hash;
         count[c] = n + 1;
-        if (timeUs > last) last = timeUs;
-        if (last >= nextEval) {
-            nextEval = last + EVAL_US;
-            pass = evaluate(last);
+        if (timeUs > now) now = timeUs;
+        // Réglages communs exclus : certains pilotes (Tetris) les réécrivent à chaque image, musique finie ou non.
+        if (c > 0 && timeUs > last) last = timeUs;
+        if (now >= nextEval) {
+            nextEval = now + EVAL_US;
+            pass = evaluate(now);
         }
         return pass;
     }
 
-    /** Boucle d'un canal qui tient jusqu'à maintenant : {début de la partie périodique, durée} en µs, ou null. */
+    /**
+     * Boucle d'un canal qui tient jusqu'à maintenant : {début de la partie périodique, durée, période en
+     * salves}, ou null.
+     */
     private long[] channelLoop(int c) {
         for (int p = 1; p <= count[c] / 2; p++) {
             long[] r = periodic(c, p);
-            if (r != null) return r;
+            if (r != null) return new long[]{r[0], r[1], p};
         }
         return null;
     }
@@ -119,13 +128,23 @@ public final class LoopFinder {
         return new long[]{Math.max(s > 0 ? t[s-1] + 1 : 0, Math.min(t[s], t[s+p-1] - loop)), loop};
     }
 
+    private static boolean ticker(long[] own) { return own[2] == 1 && own[1] < MIN_LOOP_US; }
+
     private long evaluate(long now) {
-        long longest = 0;
+        long[][] own = new long[CHANNELS][];
+        long longest = 0, single = 0;
         for (int c = 1; c < CHANNELS; c++) {
             if (count[c] == 0) continue;
-            long[] r = channelLoop(c);
-            if (r != null) longest = Math.max(longest, r[1]);
+            own[c] = channelLoop(c);
+            if (own[c] == null) continue;
+            if (ticker(own[c])) single = Math.max(single, own[c][1]);
+            else longest = Math.max(longest, own[c][1]);
         }
+        // Un canal qui répète une seule et même salve toutes les quelques secondes (rafraîchissement régulier) ne porte
+        // pas la mélodie : il est ignoré si un autre canal en porte une (son rythme ne tombe pas forcément juste sur
+        // la boucle). Une salve unique par tour plus long (note tenue relancée à chaque tour) compte, elle.
+        boolean ignoreSingles = longest > 0;
+        if (!ignoreSingles) longest = single;
         // Motif de moins de 3 s qui se répète (bruitage, ostinato) : pas pris pour une boucle, même multiplié.
         if (longest < MIN_LOOP_US) return -1;
         // Boucle du morceau : la plus longue boucle de canal, ou un de ses multiples, sur laquelle tous les canaux
@@ -134,27 +153,33 @@ public final class LoopFinder {
         candidates:
         for (int m = 1; m <= MAX_LCM; m++) {
             long loop = longest * m, latest = 0;
+            boolean[] off = new boolean[CHANNELS];
             boolean silent = false;
             for (int c = 1; c < CHANNELS; c++) {
-                if (count[c] == 0) continue;
+                if (count[c] == 0 || (ignoreSingles && own[c] != null && ticker(own[c]))) continue;
                 long x = periodicAt(c, loop);
-                if (x < 0) { silent = true; continue; }
+                if (x < 0) { off[c] = silent = true; continue; }
                 latest = Math.max(latest, x);
             }
             // Un canal qui ne se répète pas n'est toléré que s'il s'est tu avant la boucle.
             if (silent)
                 for (int c = 1; c < CHANNELS; c++)
-                    if (count[c] > 0 && periodicAt(c, loop) < 0 && times[c][count[c]-1] >= latest) continue candidates;
+                    if (off[c] && times[c][count[c]-1] >= latest) continue candidates;
             long end = latest + loop;   // début de la 2e occurrence
-            return now - end >= Math.max(loop, CONFIRM_US) ? end : -1;
+            // La répétition doit aussi tenir au moins aussi longtemps que ce qui la précède : un passage répétitif au
+            // milieu d'un long morceau (ostinato de 3,6 s après 86 s de musique, Pokémon Forêt de Jade) n'est pas sa
+            // boucle.
+            if (now - end < Math.max(Math.max(loop, CONFIRM_US), latest)) return -1;
+            loopUs = loop;
+            return end;
         }
         return -1;
     }
 
-    /** Code d'un morceau qui s'arrête à [seconds] (au moins 2 s) sans boucler : nombre ≤ -2, voir {@link #endSeconds}. */
-    public static double ended(double seconds) { return -seconds; }
+    /** Code d'un morceau qui s'arrête à [seconds] sans boucler : nombre ≤ -2, voir {@link #endSeconds}. */
+    public static double ended(double seconds) { return -2 - seconds; }
     /** Heure de fin d'un résultat de {@link #measure} qui s'arrête sans boucler, ou -1 si ce n'en est pas un. */
-    public static double endSeconds(double result) { return result <= -2 ? -result : -1; }
+    public static double endSeconds(double result) { return result <= -2 ? -2 - result : -1; }
 
     /** Source d'un moteur : avance de [ms] et donne les salves terminées ; -1 = le moteur s'est arrêté. */
     public interface Probe {
@@ -172,6 +197,17 @@ public final class LoopFinder {
         };
     }
 
+    /** Mesure sur libgme (Zelda Link's Awakening DX) : [player] doit être au début du morceau ; null si pas un GBS. */
+    public static Probe of(Player player) {
+        if (!player.probeApu()) return null;
+        short[] pcm = new short[2048];
+        return (ms, out) -> {
+            long target = player.elapsedMs() + ms;
+            while (player.elapsedMs() < target) if (!player.read(pcm)) return -1;
+            return player.drainApu(out);
+        };
+    }
+
     /**
      * Fait tourner [probe] sans le jouer jusqu'à trouver le tour, au plus [maxSeconds] de musique. Retourne la durée
      * d'un tour en secondes ; ou, si le pilote n'écrit plus rien pendant 20 s (morceau qui ne boucle pas et s'arrête),
@@ -186,7 +222,7 @@ public final class LoopFinder {
             if (k < 0) return -1;
             if (finder.add(out, k) >= 0) return finder.passUs() / 1e6;
             long last = finder.lastUs();
-            if (last >= 0 && ms * 1000L - last > 20_000_000L) return last >= 2_000_000L ? ended(last / 1e6) : -1;
+            if (last >= 0 && ms * 1000L - last > 20_000_000L) return ended(last / 1e6);
             if (last < 0 && ms > 30_000) return -1;
         }
         return -1;

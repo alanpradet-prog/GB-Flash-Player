@@ -3,6 +3,18 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 19/12/2026 — Jeux de contrôle (Claude, branche `duree-generique`)
+Vérification sur les ROM de contrôle de Smalink, avec correction de ce qu'elles ont montré :
+- **Tetris** réécrit FF24–26 à chaque image : la fin d'un morceau n'était jamais vue. `LoopFinder.last` ne compte plus que les canaux 1–4 ; codage `ended(s) = -2 - s` (les fins très courtes passent).
+- **LADX (libgme)** n'était pas mesuré. Crochet de trace dans `Gb_Apu` de gme (`trace`, `trace_data`, `trace_base`, modifs marquées), `Gbs_Emu::gbfp_apu()`, JNI `Player.probe/drain/unprobe` (`bridge.cpp`, `static_cast` car gme est compilé sans RTTI), `LoopFinder.of(Player)`. `BLARGG_LITTLE_ENDIAN=1` dans CMake.
+- **Canal « métronome »** (LADX Tail Cave : une seule écriture répétée toutes les 2 s) : un canal de période 1 et de boucle < 3 s est ignoré si un autre canal a une vraie boucle.
+- **Pokémon** : vibrato (écritures de fréquence seules) et bits de longueur NRx1 donnaient des boucles de 300 s et plus. `apu_trace.h` : rafales de hauteur seule ignorées, longueur masquée dans NR11/NR21/NR31/NR41. Forêt de Jade : fausse boucle de 3,6 s après 86 s d'intro → la boucle doit tenir au moins aussi longtemps que l'intro (101,26 s maintenant).
+- Routes `APU/*` et CALL non mesurées (DuckTales 2 : le chant + l'écran titre donnaient 114 à 726 s, et c'est lent) ; une mesure > 360 s est rejetée. `PASS_VERSION = "4"`.
+
+Résultats (PC, code final) : Pokémon Bleu US/FR 44/44 (Bourg Palette 49,98 s, Combat dresseur 96,94 s, Champion 83,73 s, fin du générique à 97,56 s) ; Tetris A 38,66 s, B 37,05 s, titre s'arrête à 38,46 s ; LADX ~67 boucles, ~27 fins, 8 sans durée ; Seasons 52 boucles, 3 fins, 4 sans durée (le pilote module chaque canal à chaque image sans jamais revenir au même état) ; DuckTales 8/9 ; Bomberman Quest presque tout ; Castlevania II inchangé 19/21. Le contrôle par enveloppe audio signale des écarts dus à l'émulation (phase d'enveloppe de libgme), vérifiés non musicaux.
+
+Reste : Castlevania 91/96, les 4 de Seasons, DuckTales val 70 (3,42 s, non vérifié à l'oreille), DuckTales 2 à 3 min.
+
 ## 19/12/2026 — Morceaux qui ne bouclent pas (Claude, branche `duree-generique`)
 Retour de Smalink : Castlevania II piste 57 toujours à 3 min. C'est un motif de 0,27 s répété pendant 63 s, puis le pilote n'écrit plus rien et le son se tait (vérifié sur le PCM) : pas de boucle à trouver. `LoopFinder.measure` renvoie maintenant `ended(heure de la dernière écriture)` (nombre ≤ -2, lu par `endSeconds`) quand le pilote se tait 20 s ; `MusicPlayer.endPlan` : fondu de 3 s une seconde après cette heure (avec du silence, la lecture s'arrête d'elle-même avant), et la durée affichée suit. Une boucle de canal de moins de 3 s n'est plus multipliée jusqu'à 3 s (un motif de 0,4 s aurait donné une « boucle » de 3,2 s, donc une piste coupée au bout de 6 s). `PASS_VERSION = "3"`. Castlevania II : 57 → fin à 64,3 s, 102 → fin à 98,1 s ; seules 91 et 96 restent à 3 min.
 
