@@ -266,7 +266,7 @@ object MusicPlayer {
         }
         // Durée réelle de la boucle, calculée à côté (la lecture démarre sans l'attendre) ; null = inconnue
         val plan = java.util.concurrent.atomic.AtomicReference<LongArray?>(null)
-        if (!track.jingle && (rt == "HUGE" || rt == "MAXMOD" || gba)) {
+        if (!track.jingle && (rt == "HUGE" || rt == "MAXMOD" || rt == "GBT" || rt == "GBT_AUTO" || gba)) {
             val gameKey = _state.value.gameKey
             Thread({
                 val p = listenPlan(passSecondsOf(gameKey, rom, rt, gba, track))

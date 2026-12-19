@@ -8,6 +8,8 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 
 Durée inconnue (repli 3 min) quand le pilote lirait hors de la liste : saut au-delà de la fin, ou coupure sur le dernier ordre avec un pilote v2 (GB Studio, GBDK). Vérifié sur le pilote v2.1.1 : il joue alors des octets depuis l'adresse 0 au lieu de revenir au début.
 
+Correctif : la lecture ne lançait le calcul que pour `HUGE`, `MAXMOD` et la GBA (condition dans `MusicPlayer.play`). Les routes `GBT` et `GBT_AUTO` y sont ajoutées ; avant, toutes les pistes GBT restaient à 3 min à l'écoute (l'export WAV, lui, utilisait déjà la durée calculée).
+
 Tests sur ordinateur. Fixtures RGBDS v1.2.1, v2.1.1, v3 et v3 MBC5 étendues avec deux morceaux à effets (changement de vitesse + coupure, saut d'ordre). Pour chaque pilote, la durée calculée est comparée à la boucle mesurée en émulation (relecture d'une même ligne dans SameBoy) : écart sous 2 ms. `TestGbt` affiche aussi le tour des 18 morceaux de Sanctuary DX quand la ROM est fournie. À vérifier sur téléphone avec de vrais jeux GB Studio.
 
 ## 19/12/2026 — Détection GBT Player générique (Smalink, branche `gbt-player-alan`)
