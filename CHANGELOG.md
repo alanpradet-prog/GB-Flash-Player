@@ -26,6 +26,11 @@
   une note tenue (ou du silence). La routine choisie doit maintenant faire écrire le pilote dans la puce son
   pendant l'essai. Sur les 12 jeux de contrôle, seul Final Fantasy Legend change. Pour un jeu déjà trouvé :
   « Réinitialiser la bande-son ».
+- **Jukebox : listes de musiques plus propres** (Claude) : un numéro qui rejoue une musique déjà trouvée avec ses
+  parties passées d'un canal à l'autre, ou qui mélange les canaux de plusieurs musiques, n'est plus compté ; une
+  piste dont le son reste figé (pilote planté, note tenue) est écartée. Final Fantasy Legend : 117 → 40 pistes ;
+  Schtroumpfs Nightmare : 2 pistes cassées en moins. Aucun changement sur Astérix, DuckTales, Castlevania II,
+  Bomberman Quest, Oracle of Seasons. Pour un jeu déjà trouvé : « Réinitialiser la bande-son ».
 - **Jukebox : musiques GBT Player** (Smalink) :
   - Le Jukebox trouve le pilote GBT Player dans les ROM Game Boy et Game Boy Color (variantes GB Studio / GBVM,
     GBDK et RGBDS) et joue ses morceaux avec SameBoy. Chaque morceau candidat est vérifié à l'écoute avant d'être

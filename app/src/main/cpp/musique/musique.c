@@ -202,6 +202,46 @@ static double fp_jacc(const uint8_t *a, const uint8_t *b) {
 	int i_ = 0, u = 0; for (int i = 0; i < 128; i++) { i_ += __builtin_popcount(a[i] & b[i]); u += __builtin_popcount(a[i] | b[i]); }
 	return u ? (double)i_ / u : 1.0;
 }
+/* ressemblance en permettant d'échanger les canaux : certains pilotes, avec un numéro hors de leur table, rejouent
+ * un morceau décalé d'un canal (ex. Final Fantasy Legend : 86 = 1, la partie du canal 2 passe au canal 3) */
+static double fp_jacc_perm(const uint8_t *a, const uint8_t *b) {
+	static const uint8_t P[24][4] = {
+		{0,1,2,3},{0,1,3,2},{0,2,1,3},{0,2,3,1},{0,3,1,2},{0,3,2,1},{1,0,2,3},{1,0,3,2},{1,2,0,3},{1,2,3,0},
+		{1,3,0,2},{1,3,2,0},{2,0,1,3},{2,0,3,1},{2,1,0,3},{2,1,3,0},{2,3,0,1},{2,3,1,0},{3,0,1,2},{3,0,2,1},
+		{3,1,0,2},{3,1,2,0},{3,2,0,1},{3,2,1,0}};
+	double best = 0; uint8_t t[128];
+	for (int k = 0; k < 24; k++) {
+		for (int c = 0; c < 4; c++) memcpy(t + 32 * P[k][c], b + 32 * c, 32);
+		double j = fp_jacc(a, t); if (j > best) best = j;
+	}
+	return best;
+}
+/* morceau recomposé : chaque canal joue la partie d'un canal d'un morceau déjà trouvé (pointeurs de canaux lus
+ * de travers, ex. Final Fantasy Legend 44 = canal 2 du 1 + canal 3 d'un autre). Canal comparé seul (jaccard). */
+static double bank_jacc(const uint8_t *a, const uint8_t *b) {
+	int i_ = 0, u = 0; for (int i = 0; i < 32; i++) { i_ += __builtin_popcount(a[i] & b[i]); u += __builtin_popcount(a[i] | b[i]); }
+	return u ? (double)i_ / u : 1.0;
+}
+static int bank_count(const uint8_t *a) { int n = 0; for (int i = 0; i < 32; i++) n += __builtin_popcount(a[i]); return n; }
+static int fp_recomposed(const uint8_t *a, uint8_t (*prev)[128], int n) {
+	int big = 0, used = 0;
+	static uint8_t cover[256];   /* canaux de a retrouvés dans le morceau i (bits) */
+	for (int i = 0; i < n; i++) cover[i] = 0;
+	for (int c = 0; c < 4; c++) {
+		const uint8_t *ab = a + 32 * c;
+		int k = bank_count(ab);
+		if (k < 3) continue;                       /* canal (presque) vide : rien à comparer */
+		used |= 1 << c;
+		int hit = 0;
+		for (int i = 0; i < n; i++) for (int d = 0; d < 4; d++)
+			if (bank_jacc(ab, prev[i] + 32 * d) > 0.8) { cover[i] |= (uint8_t)(1 << c); hit = 1; }
+		if (!hit) return 0;
+		if (k >= 5) big++;
+	}
+	/* tous les canaux viennent d'un seul morceau : variante d'un thème (vrai morceau à part), pas un mélange */
+	for (int i = 0; i < n; i++) if (cover[i] == used) return 0;
+	return big >= 2;
+}
 /* part des notes de a qu'on retrouve dans b */
 static double fp_in(const uint8_t *a, const uint8_t *b) {
 	int i_ = 0, n = 0; for (int i = 0; i < 128; i++) { i_ += __builtin_popcount(a[i] & b[i]); n += __builtin_popcount(a[i]); }
@@ -499,16 +539,20 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 		if (progress && progress(priv, v, 256)) { hj_session_close(ses); return -1; }   /* annulé */
 		double rms[64]; uint32_t h;
 		int ok = hj_session_measure(ses, v, classify_seconds, rms, &h);
-		int dup = 0;
-		if (ok) { memcpy(vfp[v], last_fp, 128); for (int i = 0; i < n; i++) if (fp_jacc(fps[i], last_fp) > 0.85) dup = 1; }
+		int dup = 0, dup_of = -1;
+		if (ok) { memcpy(vfp[v], last_fp, 128); for (int i = 0; i < n; i++) if (fp_jacc_perm(fps[i], last_fp) > 0.85) { dup = 1; dup_of = out[i].value; }
+		          if (!dup && fp_recomposed(last_fp, fps, n)) dup = 2; }
 		int nch = 0; for (int b = 0; b < 4; b++) if (last_chmask & (1u << b)) nch++;
 		/* morceau partiel : un seul canal, juste après une musique à plusieurs canaux (certains moteurs, comme
 		 * Pokémon 1re génération, numérotent chaque canal d'une musique : n, n+1, n+2) */
 		int partial = ok && nch == 1 && ((v >= 1 && chans[v - 1] >= 2 && fp_in(last_fp, vfp[v - 1]) > 0.8) ||
 		                                 (v >= 2 && chans[v - 2] >= 2 && fp_in(last_fp, vfp[v - 2]) > 0.8));
 		if (ok) chans[v] = nch;
-		if (getenv("GBFP_DEBUG")) fprintf(stderr, "v=%02X ok=%d son=%d dup=%d canaux=%d partiel=%d\n", v, ok, ok ? sounding(rms, 6) : -1, dup, nch, partial);
-		if (!ok || sounding(rms, 6) == 0 || dup || partial) {
+		if (getenv("GBFP_DEBUG")) fprintf(stderr, "v=%02X ok=%d son=%d dup=%d canaux=%d partiel=%d notes=%d de=%d ecr=%d,%d,%d,%d,%d,%d,%d,%d\n", v, ok, ok ? sounding(rms, 6) : -1, dup, nch, partial, ok ? fp_count(last_fp) : -1, dup_of, last_wr[0], last_wr[1], last_wr[2], last_wr[3], last_wr[4], last_wr[5], last_wr[6], last_wr[7]);
+		/* son figé : ça sonne mais le pilote n'écrit plus rien dans la puce son (pilote planté, numéro hors de sa
+		 * table : une note reste tenue). Ce n'est pas une musique (ex. Schtroumpfs Nightmare 35 et 43). */
+		int frozen = ok && sounding(rms, 6) >= 4 && last_wr[2] + last_wr[3] + last_wr[4] + last_wr[5] == 0;
+		if (!ok || sounding(rms, 6) == 0 || dup || partial || frozen) {
 			/* fin de la liste : 4 numéros de suite sans nouveau morceau, une fois passé le numéro de l'écran titre */
 			if (n > 0 && v > e->orig_value && ++misses >= 4) break;
 			continue;
