@@ -28,7 +28,8 @@
   « Réinitialiser la bande-son ».
 - **Jukebox : listes de musiques plus propres** (Claude) : un numéro qui rejoue une musique déjà trouvée avec ses
   parties passées d'un canal à l'autre, ou qui mélange les canaux de plusieurs musiques, n'est plus compté ; une
-  piste dont le son reste figé (pilote planté, note tenue) est écartée. Final Fantasy Legend : 117 → 40 pistes ;
+  piste dont le son reste figé (pilote planté, note tenue) est écartée, ainsi que les numéros qui ne jouent que
+  quelques notes muettes relancées (données lues comme une musique). Final Fantasy Legend : 117 → 20 pistes ;
   Schtroumpfs Nightmare : 2 pistes cassées en moins. Aucun changement sur Astérix, DuckTales, Castlevania II,
   Bomberman Quest, Oracle of Seasons. Pour un jeu déjà trouvé : « Réinitialiser la bande-son ».
 - **Jukebox : musiques GBT Player** (Smalink) :

@@ -18,7 +18,7 @@ void gbs_set_call_hook(struct gbs* const gbs, int (*fn)(void *priv, uint16_t tar
 #define ACT_SCALE 400.0   /* activité (somme des volumes 0..60) -> même échelle que LOUD : 1 canal audible suffit */
 
 static uint8_t *reg_ptr(gbcpu_regs_u *r, int reg) {
-	switch (reg) {
+	switch (reg & 0x0F) {
 	case 0: return &r->rn.a; case 1: return &r->rn.c; case 2: return &r->rn.e; case 3: return &r->rn.l;
 	case 4: return &r->rn.b; case 5: return &r->rn.d; default: return &r->rn.h;
 	}
@@ -160,6 +160,8 @@ static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 		if (!c->e->update) gbs_lcd_ignore(c->g);
 		return 0;
 	}
+	/* routine de demande appelée à chaque image (numéro 0 = « rien ») : les appels suivants doivent passer */
+	if (c->e->reg & MUS_REG_PASS) return 0;
 	return 1;                                    /* appels suivants : ignorés (le morceau continue) */
 }
 static void hj_sound(struct gbs *g, struct gbs_output_buffer *b, void *priv) {
@@ -458,7 +460,7 @@ static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir,
 		for (int f = 0; f + 60 <= MAX_FRAMES; f += 60) { int k = 0; for (int i = 0; i < 60; i++) k += c.snd[f + i]; fprintf(stderr, " %d", k); }
 		fprintf(stderr, "\n");
 		fprintf(stderr, "t0=%d nlog=%d\n", t0, c.nlog);
-		for (int i = 0; i < c.nlog; i++) if (c.log[i].frame >= t0 - 40 && c.log[i].frame <= t0 + 2)
+		for (int i = 0; i < c.nlog; i++) if (c.log[i].frame >= t0 - (getenv("GBFP_WIN") ? atoi(getenv("GBFP_WIN")) : 40) && c.log[i].frame <= t0 + 2)
 			fprintf(stderr, "  appel %04X image %d n°%d total %d A=%02X BC=%02X%02X\n", c.log[i].target, c.log[i].frame, c.log[i].occ, c.count[c.log[i].target], c.log[i].regs.rn.a, c.log[i].regs.rn.b, c.log[i].regs.rn.c);
 	}
 	if (t0 >= 0) {
@@ -530,6 +532,7 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 	 * (morceau qui s'arrête seul en 12 s au plus). On s'arrête après 3 numéros de suite sans nouveau morceau :
 	 * au-delà de la liste du jeu, les numéros ne jouent plus rien ou n'importe quoi. */
 	static uint8_t fps[256][128]; int n = 0; int misses = 0;
+	static int wmed[256], nnotes[256];   /* écritures son par seconde (médiane, s. 1 à 7) et notes de chaque morceau gardé */
 	static uint8_t vfp[256][128]; int chans[256]; for (int i = 0; i < 256; i++) chans[i] = 0;
 	if (classify_seconds < 8) classify_seconds = 8;
 	if (classify_seconds > 60) classify_seconds = 60;
@@ -563,13 +566,31 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 		out[n].value = v;
 		out[n].seconds = last;
 		out[n].jingle = last <= 12 && last < classify_seconds - 1;
+		{ int w[7]; for (int s = 0; s < 7; s++) w[s] = last_wr[s + 1];
+		  for (int a = 0; a < 7; a++) for (int b = a + 1; b < 7; b++) if (w[b] < w[a]) { int t = w[a]; w[a] = w[b]; w[b] = t; }
+		  wmed[n] = w[3]; nnotes[n] = fp_count(last_fp); }
 		n++;
 	}
 	hj_session_close(ses);
 	/* après la dernière vraie musique, les sons d'une seconde au plus sont des bruitages (ex. Mario Land DX) */
 	int lastMusic = -1; for (int i = 0; i < n; i++) if (!out[i].jingle) lastMusic = i;
 	int k = lastMusic + 1;
-	for (int i = lastMusic + 1; i < n; i++) if (out[i].seconds > 1) out[k++] = out[i];
+	for (int i = lastMusic + 1; i < n; i++) if (out[i].seconds > 1) { wmed[k] = wmed[i]; nnotes[k] = nnotes[i]; out[k++] = out[i]; }
+	/* données lues comme des morceaux (numéros hors de la table) : très peu de notes, et le pilote écrit 5 fois moins
+	 * que pour les vraies musiques du jeu (il ne fait que relancer des notes muettes). Ex. Final Fantasy Legend 18–42 :
+	 * ~20 écritures/s et moins de 20 notes, contre 75 à 300/s pour ses musiques. Comparaison au jeu lui-même (9e décile). */
+	int nm = 0, ws[256]; for (int i = 0; i < k; i++) if (!out[i].jingle) ws[nm++] = wmed[i];
+	if (nm >= 5) {
+		for (int a = 0; a < nm; a++) for (int b = a + 1; b < nm; b++) if (ws[b] < ws[a]) { int t = ws[a]; ws[a] = ws[b]; ws[b] = t; }
+		int p90 = ws[nm * 9 / 10];
+		int j = 0;
+		for (int i = 0; i < k; i++) {
+			int poor = !out[i].jingle && nnotes[i] < 20 && wmed[i] * 5 < p90;
+			if (getenv("GBFP_DEBUG") && poor) fprintf(stderr, "pauvre : %d (notes %d, %d écr/s, 9e décile %d)\n", out[i].value, nnotes[i], wmed[i], p90);
+			if (!poor) out[j++] = out[i];
+		}
+		k = j;
+	}
 	return k;
 }
 

@@ -41,6 +41,9 @@ int mus_gamefreak1_songs(const uint8_t *rom, size_t romsize, const int *banks, i
 /* irq = MUS_IRQ_DRIVER : moteur « pilote » (le jeu ne tourne pas) — occurrence = banque, target = init, update = mise
  * à jour, bank_var = adresse de la demande de son (voir gbs_driver_mode). */
 #define MUS_IRQ_DRIVER 5
+/* reg | MUS_REG_PASS : routine de demande appelée à chaque image (0 = rien demandé) ; seul l'appel visé est changé,
+ * les suivants passent normalement */
+#define MUS_REG_PASS 0x10
 /* Moteur Make Software (DuckTales 2…) : complète [e] et liste les numéros de morceaux. 0 = pas ce moteur. */
 int mus_make_songs(const uint8_t *rom, size_t romsize, mus_engine *e, int *values, int max);
 /* Variable RAM de la banque de sons, trouvée dans le code juste avant [target] (0 = pas trouvée). */
