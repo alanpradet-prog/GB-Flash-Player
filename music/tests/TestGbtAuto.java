@@ -51,7 +51,7 @@ public final class TestGbtAuto {
         // the sound is periodic from there, and intro + one full loop has still been heard.
         double g=generic(rom,t);
         System.out.printf("  generic %.3f s, computed %.3f s%n",g,s);
-        assert g<s+0.4 && g>s-loopTicks/vbl : g+" vs "+s;
+        assert g<s+0.4 && g>s-(loopTicks>0 ? loopTicks : passTicks)/vbl : g+" vs "+s;
         if(loopRow<0) return;
         byte[][] state=new byte[1][];
         // The loop row is also played once in the intro: measure between the 2nd and 3rd reads.

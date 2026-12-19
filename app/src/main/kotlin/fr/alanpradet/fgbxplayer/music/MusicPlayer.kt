@@ -46,6 +46,8 @@ data class Resume(val romPath: String, val gameTitle: String, val number: Int, v
  */
 object MusicPlayer {
     const val LOOP_LENGTH_SEC = 180
+    /** Écoute maximale tant que la mesure de la durée réelle n'a pas répondu. */
+    const val PENDING_MAX_SEC = 360
     /** Fondu de fin quand la durée de la boucle est connue (s), joué sur le début du tour suivant. */
     const val LOOP_FADE_SEC = 8
     /** En dessous de cette durée de tour (s), on joue 2 tours au lieu d'un. */
@@ -161,7 +163,7 @@ object MusicPlayer {
     }
 
     /** Version de la méthode de mesure : la changer fait refaire les durées gardées sur le téléphone. */
-    private const val PASS_VERSION = "1"
+    private const val PASS_VERSION = "2"
     /** Musique simulée au plus pour trouver la boucle (s) ; fréquence du son jeté pendant la mesure (gbsplay). */
     private const val PROBE_MAX_SEC = 900
     private const val PROBE_RATE = 11025
@@ -327,12 +329,20 @@ object MusicPlayer {
         // Durée réelle de la boucle, calculée à côté (la lecture démarre sans l'attendre) ; null = inconnue
         val plan = java.util.concurrent.atomic.AtomicReference<LongArray?>(null)
         val played = java.util.concurrent.atomic.AtomicLong(0)
+        // Tant que la mesure tourne, pas de fondu à [LOOP_LENGTH_SEC] : un morceau plus long serait coupé avant
+        // qu'elle réponde. Plafond : [PENDING_MAX_SEC].
+        val pending = java.util.concurrent.atomic.AtomicBoolean(!track.jingle)
         if (!track.jingle) {
             val gameKey = _state.value.gameKey
             Thread({
-                val pass = passSecondsOf(gameKey, rom, rt, eng, gba, track) { gen != generation }
-                val p = listenPlanFrom(pass, played.get())
-                if (p != null && gen == generation) plan.set(p)
+                try {
+                    val pass = passSecondsOf(gameKey, rom, rt, eng, gba, track) { gen != generation }
+                    val now = played.get()
+                    // Durée inconnue mais les [LOOP_LENGTH_SEC] déjà presque passées : fondu à partir de maintenant
+                    val p = listenPlanFrom(pass, now)
+                        ?: if (now > (LOOP_LENGTH_SEC - 5L) * RATE) longArrayOf(now, now + 5L * RATE) else null
+                    if (p != null && gen == generation) plan.set(p)
+                } finally { pending.set(false) }
             }, "gbfp-duree").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
         }
         var appliedMute = -1
@@ -400,10 +410,11 @@ object MusicPlayer {
                 val st = _state.value
                 val loopForever = st.repeat == RepeatMode.ONE
                 // fondu de fin pour une musique qui boucle : sur le tour suivant si la durée de la boucle est
-                // connue, sinon sur les 5 dernières secondes des [LOOP_LENGTH_SEC]
+                // connue, sinon sur les 5 dernières secondes des [LOOP_LENGTH_SEC] (de [PENDING_MAX_SEC] si la mesure tourne)
                 val pl = plan.get()
-                val fadeStart = pl?.get(0) ?: (LOOP_LENGTH_SEC - 5L) * RATE
-                val endAt = pl?.get(1) ?: LOOP_LENGTH_SEC.toLong() * RATE
+                val fallback = if (pending.get()) PENDING_MAX_SEC else LOOP_LENGTH_SEC
+                val fadeStart = pl?.get(0) ?: (fallback - 5L) * RATE
+                val endAt = pl?.get(1) ?: fallback.toLong() * RATE
                 val listenLen = if (pl != null) (endAt / RATE).toInt() else 0
                 if (!track.jingle && !loopForever && frames + n > fadeStart) {
                     if (frames >= endAt) { ended = true; break }

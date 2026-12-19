@@ -3,6 +3,15 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 19/12/2026 — Durée générique canal par canal (Claude, branche `duree-generique`)
+Retour de Smalink sur Castlevania II (gbsplay) : certaines pistes à 48 s, d'autres à 3 min. Analyse des écritures brutes : le pilote Konami fait avancer chaque canal à son propre rythme, l'entrelacement des canaux et l'heure exacte des salves (à une ou deux images près) changent d'un tour à l'autre, donc la suite globale ne se répétait jamais à l'identique (ou donnait de fausses boucles : 177 s au lieu de 77 s sur la piste 86).
+
+`apu_trace.h` fait maintenant des salves par canal (0 = FF24-FF26, ignoré ; 1-4 ; onde avec le 3), canal dans les 3 bits du bas de l'empreinte. `LoopFinder` réécrit : toutes les secondes de musique, pour chaque canal, plus petite période (en salves) où le contenu est identique jusqu'à maintenant et la durée d'un tour constante à 40 ms près, sur au moins un tour répété. Boucle du morceau = plus longue boucle de canal (ou un multiple, jusqu'à 8), vérifiée directement sur chaque canal (un canal de batterie dont les deux moitiés ne diffèrent que de 33 ms passait pour une demi-période et doublait la boucle). Départ = moment où le dernier canal devient périodique (après sa dernière salve différente, au plus un tour avant sa 1re salve répétée : un canal qui n'écrit qu'en fin de boucle, comme la commande de saut GBT, ne retarde plus d'un tour). Toujours 30 s de confirmation et une boucle entière. Clé du cache passée à `PASS_VERSION = "2"`.
+
+Castlevania II (21 musiques) : 18 trouvées (86 : 77,3 s = 8,7 + 68,6 ; 92 : 94,5 s ; 103 : 27,5 s au lieu de 137 s), 1 à 3,5 s de calcul sur PC. Restent à 3 min : 91 et 96 (batterie décalée d'une à trois images à chaque tour, le morceau ne se répète jamais à l'identique), 79 et 102 (aucune répétition). GBT : les 4 pilotes restent dans la tolérance (souvent exacts maintenant).
+
+`MusicPlayer` : tant que la mesure tourne, pas de fondu à 2:55 (une piste plus longue était coupée à 3 min avant la réponse) ; plafond 6 min (`PENDING_MAX_SEC`). Si la mesure échoue après 2:55, fondu de 5 s à partir de ce moment.
+
 ## 19/12/2026 — Durée réelle générique (Claude, branche `duree-generique`)
 Demande de Smalink après l'audit de `vibe/vrai-temps-mistral-0a0a9f` (Mistral comparait le son au bit près : sur Game Boy le bruit et la phase des ondes ne reviennent pas à l'identique au rebouclage, et la mesure bloquait le démarrage de chaque piste). Branche partie de `gbt-player-alan` + `music` à jour.
 

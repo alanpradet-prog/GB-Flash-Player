@@ -1,6 +1,7 @@
-/* GB Flash Player — relevé des écritures dans la puce son (registres FF10-FF3F), regroupées en « salves ».
- * Une salve = écritures séparées de moins de [gap] ; on garde son heure de début (µs) et une empreinte de son contenu
- * (registre et valeur, dans l'ordre). Quand un morceau reboucle, le pilote refait exactement les mêmes salves :
+/* GB Flash Player — relevé des écritures dans la puce son (registres FF10-FF3F), regroupées en « salves » par canal
+ * (0 = réglages communs FF24-FF26, 1-4 = canaux, onde comprise pour le 3). Une salve = écritures du même canal séparées
+ * de moins de 4 ms ; on garde son heure de début (µs) et une empreinte de son contenu (registre et valeur, dans
+ * l'ordre), dont les 3 bits du bas donnent le canal. Quand un morceau reboucle, le pilote refait les mêmes salves :
  * music.LoopFinder les compare. Licence GPL v3. Même fichier dans app/src/main/cpp/musique et music/src/main/cpp. */
 #ifndef GBFP_APU_TRACE_H
 #define GBFP_APU_TRACE_H
@@ -8,36 +9,52 @@
 #include <stdlib.h>
 
 typedef struct {
-	uint64_t start, last, gap, hash;   /* unités de l'horloge appelante */
-	uint64_t clock;                    /* unités par seconde */
+	uint64_t start, last, hash;
 	int open;
-	int64_t *data; int n, cap;         /* paires (début en µs, empreinte) terminées */
+} apu_burst;
+
+typedef struct {
+	uint64_t gap, clock;               /* unités de l'horloge appelante ; unités par seconde */
+	apu_burst ch[5];
+	int64_t *data; int n, cap;         /* paires (début en µs, empreinte | canal) terminées */
 } apu_trace;
 
 static inline void apu_trace_init(apu_trace *t, uint64_t clock) {
-	t->clock = clock; t->gap = clock / 250;   /* 4 ms sans écriture = salve suivante */
-	t->open = 0; t->n = 0;
+	t->clock = clock; t->gap = clock / 250;   /* 4 ms sans écriture sur ce canal = salve suivante */
+	for (int i = 0; i < 5; i++) t->ch[i].open = 0;
+	t->n = 0;
 }
 
-static inline void apu_trace_emit(apu_trace *t) {
-	if (!t->open) return;
-	t->open = 0;
+static inline void apu_trace_emit(apu_trace *t, int c) {
+	apu_burst *b = &t->ch[c];
+	if (!b->open) return;
+	b->open = 0;
 	if (t->n + 2 > t->cap) {
 		int cap = t->cap ? t->cap * 2 : 4096;
 		int64_t *d = realloc(t->data, (size_t)cap * sizeof(int64_t));
 		if (!d) return;
 		t->data = d; t->cap = cap;
 	}
-	t->data[t->n++] = (int64_t)(t->start * 1000000ULL / t->clock);
-	t->data[t->n++] = (int64_t)t->hash;
+	t->data[t->n++] = (int64_t)(b->start * 1000000ULL / t->clock);
+	t->data[t->n++] = (int64_t)((b->hash & ~7ULL) | (uint64_t)c);
+}
+
+static inline int apu_channel(unsigned addr) {
+	if (addr <= 0xff14) return 1;
+	if (addr <= 0xff19) return 2;
+	if (addr <= 0xff1e || addr >= 0xff30) return 3;
+	if (addr <= 0xff23) return 4;
+	return 0;
 }
 
 static inline void apu_trace_write(apu_trace *t, uint64_t now, unsigned addr, unsigned value) {
 	if (addr < 0xff10 || addr > 0xff3f) return;
-	if (t->open && now - t->last > t->gap) apu_trace_emit(t);
-	if (!t->open) { t->open = 1; t->start = now; t->hash = 0xcbf29ce484222325ULL; }
-	t->hash = (t->hash ^ (((addr & 0xff) << 8) | (value & 0xff))) * 0x100000001b3ULL;
-	t->last = now;
+	int c = apu_channel(addr);
+	apu_burst *b = &t->ch[c];
+	if (b->open && now - b->last > t->gap) apu_trace_emit(t, c);
+	if (!b->open) { b->open = 1; b->start = now; b->hash = 0xcbf29ce484222325ULL; }
+	b->hash = (b->hash ^ (((addr & 0xff) << 8) | (value & 0xff))) * 0x100000001b3ULL;
+	b->last = now;
 }
 
 /* Copie au plus [max] valeurs terminées dans out et les retire. Retourne le nombre copié (pair). */

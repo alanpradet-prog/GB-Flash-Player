@@ -10,6 +10,9 @@
     arrive. Durées gardées sur le téléphone.
   - Si la boucle n'est pas trouvée (pilote qui ne se répète jamais à l'identique, morceau qui ne boucle pas), la durée
     fixe de 3 minutes reste. Les durées calculées (GB Studio, GBT, Maxmod, GBA MP2K) restent prioritaires.
+  - Chaque canal est comparé séparément : certains pilotes (Konami, Castlevania II…) font avancer chaque canal à son
+    propre rythme. Sur Castlevania II : 18 musiques sur 21 ont leur vraie durée (contre 9, dont des fausses).
+  - Plus de coupure à 3 min pendant la mesure : tant qu'elle n'a pas répondu, le morceau continue (6 min au plus).
 - **Jukebox : musiques GBT Player** (Smalink) :
   - Le Jukebox trouve le pilote GBT Player dans les ROM Game Boy et Game Boy Color (variantes GB Studio / GBVM,
     GBDK et RGBDS) et joue ses morceaux avec SameBoy. Chaque morceau candidat est vérifié à l'écoute avant d'être

@@ -1,59 +1,52 @@
 package music;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Map;
 
 /**
  * [GB Flash Player] Durée d'un tour (intro + boucle) mesurée sur n'importe quel pilote Game Boy, sans connaître son
- * format. Le moteur relève les écritures du jeu dans la puce son, regroupées en « salves » (une salve = écritures
- * rapprochées, en pratique une mise à jour du pilote) : heure de début et empreinte du contenu (voir apu_trace.h).
- * Quand le morceau reboucle, le pilote refait exactement les mêmes écritures, quel que soit l'état interne du son
- * (bruit, phase des ondes) : la suite des salves se répète. On compare donc ces suites, pas le son.
+ * format. Le moteur relève les écritures du jeu dans la puce son, regroupées en « salves » par canal (une salve =
+ * écritures rapprochées sur un même canal, en pratique une note ou une mise à jour) : heure de début et empreinte du
+ * contenu, canal dans les 3 bits du bas (voir apu_trace.h). Quand le morceau reboucle, le pilote refait les mêmes
+ * écritures, quel que soit l'état interne du son : on compare donc ces suites, pas le son.
  *
- * Le tour finit au début de la 2e occurrence de la boucle, prise au point le plus tôt où la suite devient périodique :
- * si la fin de l'intro est identique à la fin de la boucle, ce point est un peu avant le « vrai » début de boucle,
- * et on a quand même entendu l'intro puis la boucle entière une fois. Une répétition n'est acceptée qu'après avoir tenu au moins
- * une boucle entière et au moins {@link #CONFIRM_US} : un passage répété deux ou trois fois dans un morceau n'est pas
- * pris pour la boucle. Un pilote qui ne se répète jamais à l'identique (aléatoire, compteur qui tourne) ne donne
- * rien : on garde alors la durée fixe.
+ * Chaque canal est étudié seul : certains pilotes (Konami…) font avancer chaque canal à son propre rythme, si bien
+ * que l'entrelacement des canaux et l'heure exacte des salves varient d'un tour à l'autre. Pour un canal, la boucle
+ * est la plus petite période (en salves) telle que le contenu se répète à l'identique jusqu'à maintenant et que la
+ * durée d'un tour reste la même à {@link #JITTER_US} près. Le morceau boucle sur le plus petit multiple commun des
+ * boucles des canaux (vérifié canal par canal), à partir du moment où le dernier canal devient périodique. Le tour finit au début de la 2e
+ * occurrence de cette boucle (prise au point le plus tôt où tout devient périodique : si la fin de l'intro ressemble
+ * à la fin de la boucle, on a quand même entendu l'intro puis la boucle entière).
+ *
+ * Une boucle n'est acceptée qu'après avoir tenu au moins une boucle entière de plus et au moins {@link #CONFIRM_US} :
+ * un passage répété deux ou trois fois n'est pas pris pour la boucle. Un pilote qui ne se répète jamais à l'identique
+ * (aléatoire, compteur qui tourne) ne donne rien : on garde alors la durée fixe. Les réglages communs (FF24-FF26 :
+ * volume général, stéréo) sont ignorés.
  */
 public final class LoopFinder {
-    /** Boucle la plus courte acceptée. */
+    /** Boucle la plus courte acceptée pour le morceau. */
     static final long MIN_LOOP_US = 3_000_000L;
     /** Durée minimale pendant laquelle la répétition doit tenir (en plus d'une boucle entière). */
     static final long CONFIRM_US = 30_000_000L;
-    /** Écart de durée toléré entre deux tours (pilote réglé sur un minuteur, gigue d'interruption). */
-    private static final long JITTER_US = 2_000L;
-    /** Écart entre salves arrondi à ce pas dans l'empreinte (même notes, autre rythme = autre suite). */
-    private static final long GAP_STEP_US = 2_000L;
-    private static final int MAX_MATCHES = 16, MAX_ACTIVE = 512;
-    /** Les nouvelles boucles sont cherchées sur des fenêtres de GRAM salves : une note isolée revient souvent, une
-     * phrase entière beaucoup moins, donc la bonne occurrence (un tour plus tôt) reste dans les dernières gardées. */
-    private static final int GRAM = 24;
-    private static final long GRAM_BASE = 0x100000001b3L;
-    private static final long GRAM_DROP;   // GRAM_BASE^GRAM
-    static {
-        long p = 1;
-        for (int i = 0; i < GRAM; i++) p *= GRAM_BASE;
-        GRAM_DROP = p;
-    }
-    private long gram;
+    /** Écart toléré sur la durée d'un tour (pilote sur minuteur, canal en retard d'une ou deux images). */
+    private static final long JITTER_US = 40_000L;
+    /** Réexamen des suites toutes les EVAL_US de musique. */
+    private static final long EVAL_US = 1_000_000L;
+    private static final int CHANNELS = 5, MAX_LCM = 8;
 
-    private long[] times = new long[4096], keys = new long[4096];
-    private int n;
-    private final HashMap<Long, int[]> recent = new HashMap<>();   // fenêtre -> dernières positions (anneau)
-    private final HashMap<Integer, Integer> active = new HashMap<>(); // période (en salves) -> début de la boucle
-    private long pass = -1;
+    private final long[][] times = new long[CHANNELS][], keys = new long[CHANNELS][];
+    private final int[] count = new int[CHANNELS];
+    private long last = -1, nextEval = EVAL_US, pass = -1;
+
+    public LoopFinder() {
+        for (int c = 0; c < CHANNELS; c++) { times[c] = new long[1024]; keys[c] = new long[1024]; }
+    }
 
     /** Durée d'un tour trouvée (µs depuis le début du morceau), ou -1 tant qu'elle n'est pas confirmée. */
     public long passUs() { return pass; }
     /** Heure de la dernière salve reçue (µs), -1 si aucune. */
-    public long lastUs() { return n > 0 ? times[n-1] : -1; }
+    public long lastUs() { return last; }
 
-    /** Ajoute des paires (début en µs, empreinte) telles que les donne le moteur. Retourne {@link #passUs()}. */
+    /** Ajoute des paires (début en µs, empreinte | canal) telles que les donne le moteur. Retourne {@link #passUs()}. */
     public long add(long[] pairs, int count) {
         for (int i = 0; i + 1 < count && pass < 0; i += 2) add(pairs[i], pairs[i+1]);
         return pass;
@@ -61,48 +54,100 @@ public final class LoopFinder {
 
     public long add(long timeUs, long hash) {
         if (pass >= 0) return pass;
-        if (n == times.length) {
-            times = Arrays.copyOf(times, n * 2);
-            keys = Arrays.copyOf(keys, n * 2);
+        int c = (int) (hash & 7);
+        if (c >= CHANNELS) return -1;
+        int n = count[c];
+        if (n == times[c].length) {
+            times[c] = Arrays.copyOf(times[c], n * 2);
+            keys[c] = Arrays.copyOf(keys[c], n * 2);
         }
-        long gap = n > 0 ? (timeUs - times[n-1] + GAP_STEP_US / 2) / GAP_STEP_US : 0;
-        long key = (hash ^ (gap * 0x9e3779b97f4a7c15L)) * 0xbf58476d1ce4e5b9L;
-        times[n] = timeUs;
-        keys[n] = key;
-        int at = n++;
-        gram = gram * GRAM_BASE + key - (at >= GRAM ? keys[at - GRAM] * GRAM_DROP : 0);
-        // Candidats en cours : la répétition continue-t-elle ?
-        long best = -1;
-        for (Iterator<Map.Entry<Integer, Integer>> it = active.entrySet().iterator(); it.hasNext();) {
-            Map.Entry<Integer, Integer> e = it.next();
-            int period = e.getKey(), start = e.getValue();
-            if (keys[at - period] != key) { it.remove(); continue; }
-            long loopEnd = times[start + period], loop = loopEnd - times[start];
-            if (timeUs - loopEnd >= Math.max(loop, CONFIRM_US)
-                && Math.abs((timeUs - times[at - period]) - loop) <= JITTER_US
-                && (best < 0 || loopEnd < best)) best = loopEnd;
+        times[c][n] = timeUs;
+        keys[c][n] = hash;
+        count[c] = n + 1;
+        if (timeUs > last) last = timeUs;
+        if (last >= nextEval) {
+            nextEval = last + EVAL_US;
+            pass = evaluate(last);
         }
-        if (best >= 0) { pass = best; return pass; }
-        // Nouveaux candidats : même fenêtre de salves déjà vue, assez loin en arrière.
-        if (at + 1 < GRAM) return -1;
-        int[] ring = recent.get(gram);
-        if (ring != null) {
-            int count = Math.min(ring[0], MAX_MATCHES);
-            for (int k = 0; k < count && active.size() < MAX_ACTIVE; k++) {
-                int previous = ring[1 + Math.floorMod(ring[0] - 1 - k, MAX_MATCHES)];
-                int period = at - previous;
-                if (active.containsKey(period) || timeUs - times[previous] < MIN_LOOP_US) continue;
-                // Début de la boucle : on remonte tant que les deux suites sont identiques.
-                int start = previous;
-                while (start > 0 && keys[start - 1] == keys[start - 1 + period]) start--;
-                active.put(period, start);
+        return pass;
+    }
+
+    /** Boucle d'un canal qui tient jusqu'à maintenant : {début de la partie périodique, durée} en µs, ou null. */
+    private long[] channelLoop(int c) {
+        for (int p = 1; p <= count[c] / 2; p++) {
+            long[] r = periodic(c, p);
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    /** Le canal se répète-t-il tous les [loop] µs ? Retourne le début de la partie périodique, ou -1. */
+    private long periodicAt(int c, long loop) {
+        long[] t = times[c];
+        int n = count[c], lo = 1, hi = n - 1;
+        if (n < 2) return -1;
+        // Décalage en salves dont la durée est la plus proche de [loop] (durée croissante avec le décalage)
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (t[n-1] - t[n-1-mid] < loop) lo = mid + 1; else hi = mid;
+        }
+        int best = lo;
+        if (lo > 1 && Math.abs(t[n-1] - t[n-lo] - loop) < Math.abs(t[n-1] - t[n-1-lo] - loop)) best = lo - 1;
+        if (Math.abs(t[n-1] - t[n-1-best] - loop) > JITTER_US) return -1;
+        long[] r = periodic(c, best);
+        return r == null ? -1 : r[0];
+    }
+
+    /**
+     * Période de [p] salves : contenu identique et durée d'un tour constante (à {@link #JITTER_US} près) depuis un
+     * certain point jusqu'à maintenant, sur au moins un tour complet répété. {début, durée} en µs, ou null.
+     */
+    private long[] periodic(int c, int p) {
+        long[] t = times[c], k = keys[c];
+        int n = count[c];
+        if (p < 1 || p > n / 2) return null;
+        long ref = t[n-1] - t[n-1-p];
+        if (ref <= 0) return null;
+        int s = n - 1 - p;
+        while (s > 0 && k[s-1] == k[s-1+p] && Math.abs(t[s-1+p] - t[s-1] - ref) <= JITTER_US) s--;
+        // Au moins un tour complet répété, sinon ce n'est qu'un motif en cours.
+        if (n - 1 - (s + p) < p || t[n-1] - t[s+p] < ref - JITTER_US) return null;
+        // Le canal est périodique dès qu'il n'y a plus de salve sans correspondante : après la dernière salve
+        // différente, et pas plus d'un tour avant la salve qui ouvre la 2e occurrence. Un canal qui n'écrit
+        // qu'en fin de boucle (commande de saut…) est donc périodique bien avant sa première salve répétée.
+        long loop = t[s+p] - t[s];
+        return new long[]{Math.max(s > 0 ? t[s-1] + 1 : 0, Math.min(t[s], t[s+p-1] - loop)), loop};
+    }
+
+    private long evaluate(long now) {
+        long longest = 0;
+        for (int c = 1; c < CHANNELS; c++) {
+            if (count[c] == 0) continue;
+            long[] r = channelLoop(c);
+            if (r != null) longest = Math.max(longest, r[1]);
+        }
+        if (longest == 0) return -1;
+        // Boucle du morceau : la plus longue boucle de canal, ou un de ses multiples, sur laquelle tous les canaux
+        // se répètent (vérifié directement : un canal de batterie dont les deux moitiés ne diffèrent que d'un
+        // peu de rythme passerait pour une période deux fois plus courte).
+        candidates:
+        for (int m = 1; m <= MAX_LCM; m++) {
+            long loop = longest * m, latest = 0;
+            if (loop < MIN_LOOP_US) continue;
+            boolean silent = false;
+            for (int c = 1; c < CHANNELS; c++) {
+                if (count[c] == 0) continue;
+                long x = periodicAt(c, loop);
+                if (x < 0) { silent = true; continue; }
+                latest = Math.max(latest, x);
             }
-        } else {
-            ring = new int[1 + MAX_MATCHES];
-            recent.put(gram, ring);
+            // Un canal qui ne se répète pas n'est toléré que s'il s'est tu avant la boucle.
+            if (silent)
+                for (int c = 1; c < CHANNELS; c++)
+                    if (count[c] > 0 && periodicAt(c, loop) < 0 && times[c][count[c]-1] >= latest) continue candidates;
+            long end = latest + loop;   // début de la 2e occurrence
+            return now - end >= Math.max(loop, CONFIRM_US) ? end : -1;
         }
-        ring[1 + ring[0] % MAX_MATCHES] = at;
-        ring[0]++;
         return -1;
     }
 
