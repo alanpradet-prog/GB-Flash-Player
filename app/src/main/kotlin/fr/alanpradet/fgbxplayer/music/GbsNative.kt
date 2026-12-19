@@ -35,6 +35,10 @@ object GbsNative {
     /** Remplit [buf] (stéréo entrelacé) ; retourne le nombre de trames (0 = le jeu s'est arrêté). */
     @JvmStatic external fun render(handle: Long, buf: ShortArray, frames: Int): Int
 
+    /** Mesure de la boucle (voir music.LoopFinder) : avance de [ms] sans son ; [out] reçoit les salves d'écritures dans la
+     *  puce son (début en µs, empreinte). Retourne le nombre de valeurs, -1 = jeu arrêté. Le lecteur ne sert qu'à ça. */
+    @JvmStatic external fun probe(handle: Long, ms: Int, out: LongArray): Int
+
     @JvmStatic external fun close(handle: Long)
 
     /** Diagnostic : coupe des canaux du morceau en cours (bit 0 = carré 1, 1 = carré 2, 2 = onde, 3 = bruit). */

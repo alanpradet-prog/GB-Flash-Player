@@ -215,6 +215,7 @@ void gbs_engine_mode(struct gbs* const gbs, uint16_t update, int irq);
 uint8_t gbs_io_peek(const struct gbs* const gbs, uint16_t addr);
 const struct gbs_status* gbs_get_status(struct gbs* const gbs);
 long gbs_step(struct gbs* const gbs, long time_to_work);
+cycles_t gbs_get_cycles(struct gbs* const gbs);
 void gbs_set_nextsubsong_cb(struct gbs* const gbs, gbs_nextsubsong_cb cb, void *priv);
 void gbs_set_io_callback(struct gbs* const gbs, gbs_io_cb fn, void *priv);
 void gbs_set_step_callback(struct gbs* const gbs, gbs_step_cb fn, void *priv);

@@ -405,6 +405,12 @@ static void blargg_debug(struct gbcpu *gbcpu)
 	}
 }
 
+/* [GB Flash Player] Cycles CPU écoulés (horloge GBHW_CLOCK), pour dater les écritures relevées (apu_trace.h). */
+cycles_t gbs_get_cycles(struct gbs* const gbs)
+{
+	return gbs->gbhw.sum_cycles;
+}
+
 long gbs_step(struct gbs* const gbs, long time_to_work)
 {
 	struct gbhw *gbhw = &gbs->gbhw;

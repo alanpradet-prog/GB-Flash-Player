@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "gb.h"
+#include "apu_trace.h"
 
 typedef struct {
     GB_gameboy_t *gb;
@@ -14,10 +15,16 @@ typedef struct {
     int next, reg, target, replacement, sites[64], count_sites;
     unsigned notes[32];
     bool fired, tracing;
+    // Loop measurement (apu_trace.h): sound-chip writes timed in output frames since probing started.
+    apu_trace apu;
+    bool probing;
+    uint64_t frames, base;
+    int rate;
 } Machine;
 
 static void output(GB_gameboy_t *gb, GB_sample_t *sample) {
     Machine *m = GB_get_user_data(gb);
+    m->frames++;
     if (m->count + 2 <= m->limit) {
         m->samples[m->count++] = sample->left;
         m->samples[m->count++] = sample->right;
@@ -93,6 +100,10 @@ JNIEXPORT jintArray JNICALL Java_music_RomAudio_result(JNIEnv *env,jclass type,j
 }
 
 static bool apu_write(GB_gameboy_t *gb, uint16_t address, uint8_t value) {
+    if (address >= 0xff10 && address <= 0xff3f) {
+        Machine *m = GB_get_user_data(gb);
+        if (m->probing) apu_trace_write(&m->apu, m->frames - m->base, address, value);
+    }
     if (address >= 0xff10 && address <= 0xff25) {
         Machine *m = GB_get_user_data(gb);
         if (m->tracing && m->fired) {
@@ -137,6 +148,7 @@ JNIEXPORT jlong JNICALL Java_music_RomAudio_create(JNIEnv *env, jclass type, jby
     GB_write_memory(gb, 0xff47, 0xfc);
     GB_write_memory(gb, 0xff40, 0x91);
     GB_write_memory(gb, 0xff0f, 1);
+    m->rate = rate;
     GB_set_sample_rate(gb, rate);
     GB_apu_set_sample_callback(gb, output);
     GB_set_write_memory_callback(gb, apu_write);
@@ -177,8 +189,29 @@ JNIEXPORT jint JNICALL Java_music_RomAudio_observed(JNIEnv *env, jclass type, jl
 JNIEXPORT void JNICALL Java_music_RomAudio_destroy(JNIEnv *env, jclass type, jlong ptr) {
     Machine *m = (Machine *)(intptr_t)ptr;
     GB_dealloc(m->gb);
+    apu_trace_free(&m->apu);
     free(m->watch);
     free(m);
+}
+
+// Loop measurement: from now on, record sound-chip writes (see apu_trace.h and LoopFinder).
+JNIEXPORT void JNICALL Java_music_RomAudio_probe(JNIEnv *env, jclass type, jlong ptr) {
+    Machine *m = (Machine *)(intptr_t)ptr;
+    if (m->probing) return;
+    m->probing = true;
+    m->base = m->frames;
+    apu_trace_init(&m->apu, m->rate > 0 ? (uint64_t)m->rate : 1);
+}
+
+// Copies finished bursts (start in µs, fingerprint) and removes them. Returns the number of values.
+JNIEXPORT jint JNICALL Java_music_RomAudio_drain(JNIEnv *env, jclass type, jlong ptr, jlongArray out) {
+    Machine *m = (Machine *)(intptr_t)ptr;
+    jsize cap = (*env)->GetArrayLength(env, out);
+    jlong *values = (*env)->GetLongArrayElements(env, out, NULL);
+    if (!values) return 0;
+    int k = apu_trace_drain(&m->apu, (int64_t *)values, cap);
+    (*env)->ReleaseLongArrayElements(env, out, values, 0);
+    return k;
 }
 
 // Use deterministic power-on RAM so replaying a sequence follows the same path.

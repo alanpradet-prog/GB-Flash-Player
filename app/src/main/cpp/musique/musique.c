@@ -7,6 +7,7 @@
 #include "gbcpu.h"
 #include "libgbs.h"
 #include "musique.h"
+#include "apu_trace.h"
 
 void gbs_set_call_hook(struct gbs* const gbs, int (*fn)(void *priv, uint16_t target, gbcpu_regs_u *regs), void *priv);
 
@@ -709,10 +710,11 @@ struct mus_player {
 	struct gbs *g; hj_ctx c; struct gbs_output_buffer ob; int16_t tmp[8192];
 	uint8_t bank0[0x4000];   /* copie de la banque 0 (la ROM passée à l'ouverture est libérée ensuite) */
 	int16_t *pend; long npend, cappend; long rate; mus_engine e;
+	apu_trace trace; int probing; cycles_t base;   /* mesure de la boucle (mus_player_probe) */
 };
 static void pl_sound(struct gbs *g, struct gbs_output_buffer *b, void *priv) {
 	struct mus_player *p = priv;
-	if (p->c.fired) {
+	if (p->c.fired && !p->probing) {
 		if (p->npend + b->pos > p->cappend) {
 			p->cappend = (p->npend + b->pos) * 2;
 			p->pend = realloc(p->pend, p->cappend * 2 * sizeof(int16_t));
@@ -752,9 +754,27 @@ long mus_player_render(mus_player *p, int16_t *buf, long frames) {
 	p->npend -= n;
 	return n;
 }
+/* Mesure de la boucle : le son n'est plus gardé, seules les écritures dans la puce son sont relevées, datées depuis
+ * le début du morceau (fin de mus_player_open). */
+static void pl_io(struct gbs *g, cycles_t cycles, uint32_t addr, uint8_t value, void *priv) {
+	(void)g;
+	struct mus_player *p = priv;
+	apu_trace_write(&p->trace, cycles - p->base, addr, value);
+}
+long mus_player_probe(mus_player *p, long ms, int64_t *out, int max) {
+	if (!p->probing) {
+		p->probing = 1; p->npend = 0;
+		p->base = gbs_get_cycles(p->g);
+		apu_trace_init(&p->trace, 4194304);   /* GBHW_CLOCK */
+		gbs_set_io_callback(p->g, pl_io, p);
+	}
+	for (long t = 0; t < ms; t += FRAME_MS) if (!gbs_step(p->g, FRAME_MS)) return -1;
+	return apu_trace_drain(&p->trace, out, max);
+}
 void mus_player_mute(mus_player *p, int mask) { if (p && p->g) gbs_set_mute(p->g, mask); }
 void mus_player_close(mus_player *p) {
 	if (!p) return;
 	if (p->g) gbs_close(p->g);
+	apu_trace_free(&p->trace);
 	free(p->pend); free(p);
 }

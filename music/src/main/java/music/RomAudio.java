@@ -14,6 +14,15 @@ public final class RomAudio implements AudioSource {
     private static native int render(long ptr, short[] samples, int mask, int keys);
     private static native int observed(long ptr);
     private static native void destroy(long ptr);
+    private static native void probe(long ptr);
+    private static native int drain(long ptr, long[] out);
+    /**
+     * [GB Flash Player] Mesure de la boucle : relève désormais les écritures dans la puce son (voir LoopFinder).
+     * Appeler au début du morceau ; les heures sont comptées à partir de là.
+     */
+    public synchronized void probeApu() { check(); probe(ptr); }
+    /** Salves terminées depuis le dernier appel : paires (début en µs, empreinte). Retourne le nombre de valeurs. */
+    public synchronized int drainApu(long[] out) { check(); return drain(ptr, out); }
 
     private static native byte[] capture(long ptr);
     private static native boolean restore(long ptr, byte[] state);

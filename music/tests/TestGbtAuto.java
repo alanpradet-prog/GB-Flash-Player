@@ -33,11 +33,25 @@ public final class TestGbtAuto {
         }
     }
 
+    // Generic measurement (LoopFinder, sound-chip writes only): no knowledge of the GBT format.
+    private static double generic(byte[] rom,Playlist.Track t) {
+        try (RomAudio audio=GbtDriver.open(rom,t,8192,new int[0])) {
+            return LoopFinder.measure(LoopFinder.of(audio),600,()->false);
+        }
+    }
+
     // One pass computed from the song data, and the loop measured on the real driver.
     private static void pass(byte[] rom,Playlist.Track t,int passTicks,int loopTicks,int loopRow) {
         double vbl=4194304.0/70224;
         double s=GbtDriver.passSeconds(rom,t);
         assert Math.abs(s-passTicks/vbl)<1e-9 : s+" s, expected "+passTicks/vbl;
+        // Start offset (row 0 is read one row after start) plus at most one row: the first burst of the
+        // loop follows a different gap the first time.
+        // It may also end earlier, by less than one loop, when the end of the intro equals the end of the loop:
+        // the sound is periodic from there, and intro + one full loop has still been heard.
+        double g=generic(rom,t);
+        System.out.printf("  generic %.3f s, computed %.3f s%n",g,s);
+        assert g<s+0.4 && g>s-loopTicks/vbl : g+" vs "+s;
         if(loopRow<0) return;
         byte[][] state=new byte[1][];
         // The loop row is also played once in the intro: measure between the 2nd and 3rd reads.
@@ -65,9 +79,12 @@ public final class TestGbtAuto {
             int bank=(v<=2 ? 2 : 3)*16384, p0=bank+0x0400;
             pass(rom,tracks.get(0),128*6,128*6,p0);
             pass(rom,tracks.get(1),64*6,-1,-1);
-            if(v==2) assert GbtDriver.passSeconds(rom,tracks.get(2))==-1; // v2.1.1 breaks past the list
+            if(v==2) { // v2.1.1 breaks past the list: not computable, the generic measurement may still find it
+                assert GbtDriver.passSeconds(rom,tracks.get(2))==-1;
+                System.out.printf("  v2 break past the list: generic %.3f s%n",generic(rom,tracks.get(2)));
+            }
             else pass(rom,tracks.get(2),64*6+3+72*3,72*3,p0+(v==1 ? 8*8 : 5+7*4));
-            pass(rom,tracks.get(3),64*6+32*6,32*6,bank+(v==1 ? 0x0a00 : 0x0704));
+            pass(rom,tracks.get(3),64*6+32*6,32*6,bank+(v==1 ? 0x0a00 : 0x0705));
             int a=cycles(rom,tracks.get(0)), b=cycles(rom,tracks.get(1));
             System.out.printf("GBT fixture %d: %d / %d cycles%n",v,a,b);
             assert a>50 && b>a*1.8 && b<a*2.2;

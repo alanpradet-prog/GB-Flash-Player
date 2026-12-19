@@ -1,6 +1,15 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Jukebox : durée réelle pour tous les jeux Game Boy** (Claude, à la demande de Smalink) :
+  - Quand le format de la musique n'est pas connu (jeux du commerce, routes génériques), le morceau tourne sans être
+    joué, dans une 2e copie du moteur. On relève ce que le jeu écrit dans la puce son : quand le morceau reboucle, il
+    réécrit exactement la même chose. On en déduit 1 tour (intro + boucle), puis même règle qu'avant : 1 tour (2 sous
+    30 s) et un fondu de 8 s.
+  - La lecture démarre tout de suite ; la mesure se fait à côté (quelques secondes) et la fin s'ajuste quand elle
+    arrive. Durées gardées sur le téléphone.
+  - Si la boucle n'est pas trouvée (pilote qui ne se répète jamais à l'identique, morceau qui ne boucle pas), la durée
+    fixe de 3 minutes reste. Les durées calculées (GB Studio, GBT, Maxmod, GBA MP2K) restent prioritaires.
 - **Jukebox : musiques GBT Player** (Smalink) :
   - Le Jukebox trouve le pilote GBT Player dans les ROM Game Boy et Game Boy Color (variantes GB Studio / GBVM,
     GBDK et RGBDS) et joue ses morceaux avec SameBoy. Chaque morceau candidat est vérifié à l'écoute avant d'être

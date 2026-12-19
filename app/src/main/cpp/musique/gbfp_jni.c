@@ -190,3 +190,18 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_makeSongs(JNIEnv *env, jclass claz
 	}
 	return k;
 }
+
+/* Mesure de la boucle : out reçoit des paires (début en µs, empreinte) ; retourne leur nombre de valeurs, -1 = fin. */
+JNIEXPORT jint JNICALL
+Java_fr_alanpradet_fgbxplayer_music_GbsNative_probe(JNIEnv *env, jclass clazz, jlong handle, jint ms, jlongArray out) {
+	(void)clazz;
+	mus_player *pl = (mus_player *)(intptr_t)handle;
+	if (!pl) return -1;
+	jsize cap = (*env)->GetArrayLength(env, out);
+	int64_t *tmp = malloc((size_t)(cap > 0 ? cap : 1) * sizeof(int64_t));
+	if (!tmp) return -1;
+	long k = mus_player_probe(pl, ms, tmp, cap);
+	if (k > 0) (*env)->SetLongArrayRegion(env, out, 0, (jsize)k, (jlong *)tmp);
+	free(tmp);
+	return (jint)k;
+}

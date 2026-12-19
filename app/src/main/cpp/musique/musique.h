@@ -58,5 +58,9 @@ mus_player *mus_player_open(const uint8_t *rom, size_t romsize, const char *tmpd
 long mus_player_render(mus_player *p, int16_t *buf, long frames);
 /* Diagnostic : coupe des canaux (bit 0 = carré 1, 1 = carré 2, 2 = onde, 3 = bruit). */
 void mus_player_mute(mus_player *p, int mask);
+/* Mesure de la boucle (voir apu_trace.h) : avance de [ms] sans garder le son et copie dans out les salves
+ * d'écritures terminées (paires début en µs, empreinte). Retourne le nombre de valeurs, -1 = jeu arrêté.
+ * Le lecteur ne sert plus qu'à ça ensuite. */
+long mus_player_probe(mus_player *p, long ms, int64_t *out, int max);
 void mus_player_close(mus_player *p);
 #endif
