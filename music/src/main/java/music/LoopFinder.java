@@ -126,14 +126,14 @@ public final class LoopFinder {
             long[] r = channelLoop(c);
             if (r != null) longest = Math.max(longest, r[1]);
         }
-        if (longest == 0) return -1;
+        // Motif de moins de 3 s qui se répète (bruitage, ostinato) : pas pris pour une boucle, même multiplié.
+        if (longest < MIN_LOOP_US) return -1;
         // Boucle du morceau : la plus longue boucle de canal, ou un de ses multiples, sur laquelle tous les canaux
         // se répètent (vérifié directement : un canal de batterie dont les deux moitiés ne diffèrent que d'un
         // peu de rythme passerait pour une période deux fois plus courte).
         candidates:
         for (int m = 1; m <= MAX_LCM; m++) {
             long loop = longest * m, latest = 0;
-            if (loop < MIN_LOOP_US) continue;
             boolean silent = false;
             for (int c = 1; c < CHANNELS; c++) {
                 if (count[c] == 0) continue;
@@ -150,6 +150,11 @@ public final class LoopFinder {
         }
         return -1;
     }
+
+    /** Code d'un morceau qui s'arrête à [seconds] (au moins 2 s) sans boucler : nombre ≤ -2, voir {@link #endSeconds}. */
+    public static double ended(double seconds) { return -seconds; }
+    /** Heure de fin d'un résultat de {@link #measure} qui s'arrête sans boucler, ou -1 si ce n'en est pas un. */
+    public static double endSeconds(double result) { return result <= -2 ? -result : -1; }
 
     /** Source d'un moteur : avance de [ms] et donne les salves terminées ; -1 = le moteur s'est arrêté. */
     public interface Probe {
@@ -168,9 +173,9 @@ public final class LoopFinder {
     }
 
     /**
-     * Fait tourner [probe] sans le jouer jusqu'à trouver le tour, au plus [maxSeconds] de musique. Arrêt anticipé si
-     * le pilote n'écrit plus rien pendant 20 s (morceau fini : sa fin est gérée par la lecture) ou si [cancelled].
-     * Retourne la durée d'un tour en secondes, ou -1.
+     * Fait tourner [probe] sans le jouer jusqu'à trouver le tour, au plus [maxSeconds] de musique. Retourne la durée
+     * d'un tour en secondes ; ou, si le pilote n'écrit plus rien pendant 20 s (morceau qui ne boucle pas et s'arrête),
+     * {@link #ended} de l'heure de sa dernière écriture ; sinon -1 (rien trouvé, ou [cancelled]).
      */
     public static double measure(Probe probe, int maxSeconds, java.util.function.BooleanSupplier cancelled) {
         LoopFinder finder = new LoopFinder();
@@ -181,7 +186,7 @@ public final class LoopFinder {
             if (k < 0) return -1;
             if (finder.add(out, k) >= 0) return finder.passUs() / 1e6;
             long last = finder.lastUs();
-            if (last >= 0 && ms * 1000L - last > 20_000_000L) return -1;
+            if (last >= 0 && ms * 1000L - last > 20_000_000L) return last >= 2_000_000L ? ended(last / 1e6) : -1;
             if (last < 0 && ms > 30_000) return -1;
         }
         return -1;

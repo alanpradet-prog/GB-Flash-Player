@@ -125,6 +125,15 @@ object MusicPlayer {
         return longArrayOf(fadeStart, fadeStart + LOOP_FADE_SEC.toLong() * RATE)
     }
 
+    /**
+     * Morceau qui ne boucle pas et dont le pilote cesse d'écrire à [endSec] (mesure générique) : fin 1 s plus tard, après
+     * un court fondu (la note tenue s'éteint ; s'il y a silence, la lecture s'arrête d'elle-même un peu avant).
+     */
+    fun endPlan(endSec: Double, nowFrames: Long): LongArray {
+        val fadeStart = maxOf(((endSec + 1) * RATE).toLong(), nowFrames + RATE)
+        return longArrayOf(fadeStart, fadeStart + 3L * RATE)
+    }
+
     fun listenPlan(passSec: Double): LongArray? {
         if (passSec < 1.0) return null
         val laps = if (passSec < SHORT_LOOP_SEC) 2 else 1
@@ -138,6 +147,7 @@ object MusicPlayer {
      *    ou Récent), GBT Player, Maxmod (homebrews GBA) et GBA MP2K.
      * 2. Sinon, pour tout jeu Game Boy (gbsplay, routes SameBoy) : mesurée sans jouer, d'après les écritures du jeu dans
      *    la puce son, qui se répètent à l'identique quand le morceau reboucle (voir music.LoopFinder, [genericPass]).
+     *    Un morceau qui ne boucle pas et s'arrête donne -(heure de fin), voir music.LoopFinder.endSeconds.
      * 3. Sinon -1 : la durée fixe de [LOOP_LENGTH_SEC] reste.
      * Résultat gardé en mémoire et sur le téléphone (la mesure peut prendre quelques secondes).
      */
@@ -163,7 +173,7 @@ object MusicPlayer {
     }
 
     /** Version de la méthode de mesure : la changer fait refaire les durées gardées sur le téléphone. */
-    private const val PASS_VERSION = "2"
+    private const val PASS_VERSION = "3"
     /** Musique simulée au plus pour trouver la boucle (s) ; fréquence du son jeté pendant la mesure (gbsplay). */
     private const val PROBE_MAX_SEC = 900
     private const val PROBE_RATE = 11025
@@ -339,7 +349,8 @@ object MusicPlayer {
                     val pass = passSecondsOf(gameKey, rom, rt, eng, gba, track) { gen != generation }
                     val now = played.get()
                     // Durée inconnue mais les [LOOP_LENGTH_SEC] déjà presque passées : fondu à partir de maintenant
-                    val p = listenPlanFrom(pass, now)
+                    val end = music.LoopFinder.endSeconds(pass)
+                    val p = (if (end > 0) endPlan(end, now) else listenPlanFrom(pass, now))
                         ?: if (now > (LOOP_LENGTH_SEC - 5L) * RATE) longArrayOf(now, now + 5L * RATE) else null
                     if (p != null && gen == generation) plan.set(p)
                 } finally { pending.set(false) }

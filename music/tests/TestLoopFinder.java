@@ -71,6 +71,17 @@ public final class TestLoopFinder {
         }
         System.out.printf("two channels, loops 6 s and 4 s: %.3f s%n", found);
         assert found > 16.9 && found < 17.15 : found;
+        // Driver that repeats a 0.4 s pattern for 63 s then stops (8 x 0.4 s would pass the 3 s minimum) (no loop): the song ends at its last write.
+        long[] clock = {0};
+        double res = LoopFinder.measure((ms, out) -> {
+            int k = 0;
+            for (long end = clock[0] + ms * 1000L; clock[0] < end; clock[0] += TICK)
+                if (clock[0] < 63_000_000L && k + 2 <= out.length) { out[k++] = clock[0]; out[k++] = (clock[0] / TICK % 24) << 3 | 1; }
+            return k;
+        }, 900, () -> false);
+        System.out.printf("stops after 63 s: %.3f (end %.3f s)%n", res, LoopFinder.endSeconds(res));
+        assert Math.abs(LoopFinder.endSeconds(res) - 63) < 0.05 : res;
+        assert LoopFinder.endSeconds(46) < 0 && LoopFinder.endSeconds(-1) < 0;
         System.out.println("LoopFinder: loops, repeated phrases and non-repeating drivers OK");
     }
 }
