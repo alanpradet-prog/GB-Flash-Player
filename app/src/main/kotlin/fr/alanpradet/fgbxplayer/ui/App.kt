@@ -1,6 +1,7 @@
 package fr.alanpradet.fgbxplayer.ui
 
 import fr.alanpradet.fgbxplayer.i18n.tr
+import fr.alanpradet.fgbxplayer.i18n.trn
 import fr.alanpradet.fgbxplayer.R
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
@@ -419,7 +420,8 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
 
     val wallpaper by vm.wallpaper.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize()) {
-    AppBackground(wallpaper = wallpaper)
+    val wallpaperBlur by vm.wallpaperBlur.collectAsStateWithLifecycle()
+    AppBackground(wallpaper = wallpaper, blur = wallpaperBlur)
     Scaffold(
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
@@ -527,15 +529,21 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
         val padNow = if (tab == Tab.MUSIC) PaddingValues(start = pad.calculateStartPadding(ldir), top = pad.calculateTopPadding(),
             end = pad.calculateEndPadding(ldir)) else pad
         val bottomPx = with(androidx.compose.ui.platform.LocalDensity.current) { pad.calculateBottomPadding().toPx() }
+        // Télé : lecteur en haut à droite dans Accueil, Bibliothèque et Paramètres (le Jukebox a déjà le sien)
+        val playerNow = fr.alanpradet.fgbxplayer.music.MusicPlayer.state.collectAsStateWithLifecycle()
+        val hasTrack by remember { derivedStateOf { playerNow.value.current != null } }
+        val tvPlayer: @Composable (Modifier) -> Unit = { m ->
+            TvNowPlaying(s.games, m) { rom -> musicOpen = rom; tab = Tab.MUSIC }
+        }
         Box(Modifier.padding(padNow).fillMaxSize()) {
-            when (tab) {
+            CompositionLocalProvider(LocalTvPlayer provides (if (tv && hasTrack) tvPlayer else null)) { when (tab) {
                 Tab.PANEL -> PanelScreen(vm, s)
                 Tab.LIBRARY -> LibraryScreen(vm, s.games, onPlay, onOpenMusic = { musicOpen = it.rom.absolutePath; tab = Tab.MUSIC })
                 Tab.MUSIC -> CompositionLocalProvider(LocalJukeboxBottom provides bottomPx) {
                     MusicScreen(s.games, musicOpen) { musicOpen = it }
                 }
                 Tab.SETTINGS -> SettingsScreen(vm, theme)
-            }
+            } }
         }
     }
     }
@@ -544,6 +552,9 @@ fun GbFlashPlayerApp(vm: AppViewModel, onPlay: (File) -> Unit) {
 
 /** Hauteur (px) de la barre du bas : le Jukebox s'étend dessous (voile et pochettes jusqu'en bas de l'écran). */
 private val LocalJukeboxBottom = compositionLocalOf { 0f }
+
+/** Télé : lecteur « en cours » à placer en haut à droite de l'écran ; null = rien à afficher (téléphone, ou aucun morceau chargé). */
+private val LocalTvPlayer = compositionLocalOf<(@Composable (Modifier) -> Unit)?> { null }
 
 /** Icône d'un onglet de la barre du bas (Game Boy et cartouche gardent leurs couleurs). */
 @Composable
@@ -1128,7 +1139,7 @@ private fun MusicGamesPicker(
                 Text(tr(R.string.tab_music), fontFamily = PixelFont, fontSize = 11.sp, color = Mint, maxLines = 1)
             }
             Text(tr(R.string.jukebox_title), fontSize = 26.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(tr(R.string.jukebox_count, totals.first, totals.second), fontSize = 12.sp, color = MintMuted, maxLines = 1)
+            Text(trn(R.plurals.jukebox_count, totals.first, totals.first, totals.second), fontSize = 12.sp, color = MintMuted, maxLines = 1)
         }
     }
     val resumeCard: @Composable (Modifier) -> Unit = { mod ->
@@ -1148,7 +1159,7 @@ private fun MusicGamesPicker(
                     Icon(IconEqualizer, contentDescription = null, tint = Mint, modifier = Modifier.size(18.dp))
                     Column {
                         Text(tr(R.string.jukebox_title), fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(tr(R.string.jukebox_count, totals.first, totals.second), fontSize = 11.sp, lineHeight = 13.sp,
+                        Text(trn(R.plurals.jukebox_count, totals.first, totals.first, totals.second), fontSize = 11.sp, lineHeight = 13.sp,
                             color = MintMuted, maxLines = 1)
                     }
                     Spacer(Modifier.weight(1f))
@@ -1990,8 +2001,9 @@ private fun MusicAlbum(entry: GameEntry, landscape: Boolean, onBack: () -> Unit)
                         columns = GridCells.Fixed(if (landscape) 2 else 1),
                         verticalArrangement = Arrangement.spacedBy(if (shortLand) 6.dp else 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(if (shortLand) 6.dp else 8.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp + miniSpace),
-                        modifier = Modifier.fillMaxSize().haloRoom(16.dp, 0.dp).softEdges(trackGrid.canScrollBackward, trackGrid.canScrollForward)
+                        // Lecteur affiché : la liste s'arrête au-dessus de lui (et s'y efface en dégradé, softEdges) ; sans lecteur, elle va jusqu'en bas
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(bottom = miniSpace).fillMaxSize().haloRoom(16.dp, 0.dp).softEdges(trackGrid.canScrollBackward, trackGrid.canScrollForward)
                     ) {
                         items(shown.size, key = { shown[it].value }) { i ->
                             val t = shown[i]
@@ -2104,6 +2116,64 @@ private fun LicencesDialog(onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss, modifier = Modifier.tvFocusPill()) { Text(tr(R.string.common_close)) } }
     )
+}
+
+/**
+ * Télé : morceau en cours, en haut à droite (maquette validée le 22/12, idée de Mister Choco) : jaquette, titre,
+ * progression, lecture / pause et arrêt. OK sur le titre ouvre la bande-son. Arrêt = plus de morceau chargé : le lecteur
+ * disparaît ; la position est gardée (« Reprendre » du Jukebox).
+ */
+@Composable
+private fun TvNowPlaying(games: List<GameEntry>, modifier: Modifier, onOpen: (String?) -> Unit) {
+    val MP = fr.alanpradet.fgbxplayer.music.MusicPlayer
+    val p by MP.state.collectAsStateWithLifecycle()
+    val t = p.current ?: return
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val path = p.rom?.absolutePath
+    val entry = remember(games, path) { games.firstOrNull { it.rom.absolutePath == path } }
+    val shape = RoundedCornerShape(10.dp)
+    val orange = MaterialTheme.colorScheme.primary
+    Row(
+        modifier.height(42.dp).background(glassColor(), shape)
+            .border(androidx.compose.foundation.BorderStroke(1.dp, orange.copy(alpha = 0.45f)), shape)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            Modifier.weight(1f).tvFocusGlow(6.dp).clip(RoundedCornerShape(6.dp)).clickable { onOpen(path) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(Modifier.size(30.dp).clip(RoundedCornerShape(5.dp))) { GameCoverBox(entry, p.gameTitle, Modifier.fillMaxSize()) }
+            Column(Modifier.weight(1f).padding(end = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(t.name, fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                val frac = (p.positionSec.toFloat() / p.durationSec.coerceAtLeast(1)).coerceIn(0f, 1f)
+                Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f))) {
+                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(orange))
+                }
+            }
+        }
+        Box(
+            Modifier.size(30.dp).tvFocusGlow(CircleShape).clip(CircleShape).background(orange).clickable { MP.toggle() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(if (p.playing) IconPause else IconPlayLine,
+                contentDescription = if (p.playing) tr(R.string.player_pause) else tr(R.string.player_play),
+                tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+        }
+        val stopLabel = tr(R.string.player_stop)
+        Box(
+            Modifier.size(30.dp).tvFocusGlow(8.dp).clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                .clickable(onClickLabel = stopLabel) {
+                    // le bouton va disparaître : la sélection descend d'abord sur l'écran, sinon elle serait perdue
+                    focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+                    MP.stop(keepQueue = false)
+                },
+            contentAlignment = Alignment.Center
+        ) { Box(Modifier.size(11.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface)) }
+    }
 }
 
 /** Mini lecteur au-dessus de la barre du bas (maquette téléphone : 64 de haut ; télé : 54, avec plus de commandes). */
@@ -2368,11 +2438,13 @@ private fun PanelHeader(connected: Boolean, deviceLabel: String, busy: Boolean, 
             contentDescription = null,
             modifier = Modifier.size(if (wide) 40.dp else 38.dp)
         )
-        val compactTitle = !wide && isGBrewTheme()
+        val tvPlayer = if (wide) LocalTvPlayer.current else null
+        // Titre sur 2 lignes quand la pastille (ou le lecteur télé) prend la place : sur une ligne, « Player » était coupé
+        val compactTitle = !wide || tvPlayer != null
         Text(
             if (compactTitle) "GB Flash\nPlayer" else "GB Flash Player",
             fontFamily = PixelFont,
-            fontSize = if (wide) 17.sp else if (compactTitle) 12.sp else 15.sp,
+            fontSize = if (compactTitle) 12.sp else 17.sp,
             lineHeight = if (compactTitle) 15.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
             maxLines = if (compactTitle) 2 else 1,
             color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f)
@@ -2412,6 +2484,7 @@ private fun PanelHeader(connected: Boolean, deviceLabel: String, busy: Boolean, 
                 tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp)
             )
         }
+        tvPlayer?.invoke(Modifier.width(if (connected) 240.dp else 220.dp))
     }
 }
 
@@ -2772,9 +2845,15 @@ private fun PanelScreen(vm: AppViewModel, s: UiState) {
                         Modifier.width(300.dp).fillMaxHeight()
                             .onFocusChanged { if (it.hasFocus) scope.launch { rightScroll.animateScrollTo(0) } }
                     ) { cartInfo(if (s.connected || s.cart != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth()) }
-                    // Panneau de droite FIXE (pas de défilement) : tout tient dans l'écran, rien ne bouge avec les flèches
+                    // Télé : panneau de droite FIXE (pas de défilement), tout tient dans l'écran, rien ne bouge avec les flèches.
+                    // Téléphone en paysage : même réduit à 72 %, l'ensemble (avec « Tester la mémoire ») est plus haut que
+                    // l'écran ; la dernière tuile était écrasée et le journal invisible → la colonne défile au doigt.
+                    val tvPanel = remember { fr.alanpradet.fgbxplayer.data.Prefs.isTelevision(ctx) }
                     Column(
-                        Modifier.weight(1f).fillMaxHeight(),
+                        if (tvPanel) Modifier.weight(1f).fillMaxHeight()
+                        else Modifier.weight(1f).fillMaxHeight().haloRoom(16.dp, 0.dp)
+                            .softEdges(rightScroll.canScrollBackward, rightScroll.canScrollForward)
+                            .verticalScroll(rightScroll).padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         PanelHeader(s.connected, s.deviceLabel, s.busy, vm::disconnect, vm::requestConnect, wide = true)
@@ -3388,6 +3467,7 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                     // « + » Importer, comme dans la grille et la liste
                     importButton()
                     }
+                    LocalTvPlayer.current?.invoke(Modifier.width(290.dp))
                 }
             },
             info = { g ->
@@ -3427,6 +3507,7 @@ private fun LibraryScreen(vm: AppViewModel, games: List<GameEntry>, onPlay: (Fil
                 Text(tr(R.string.games_count, games.size), fontFamily = PixelFont, fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                 searchField(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { viewButton(); importButton() }
+                LocalTvPlayer.current?.invoke(Modifier.width(290.dp))
             }
             Spacer(Modifier.height(libGap))
             Row(Modifier.haloRoom().horizontalScroll(rememberScrollState()).padding(16.dp)) { filters() }
@@ -3914,6 +3995,43 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
             }
         }
     }
+    val wallpaperBlurSel by vm.wallpaperBlur.collectAsStateWithLifecycle()
+    val wallpaperBlurSection: @Composable () -> Unit = {
+        SettingsCard(tr(R.string.settings_wallpaper_blur)) {
+            Text(
+                tr(R.string.settings_wallpaper_blur_text), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(Modifier.haloRoom().padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(R.string.blur_none, R.string.blur_light, R.string.blur_strong).forEachIndexed { i, nameRes ->
+                    val sel = wallpaperBlurSel == i
+                    val shape = RoundedCornerShape(7.dp)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 36.dp)
+                            .tvFocusGlow(7.dp)
+                            .clip(shape)
+                            .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent)
+                            .border(
+                                androidx.compose.foundation.BorderStroke(
+                                    if (sel) 2.dp else 1.dp,
+                                    if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                ), shape
+                            )
+                            .clickable { vm.setWallpaperBlur(i) }
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            (if (sel) "✓ " else "") + tr(nameRes), textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+    }
     val advancedSection: @Composable () -> Unit = {
         // [GB Flash Player] Outils avancés (suggestion testeur) : le test mémoire n'encombre pas l'écran principal
         SettingsCard(tr(R.string.settings_advanced)) {
@@ -4007,12 +4125,17 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(tr(R.string.tab_settings), fontFamily = PixelFont, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp))
-                languageSection(); RomFoldersSection(vm); backupSection(); themeSection(); wallpaperSection(); advancedSection()
+                languageSection(); RomFoldersSection(vm); backupSection(); themeSection(); wallpaperSection(); wallpaperBlurSection(); advancedSection()
             }
-            Column(
-                Modifier.weight(1f).fillMaxHeight().haloRoom().verticalScroll(aboutScroll).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) { aboutSection() }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                LocalTvPlayer.current?.let { player ->
+                    Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.CenterEnd) { player(Modifier.width(290.dp)) }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().haloRoom().verticalScroll(aboutScroll).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) { aboutSection() }
+            }
         }
     } else {
         val portraitScroll = rememberScrollState()
@@ -4020,7 +4143,7 @@ private fun SettingsScreen(vm: AppViewModel, theme: AppTheme) {
             Modifier.fillMaxSize().verticalScroll(portraitScroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            languageSection(); RomFoldersSection(vm); backupSection(); themeSection(); wallpaperSection(); advancedSection(); aboutSection()
+            languageSection(); RomFoldersSection(vm); backupSection(); themeSection(); wallpaperSection(); wallpaperBlurSection(); advancedSection(); aboutSection()
         }
     }
 }

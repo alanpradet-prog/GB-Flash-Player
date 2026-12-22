@@ -24,6 +24,11 @@ class Prefs(ctx: Context) {
 
     // GBrewFR démarre sur le fond uni (index 5) sans écraser le choix des autres thèmes.
     private val wallpaperKey get() = if (theme == AppTheme.GBREWFR) "wallpaper_gbrewfr" else "wallpaper"
+    /** Flou du fond d'écran, commun à tous les thèmes : 0 Aucun, 1 Léger (défaut), 2 Fort. */
+    var wallpaperBlur: Int
+        get() = sp.getInt("wallpaper_blur", 1).coerceIn(0, 2)
+        set(v) { sp.edit().putInt("wallpaper_blur", v.coerceIn(0, 2)).apply() }
+
     var wallpaper: Int
         get() = sp.getInt(wallpaperKey, if (theme == AppTheme.GBREWFR) 5 else 0)
         set(v) { sp.edit().putInt(wallpaperKey, v).apply() }

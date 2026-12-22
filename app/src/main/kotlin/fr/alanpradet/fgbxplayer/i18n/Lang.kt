@@ -87,3 +87,7 @@ fun tr(@StringRes id: Int, vararg args: Any?): String {
     val r = Lang.resources()
     return if (args.isEmpty()) r.getString(id) else r.getString(id, *args)
 }
+
+/** Texte accordé au nombre [count] (« 1 bande-son », « 2 bandes-son »), selon les règles de la langue choisie. */
+fun trn(@androidx.annotation.PluralsRes id: Int, count: Int, vararg args: Any?): String =
+    Lang.resources().getQuantityString(id, count, *args)

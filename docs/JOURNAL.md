@@ -3,6 +3,35 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 22/12/2026 — Télé : musique en cours en haut à droite (Claude, branche `music`)
+- Maquette validée par Alan le 22/12 (idée de Mister Choco). `TvNowPlaying` (App.kt), fourni par `LocalTvPlayer` : null sur
+  téléphone ou sans morceau chargé, donc aucun changement dans ces cas. Placé dans l'en-tête d'Accueil, de Bibliothèque
+  (grille, liste et bande) et au-dessus de la colonne de droite des Paramètres. Pas dans le Jukebox (lecteur déjà présent).
+- Écart avec la maquette : sur l'accueil télé, le nom de l'appli passe sur 2 lignes et le lecteur fait 240 de large au lieu
+  de 290 quand il est affiché (sinon la ligne ne tient pas à côté de la pastille du lecteur de cartouches).
+- Accueil, téléphone en paysage : colonne de droite défilante (la télé reste fixe). Portrait : nom de l'appli sur 2 lignes.
+- « 1 bande-son » : vrai pluriel Android (`plurals`, fonction `trn`).
+- Reste à faire : compiler ; tester à la télécommande (accès au lecteur, arrêt, sélection après l'arrêt).
+
+## 22/12/2026 — Pistes sous le lecteur (Claude, branche `music`)
+- Demande d'Alan : dans la page d'un jeu du Jukebox, les pistes se voyaient par transparence sous le mini lecteur.
+  La liste s'arrête maintenant au-dessus du lecteur (`padding(bottom = miniSpace)` au lieu d'une marge dans le contenu)
+  et le fondu `softEdges` se fait à cet endroit. Sans lecteur (`miniSpace` = 0), rien ne change. Même code en paysage et télé.
+- Reste à faire : compiler et vérifier.
+
+## 19/12/2026 — Fond gris foncé + flou du fond d'écran (Claude, branche `music`)
+- Maquette 3 formats validée par Alan le 19/12 (télé, téléphone portrait, téléphone paysage).
+- Nouveau fond n° 7 « Gris foncé, logo Game Boy » AJOUTÉ À LA FIN de `WALLPAPERS` (fond_6 : `drawable-nodpi` paysage,
+  `drawable-port-nodpi` portrait, images nettes, sans voile : le voile du thème s'applique par le code).
+- Option **Flou du fond d'écran** (Aucun / Léger par défaut / Fort), commune à tous les thèmes, clé `wallpaper_blur`.
+  Flou en boîte calculé en arrière-plan sur une copie réduite (mêmes versions d'Android, même code télé et téléphone).
+  Les fonds 1 à 5 ont déjà un flou léger dans l'image : « Aucun » ne l'enlève pas.
+- Retour d'Alan (12:25) : boutons du flou trop gros → réduits (36 dp, texte 13) et alignés sur la marge de la carte.
+  Fond n° 1 (Game Boy sur bleu, thème Bleu) : version portrait `fond_1_port` avec le logo centré. Les versions portrait
+  (fond_1_port, fond_6_port) sont choisies par le code (`PORTRAIT_VARIANT` dans Fond.kt) selon la forme de l'écran,
+  pas par un dossier `-port` : les aperçus des Paramètres restent en paysage.
+- Reste à faire : compiler et vérifier sur télé / téléphone (non compilé dans cette session).
+
 ## 19/12/2026 — Vérification avec GB2MID (Claude, branche `duree-generique`)
 Smalink : « vérifie au max avec GB2MID… pas d'autres surprises », puis « la question c'est sur les 3413 autres ». GB2MID (turboboy215) compilé sous Linux pour la vérification (scratchpad, hors dépôt : `gcc -m32`, en-têtes Windows remplacés, 8 pilotes non compilables remplacés par des bouchons) et lancé sur les 12 ROM de contrôle.
 - Schtroumpfs Nightmare : GB2MID 18 morceaux = entrées 8 à 25 de la table (0x4062–0x4095). Nous : les 18, l'entrée 21 (titre) étant vue par l'entrée 0 (0x404A = mise à jour du pilote, qui laisse jouer la musique du titre) ; en trop : 0x4056 (bruitage 5 s puis note tenue, GB2MID ne le prend pas). Correctif : jingle si le pilote cesse d'écrire avant 12 s (`wend`, via `last_wr`).
@@ -705,3 +734,7 @@ Pour reproduire le test optionnel avec une copie locale, lancer `bash music/test
   si besoin, connexion GitHub dans le navigateur, puis envoie les 4 secrets (clés en base64, mot de passe lu dans le
   fichier « MOTS DE PASSE ») et affiche la liste. Plus rien à taper. La signature sur le PC reste en plus.
 
+- 22/12 : Google Play, test fermé : choix d'Alan, l'appli est signée par la **clé créée par Google** (et non `gbfp`, qui
+  reste la clé d'importation du .aab). Passer de l'APK Discord à la version Play demande donc de désinstaller : exporter
+  d'abord le ZIP (Paramètres > Sauvegarde de l'application), puis le récupérer. Rien à refaire à chaque version.
+- 22/12 : lien Google Play ajouté dans README, CONDITIONS_SUPPLEMENTAIRES (mention obligatoire, article 7 b) et l'écran À propos.

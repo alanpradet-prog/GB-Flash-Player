@@ -1,6 +1,11 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Télé : musique en cours** (idée de Mister Choco) : lecteur en haut à droite dans Accueil, Bibliothèque et Paramètres, avec pause et arrêt.
+- **Accueil** : en paysage sur téléphone, « Tester la mémoire » n'est plus écrasé (la colonne défile) ; en portrait, le nom de l'appli n'est plus coupé.
+- **Jukebox** : « 1 bande-son » au singulier.
+- **Jukebox, page d'un jeu** : les pistes ne passent plus sous le lecteur ; elles s'effacent en dégradé juste au-dessus.
+- **Fond d'écran** : nouveau fond « Gris foncé, logo Game Boy » et option **Flou du fond d'écran** (Aucun / Léger / Fort) dans les Paramètres, pour tous les thèmes. Fond Game Boy du thème Bleu centré en portrait.
 - **Jukebox : durée réelle pour tous les jeux Game Boy** (Claude, à la demande de Smalink) :
   - Quand le format de la musique n'est pas connu (jeux du commerce, routes génériques), le morceau tourne sans être
     joué, dans une 2e copie du moteur. On relève ce que le jeu écrit dans la puce son : quand le morceau reboucle, il

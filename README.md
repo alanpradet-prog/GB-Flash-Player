@@ -1,5 +1,10 @@
 # GB Flash Player — Android
 
+## ▶ [Télécharger sur Google Play](https://play.google.com/store/apps/details?id=fr.alanpradet.fgbxplayer)
+
+L'application est **gratuite**. Elle est pour l'instant en **test fermé** : le lien ne fonctionne que pour les testeurs
+inscrits. Il sera ouvert à tout le monde à la sortie officielle.
+
 Appli Android (téléphone, tablette, **Android TV**) pour **copier, sauvegarder, flasher et jouer** à tes cartouches
 **Game Boy, Game Boy Color et Game Boy Advance**, avec un lecteur USB-OTG :
 **GBxCart RW**, **BennVenn Joey Jr** (firmware FlashGBX), **ChisFlash Burner**, **Epilogue GB Operator**.
@@ -11,7 +16,8 @@ l'appli (À propos → Licences open source).
 > **Conditions supplémentaires (article 7 de la GPL v3)** : toute copie ou version modifiée doit garder **en entier**
 > les mentions de l'écran À propos (AlanPradet, le Discord, Développement avec Smalink et Mister Chocos, Testeurs,
 > crédits et sources), se présenter comme une version modifiée, et porter **un autre nom et un autre logo** que
-> « GB Flash Player ». Détails : [CONDITIONS_SUPPLEMENTAIRES.md](CONDITIONS_SUPPLEMENTAIRES.md).
+> « GB Flash Player ». Elle doit aussi garder le **lien vers l'application d'origine sur Google Play**.
+> Détails : [CONDITIONS_SUPPLEMENTAIRES.md](CONDITIONS_SUPPLEMENTAIRES.md).
 
 ## Fonctions
 - Backup ROM + save vérifiés (base No-Intro, sommes de contrôle), écriture de save, flash de ROM sur cartouches flashables.

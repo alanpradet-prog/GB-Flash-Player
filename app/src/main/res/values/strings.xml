@@ -19,7 +19,7 @@
     <string name="about_testers">Testers
 Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests and ideas: they greatly helped improve the app\'s features. 💛</string>
     <string name="about_trademarks">Game Boy, Game Boy Color and Game Boy Advance are trademarks of Nintendo. This software is not affiliated with Nintendo. Only use ROMs from your own cartridges.</string>
-    <string name="about_version">Android version — Publisher: AlanPradet</string>
+    <string name="about_version">Android version — Publisher: AlanPradet\nOriginal app, free, on Google Play: https://play.google.com/store/apps/details?id=fr.alanpradet.fgbxplayer</string>
 
     <string name="action_backup_rom">Backup ROM</string>
     <string name="action_backup_rom_hint">Copy the game</string>
@@ -283,6 +283,7 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="player_next">Next</string>
     <string name="player_pause">Pause</string>
     <string name="player_play">Play</string>
+    <string name="player_stop">Stop the music</string>
     <string name="player_previous">Previous</string>
     <string name="player_repeat">Repeat</string>
     <string name="player_output">Audio output</string>
@@ -393,6 +394,12 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="which_game_title">Which game does this save belong to?</string>
     <string name="theme_gbrewfr">GBrewFR</string>
     <string name="wallpaper_gbrewfr">GBrewFR solid</string>
+    <string name="wallpaper_6">Dark gray, Game Boy logo</string>
+    <string name="settings_wallpaper_blur">Wallpaper blur</string>
+    <string name="settings_wallpaper_blur_text">Blurs the image behind the menus. Applies to every theme.</string>
+    <string name="blur_none">None</string>
+    <string name="blur_light">Light</string>
+    <string name="blur_strong">Strong</string>
     <string name="diag_engine_section">Music engine</string>
     <string name="diag_engine_button">Choose the engine and reset…</string>
     <string name="engine_choice_title">Engine for the new search</string>
@@ -407,7 +414,10 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="diag_ch3">Wave</string>
     <string name="diag_ch4">Noise</string>
     <string name="jukebox_title">Jukebox</string>
-    <string name="jukebox_count">%1$d soundtracks · %2$d tracks</string>
+    <plurals name="jukebox_count">
+        <item quantity="one">%1$d soundtrack · %2$d tracks</item>
+        <item quantity="other">%1$d soundtracks · %2$d tracks</item>
+    </plurals>
     <string name="jukebox_resume">Resume</string>
     <string name="jukebox_resume_play">Resume playback</string>
     <string name="jukebox_all">All soundtracks</string>

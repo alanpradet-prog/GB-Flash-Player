@@ -95,6 +95,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _wallpaper = MutableStateFlow(prefs.wallpaper)
     val wallpaper: StateFlow<Int> = _wallpaper.asStateFlow()
     fun setWallpaper(i: Int) { prefs.wallpaper = i; _wallpaper.value = i }
+    private val _wallpaperBlur = MutableStateFlow(prefs.wallpaperBlur)
+    val wallpaperBlur: StateFlow<Int> = _wallpaperBlur.asStateFlow()
+    fun setWallpaperBlur(i: Int) { prefs.wallpaperBlur = i; _wallpaperBlur.value = i }
 
     private val _ui = MutableStateFlow(
         UiState(games = library.list(), advancedTools = prefs.advancedTools, log = loadSavedLog())
