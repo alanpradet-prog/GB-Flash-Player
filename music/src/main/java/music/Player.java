@@ -7,6 +7,10 @@ public final class Player implements AudioSource {
     private static native void render(long ptr, short[] samples);
     private static native void destroy(long ptr);
     private static native void mute(long ptr, int mask);
+    private static native long probe(long ptr);
+    private static native int drain(long state, long[] out);
+    private static native void unprobe(long ptr, long state);
+    private long trace;
     public synchronized void setMuted(int mask) {
         check();
         mute(ptr, mask & 15);
@@ -47,8 +51,18 @@ public final class Player implements AudioSource {
             " PCM=" + signal + " ms=" + elapsedMs() + " state=" +
             (ptr == 0 ? "closed" : running ? "playing" : id == 0 ? "stopped" : "paused");
     }
+    /** Mesure de la boucle (voir LoopFinder) : à partir de maintenant, relève les écritures dans la puce son. */
+    public synchronized boolean probeApu() {
+        check();
+        if (trace == 0) trace = probe(ptr);
+        return trace != 0;
+    }
+    /** Paires (début en µs depuis probeApu, empreinte | canal) des salves terminées ; retourne le nombre de valeurs. */
+    public synchronized int drainApu(long[] out) { return trace == 0 ? 0 : drain(trace, out); }
     public synchronized void close() {
         stop();
+        if (trace != 0) unprobe(ptr, trace);
+        trace = 0;
         if (ptr != 0) destroy(ptr);
         ptr = 0;
     }

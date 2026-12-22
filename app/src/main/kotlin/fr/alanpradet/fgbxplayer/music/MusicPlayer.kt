@@ -41,11 +41,13 @@ data class Resume(val romPath: String, val gameTitle: String, val number: Int, v
  * [GB Flash Player] Lecteur des musiques des jeux : le moteur C rend le son en continu (44,1 kHz stéréo) dans un
  * AudioTrack. Une musique qui boucle est jouée [LOOP_LENGTH_SEC] secondes (avec un fondu) avant la suivante ;
  * un jingle s'arrête de lui-même. Répéter « une » = la musique boucle sans fin.
- * Quand la durée d'un tour de la boucle est connue (hUGEDriver / GB Studio, GBT Player, Maxmod, GBA MP2K : voir [passSecondsOf]), on joue
+ * Quand la durée d'un tour de la boucle est connue (calculée ou mesurée, voir [passSecondsOf]), on joue
  * 1 tour (2 si le tour fait moins de [SHORT_LOOP_SEC] s) puis un fondu de [LOOP_FADE_SEC] s sur le tour suivant.
  */
 object MusicPlayer {
     const val LOOP_LENGTH_SEC = 180
+    /** Écoute maximale tant que la mesure de la durée réelle n'a pas répondu. */
+    const val PENDING_MAX_SEC = 360
     /** Fondu de fin quand la durée de la boucle est connue (s), joué sur le début du tour suivant. */
     const val LOOP_FADE_SEC = 8
     /** En dessous de cette durée de tour (s), on joue 2 tours au lieu d'un. */
@@ -111,6 +113,27 @@ object MusicPlayer {
      * Écoute d'une musique dont on connaît la durée d'un tour [passSec] (intro + boucle) : [début du fondu, fin],
      * en images à 44,1 kHz. null = durée inconnue (on garde [LOOP_LENGTH_SEC]).
      */
+    /**
+     * Comme [listenPlan], pour une durée arrivée pendant la lecture (mesure générique) : si la position [nowFrames] a
+     * déjà dépassé le début du fondu, on prend un tour de plus, pour que le fondu reste sur un début de boucle.
+     */
+    fun listenPlanFrom(passSec: Double, nowFrames: Long): LongArray? {
+        val p = listenPlan(passSec) ?: return null
+        val lap = (passSec * RATE).toLong()
+        var fadeStart = p[0]
+        while (fadeStart < nowFrames + RATE) fadeStart += lap
+        return longArrayOf(fadeStart, fadeStart + LOOP_FADE_SEC.toLong() * RATE)
+    }
+
+    /**
+     * Morceau qui ne boucle pas et dont le pilote cesse d'écrire à [endSec] (mesure générique) : fin 1 s plus tard, après
+     * un court fondu (la note tenue s'éteint ; s'il y a silence, la lecture s'arrête d'elle-même un peu avant).
+     */
+    fun endPlan(endSec: Double, nowFrames: Long): LongArray {
+        val fadeStart = maxOf(((endSec + 1) * RATE).toLong(), nowFrames + RATE)
+        return longArrayOf(fadeStart, fadeStart + 3L * RATE)
+    }
+
     fun listenPlan(passSec: Double): LongArray? {
         if (passSec < 1.0) return null
         val laps = if (passSec < SHORT_LOOP_SEC) 2 else 1
@@ -119,23 +142,73 @@ object MusicPlayer {
     }
 
     /**
-     * Durée d'un tour (intro + boucle) en secondes, ou -1 si inconnue. Calculée sans jouer : hUGEDriver (GB Studio,
-     * d'après les données de la musique, pilote Ancien ou Récent), GBT Player (lignes et effets du pilote de la ROM), Maxmod (homebrews GBA : séquenceur seul jusqu'au
-     * retour de boucle) et GBA MP2K (agbplay s'arrête au premier retour de boucle). Les autres moteurs gardent la durée fixe. Résultat gardé en mémoire.
+     * Durée d'un tour (intro + boucle) en secondes, ou -1 si inconnue.
+     * 1. Calculée d'après les données de la musique quand on connaît son format : hUGEDriver (GB Studio, pilote Ancien
+     *    ou Récent), GBT Player, Maxmod (homebrews GBA) et GBA MP2K.
+     * 2. Sinon, pour tout jeu Game Boy (gbsplay, routes SameBoy) : mesurée sans jouer, d'après les écritures du jeu dans
+     *    la puce son, qui se répètent à l'identique quand le morceau reboucle (voir music.LoopFinder, [genericPass]).
+     *    Un morceau qui ne boucle pas et s'arrête donne -(heure de fin), voir music.LoopFinder.endSeconds.
+     * 3. Sinon -1 : la durée fixe de [LOOP_LENGTH_SEC] reste.
+     * Résultat gardé en mémoire et sur le téléphone (la mesure peut prendre quelques secondes).
      */
-    fun passSecondsOf(gameKey: String, rom: ByteArray, rt: String, gba: Boolean, track: MusicTrack): Double {
+    fun passSecondsOf(gameKey: String, rom: ByteArray, rt: String, eng: IntArray, gba: Boolean, track: MusicTrack,
+                      cancelled: () -> Boolean = { false }): Double {
         if (track.jingle) return -1.0
-        val key = gameKey + "|" + rt + "|" + track.value + "|" + track.params
+        val key = PASS_VERSION + "|" + gameKey + "|" + rt + "|" + track.value + "|" + track.params
         passCache[key]?.let { return it }
-        val s = try {
+        val prefs = appCtx?.getSharedPreferences("durees_musique", Context.MODE_PRIVATE)
+        prefs?.getFloat(key, Float.NaN)?.takeIf { !it.isNaN() }?.let { passCache[key] = it.toDouble(); return it.toDouble() }
+        var s = try {
             when {
                 rt.isNotEmpty() -> appCtx?.let { Specialized.passSeconds(it, rom, rt, track) } ?: -1.0
                 gba -> GbaNative.passMs(rom, track.value, 900).let { if (it > 0) it / 1000.0 else -1.0 }
                 else -> -1.0
             }
         } catch (_: Throwable) { -1.0 }
+        if (s <= 0 && !gba) s = try { genericPass(rom, rt, eng, track, cancelled) } catch (_: Throwable) { -1.0 }
+        if (cancelled()) return -1.0   // mesure interrompue : rien n'est gardé
         passCache[key] = s
+        prefs?.edit()?.putFloat(key, s.toFloat())?.apply()
         return s
+    }
+
+    /** Version de la méthode de mesure : la changer fait refaire les durées gardées sur le téléphone. */
+    private const val PASS_VERSION = "4"
+    /** Musique simulée au plus pour trouver la boucle (s) ; fréquence du son jeté pendant la mesure (gbsplay). */
+    private const val PROBE_MAX_SEC = 900
+    private const val PROBE_RATE = 11025
+
+    /**
+     * Mesure générique (Game Boy) : le morceau tourne sans être joué, dans une 2e instance du moteur, et
+     * music.LoopFinder cherche la répétition des écritures dans la puce son (SameBoy, gbsplay, libgme pour LADX).
+     * Maxmod (une seule instance), la GBA et les routes génériques à extraits ne sont pas mesurés ainsi.
+     */
+    private fun genericPass(rom: ByteArray, rt: String, eng: IntArray, track: MusicTrack, cancelled: () -> Boolean): Double {
+        val r = genericMeasure(rom, rt, eng, track, cancelled)
+        // Tour de plus de [PENDING_MAX_SEC] : plus probablement un cycle du jeu (démo…) qu'une boucle de musique
+        return if (r > PENDING_MAX_SEC) -1.0 else r
+    }
+
+    private fun genericMeasure(rom: ByteArray, rt: String, eng: IntArray, track: MusicTrack, cancelled: () -> Boolean): Double {
+        if (rt.isEmpty()) {   // jeux du commerce (gbsplay)
+            val h = GbsNative.open(rom, eng, track.value, PROBE_RATE)
+            if (h == 0L) return -1.0
+            try { return music.LoopFinder.measure({ ms, out -> GbsNative.probe(h, ms, out) }, PROBE_MAX_SEC) { cancelled() } }
+            finally { GbsNative.close(h) }
+        }
+        // Routes génériques (extraits joués avec des touches simulées) : après le morceau, le jeu revient à l'écran
+        // titre et le cycle trouvé serait « morceau + musique du titre » (vu sur DuckTales 2), pour une mesure très
+        // lente. Maxmod : une seule instance possible.
+        if (rt == "MAXMOD" || rt.startsWith("APU/") || rt == "CALL") return -1.0
+        val ctx = appCtx ?: return -1.0
+        val (src, _) = Specialized.open(ctx, rom, rt, track)
+        val probe = when (src) {
+            is music.RomAudio -> music.LoopFinder.of(src)
+            is music.Player -> music.LoopFinder.of(src)   // Zelda Link's Awakening DX (libgme)
+            else -> null
+        }
+        try { return if (probe == null) -1.0 else music.LoopFinder.measure(probe, PROBE_MAX_SEC) { cancelled() } }
+        finally { src.close() }
     }
 
     /** Lance la lecture de [queue] à partir de [start] (mélangée si [shuffle]). */
@@ -266,12 +339,23 @@ object MusicPlayer {
         }
         // Durée réelle de la boucle, calculée à côté (la lecture démarre sans l'attendre) ; null = inconnue
         val plan = java.util.concurrent.atomic.AtomicReference<LongArray?>(null)
-        if (!track.jingle && (rt == "HUGE" || rt == "MAXMOD" || rt == "GBT" || rt == "GBT_AUTO" || gba)) {
+        val played = java.util.concurrent.atomic.AtomicLong(0)
+        // Tant que la mesure tourne, pas de fondu à [LOOP_LENGTH_SEC] : un morceau plus long serait coupé avant
+        // qu'elle réponde. Plafond : [PENDING_MAX_SEC].
+        val pending = java.util.concurrent.atomic.AtomicBoolean(!track.jingle)
+        if (!track.jingle) {
             val gameKey = _state.value.gameKey
             Thread({
-                val p = listenPlan(passSecondsOf(gameKey, rom, rt, gba, track))
-                if (p != null && gen == generation) plan.set(p)
-            }, "gbfp-duree").apply { isDaemon = true; start() }
+                try {
+                    val pass = passSecondsOf(gameKey, rom, rt, eng, gba, track) { gen != generation }
+                    val now = played.get()
+                    // Durée inconnue mais les [LOOP_LENGTH_SEC] déjà presque passées : fondu à partir de maintenant
+                    val end = music.LoopFinder.endSeconds(pass)
+                    val p = (if (end > 0) endPlan(end, now) else listenPlanFrom(pass, now))
+                        ?: if (now > (LOOP_LENGTH_SEC - 5L) * RATE) longArrayOf(now, now + 5L * RATE) else null
+                    if (p != null && gen == generation) plan.set(p)
+                } finally { pending.set(false) }
+            }, "gbfp-duree").apply { isDaemon = true; priority = Thread.MIN_PRIORITY; start() }
         }
         var appliedMute = -1
         fun render(b: ShortArray): Int {
@@ -338,10 +422,11 @@ object MusicPlayer {
                 val st = _state.value
                 val loopForever = st.repeat == RepeatMode.ONE
                 // fondu de fin pour une musique qui boucle : sur le tour suivant si la durée de la boucle est
-                // connue, sinon sur les 5 dernières secondes des [LOOP_LENGTH_SEC]
+                // connue, sinon sur les 5 dernières secondes des [LOOP_LENGTH_SEC] (de [PENDING_MAX_SEC] si la mesure tourne)
                 val pl = plan.get()
-                val fadeStart = pl?.get(0) ?: (LOOP_LENGTH_SEC - 5L) * RATE
-                val endAt = pl?.get(1) ?: LOOP_LENGTH_SEC.toLong() * RATE
+                val fallback = if (pending.get()) PENDING_MAX_SEC else LOOP_LENGTH_SEC
+                val fadeStart = pl?.get(0) ?: (fallback - 5L) * RATE
+                val endAt = pl?.get(1) ?: fallback.toLong() * RATE
                 val listenLen = if (pl != null) (endAt / RATE).toInt() else 0
                 if (!track.jingle && !loopForever && frames + n > fadeStart) {
                     if (frames >= endAt) { ended = true; break }
@@ -361,6 +446,7 @@ object MusicPlayer {
                 if (heard && silent > RATE * 2L && (track.jingle || !loopForever)) { ended = true; break }
                 at.write(buf, 0, n * 2)
                 frames += n
+                played.set(frames)
                 if (!started && frames >= BUFFER_FRAMES * 3 / 4) { at.play(); started = true }
                 val newSec = (frames / RATE).toInt()
                 if ((newSec != st.positionSec || listenLen != st.loopLength) && gen == generation)

@@ -17,6 +17,8 @@ add_subdirectory("${GME_SOURCE}" gme-build)
 add_library(music SHARED bridge.cpp)
 target_compile_features(music PRIVATE cxx_std_17)
 target_include_directories(music PRIVATE "${GME_SOURCE}/gme")
+# bridge.cpp lit Gbs_Emu.h (relevé des écritures pour la mesure de la boucle) : mêmes réglages que libgme
+target_compile_definitions(music PRIVATE BLARGG_LITTLE_ENDIAN=1)
 if(NOT ANDROID)
     target_include_directories(music PRIVATE "${JNI}" "${JNI}/linux")
 endif()

@@ -1,6 +1,47 @@
 # Historique des versions — GB Flash Player (Android)
 
 ## 0.9.6 — décembre 2026
+- **Jukebox : durée réelle pour tous les jeux Game Boy** (Claude, à la demande de Smalink) :
+  - Quand le format de la musique n'est pas connu (jeux du commerce, routes génériques), le morceau tourne sans être
+    joué, dans une 2e copie du moteur. On relève ce que le jeu écrit dans la puce son : quand le morceau reboucle, il
+    réécrit exactement la même chose. On en déduit 1 tour (intro + boucle), puis même règle qu'avant : 1 tour (2 sous
+    30 s) et un fondu de 8 s.
+  - La lecture démarre tout de suite ; la mesure se fait à côté (quelques secondes) et la fin s'ajuste quand elle
+    arrive. Durées gardées sur le téléphone.
+  - Si la boucle n'est pas trouvée (pilote qui ne se répète jamais à l'identique, morceau qui ne boucle pas), la durée
+    fixe de 3 minutes reste. Les durées calculées (GB Studio, GBT, Maxmod, GBA MP2K) restent prioritaires.
+  - Chaque canal est comparé séparément : certains pilotes (Konami, Castlevania II…) font avancer chaque canal à son
+    propre rythme. Sur Castlevania II : 19 musiques sur 21 ont leur vraie durée (contre 9, dont des fausses).
+  - Morceau qui ne boucle pas et s'arrête (le jeu cesse d'écrire dans la puce son) : sa vraie durée est affichée et la
+    lecture s'arrête à sa fin, au lieu de 3:00.
+  - Plus de coupure à 3 min pendant la mesure : tant qu'elle n'a pas répondu, le morceau continue (6 min au plus).
+  - Vérifié sur les jeux de contrôle de Smalink : Pokémon Bleu (US et FR, 44 musiques sur 44, contre presque aucune),
+    Tetris (les fins de morceau sont maintenant vues), Link's Awakening DX (mesuré aussi : environ 67 boucles et 27
+    morceaux qui s'arrêtent), Oracle of Seasons (52 boucles, 4 sans durée), DuckTales (8 sur 9), Bomberman Quest.
+    Corrections : les vibratos et les réglages de longueur de note ne cachent plus la boucle, une longue intro n'est
+    plus prise pour une boucle courte, un canal qui répète une seule note est ignoré. Les routes génériques
+    « Extraits » (DuckTales 2) ne sont pas mesurées : elles gardent 3 min.
+- **Jukebox : musique figée sur certains jeux du commerce** (Claude, signalé par Smalink sur Final Fantasy Legend) :
+  la recherche pouvait garder une mauvaise routine de mise à jour du son : la musique démarrait puis restait sur
+  une note tenue (ou du silence). La routine choisie doit maintenant faire écrire le pilote dans la puce son
+  pendant l'essai. Sur les 12 jeux de contrôle, seul Final Fantasy Legend change. Pour un jeu déjà trouvé :
+  « Réinitialiser la bande-son ».
+- **Jukebox : pilotes sans numéro de morceau** (Claude, à la demande de Smalink) : certains pilotes (Alberto José
+  González : Schtroumpfs Nightmare…) n'ont pas de numéro de musique, chaque musique a sa propre entrée dans une table
+  de sauts. Quand la recherche habituelle ne trouve presque rien, l'appel qui lance la musique est redirigé vers
+  chaque entrée de la table. Schtroumpfs Nightmare : 3 musiques → 16 musiques et 3 jingles. Les autres jeux de
+  contrôle ne changent pas. Pour un jeu déjà trouvé : « Réinitialiser la bande-son ».
+- **Jukebox : listes vérifiées avec GB2MID** (Claude, à la demande de Smalink) : un son dont le jeu cesse de
+  s'occuper avant 12 s est classé en jingle, même si une note reste tenue ensuite (Schtroumpfs Nightmare : un
+  bruitage de 5 s n'est plus une musique). Les numéros lus après la fin de la table du jeu ne sont plus gardés
+  (Final Fantasy Legend : 20 → 18 pistes, les 17 musiques que GB2MID trouve + 1). Les autres jeux de contrôle ne
+  changent pas. Pour un jeu déjà trouvé : « Réinitialiser la bande-son ».
+- **Jukebox : listes de musiques plus propres** (Claude) : un numéro qui rejoue une musique déjà trouvée avec ses
+  parties passées d'un canal à l'autre, ou qui mélange les canaux de plusieurs musiques, n'est plus compté ; une
+  piste dont le son reste figé (pilote planté, note tenue) est écartée, ainsi que les numéros qui ne jouent que
+  quelques notes muettes relancées (données lues comme une musique). Final Fantasy Legend : 117 → 20 pistes ;
+  Schtroumpfs Nightmare : 2 pistes cassées en moins. Aucun changement sur Astérix, DuckTales, Castlevania II,
+  Bomberman Quest, Oracle of Seasons. Pour un jeu déjà trouvé : « Réinitialiser la bande-son ».
 - **Jukebox : musiques GBT Player** (Smalink) :
   - Le Jukebox trouve le pilote GBT Player dans les ROM Game Boy et Game Boy Color (variantes GB Studio / GBVM,
     GBDK et RGBDS) et joue ses morceaux avec SameBoy. Chaque morceau candidat est vérifié à l'écoute avant d'être

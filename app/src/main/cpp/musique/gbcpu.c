@@ -1037,8 +1037,13 @@ static void op_call(struct gbcpu* const gbcpu, uint32_t op, const struct opinfo 
 	DPRINTF(" \t%s 0x%04x", oi->name, ofs);
 	// 4 extra cycles.
 	gbcpu->cycles += 4;
-	/* [GB Flash Player] crochet d'appel (recherche automatique de la musique) */
-	if (gbcpu->call_hook && gbcpu->call_hook(gbcpu->call_hook_priv, ofs, &gbcpu->regs)) return;
+	/* [GB Flash Player] crochet d'appel (recherche automatique de la musique) : 1 = appel ignoré,
+	 * 0x10000 | adresse = appel détourné vers cette adresse */
+	if (gbcpu->call_hook) {
+		int hr = gbcpu->call_hook(gbcpu->call_hook_priv, ofs, &gbcpu->regs);
+		if (hr == 1) return;
+		if (hr & 0x10000) ofs = (uint16_t)hr;
+	}
 	push(gbcpu, REGS16_R(gbcpu->regs, PC));
 	REGS16_W(gbcpu->regs, PC, ofs);
 }
@@ -1059,8 +1064,12 @@ static void op_call_cond(struct gbcpu* const gbcpu, uint32_t op, const struct op
 	}
 	// A taken call is 4 extra cycles.
 	gbcpu->cycles += 4;
-	/* [GB Flash Player] crochet d'appel */
-	if (gbcpu->call_hook && gbcpu->call_hook(gbcpu->call_hook_priv, ofs, &gbcpu->regs)) return;
+	/* [GB Flash Player] crochet d'appel (voir op_call) */
+	if (gbcpu->call_hook) {
+		int hr = gbcpu->call_hook(gbcpu->call_hook_priv, ofs, &gbcpu->regs);
+		if (hr == 1) return;
+		if (hr & 0x10000) ofs = (uint16_t)hr;
+	}
 	push(gbcpu, REGS16_R(gbcpu->regs, PC));
 	REGS16_W(gbcpu->regs, PC, ofs);
 }

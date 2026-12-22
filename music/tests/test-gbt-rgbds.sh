@@ -43,6 +43,7 @@ SECTION "reserved",WRAM0[\$c000]
 ds \$40
 SECTION "order",ROMX[\$4200],BANK[2]
 ; A: P0 P1. B: P1. C: P0 P2 (speed 3, break to row 8 of P0). D: P0 P3 (jump back to order 1).
+; P2 and P3 also play a note on channel 2 at row 0.
 IF $v == 1
 dw \$4400,\$4600,0
 dw \$4600,0
@@ -52,7 +53,7 @@ ELIF $v == 2
 dw \$4400,\$4501,0
 dw \$4501,0
 dw \$4400,\$4602,0
-dw \$4400,\$4704,0
+dw \$4400,\$4705,0
 ELIF $v == 3
 db 3
 dw \$4400
@@ -70,13 +71,13 @@ db 0,0,0
 db 3
 dw \$4400
 db 3
-dw \$4704
+dw \$4705
 db 0,0,0
 ELSE
 dw 3,\$4400,3,\$4501,0,0
 dw 3,\$4501,0,0
 dw 3,\$4400,3,\$4602,0,0
-dw 3,\$4400,3,\$4704,0,0
+dw 3,\$4400,3,\$4705,0,0
 ENDC
 SECTION "patterns",ROMX[\$4400],BANK[$([ $v -le 2 ] && echo 2 || echo 3)]
 IF $v == 1
@@ -84,11 +85,12 @@ db \$ef,24
 ds 510,0
 db \$ef,36
 ds 510,0
-db 3,3
-ds 15*8,0
+db 3,3,\$ef,30
+ds 15*8-2,0
 db 2,8
 ds 512-15*8-4,0
-ds 31*8,0
+db 0,0,\$ef,30
+ds 31*8-4,0
 db 1,1
 ds 512-31*8-2,0
 ELSE
@@ -96,11 +98,12 @@ db \$98,\$2f
 ds 255,0
 db \$a4,\$2f
 ds 255,0
-db \$4a,3
-ds 3+14*4,0
+db \$4a,3,\$a4,\$2f
+ds 2+14*4,0
 db 0,\$49,8
 ds 2+48*4,0
-ds 31*4,0
+db 0,\$a4,\$2f,0,0
+ds 30*4,0
 db \$48,1
 ds 3+32*4,0
 ENDC

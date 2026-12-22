@@ -7,6 +7,7 @@
 #include "gbcpu.h"
 #include "libgbs.h"
 #include "musique.h"
+#include "apu_trace.h"
 
 void gbs_set_call_hook(struct gbs* const gbs, int (*fn)(void *priv, uint16_t target, gbcpu_regs_u *regs), void *priv);
 
@@ -102,6 +103,7 @@ typedef struct {
 	double sec_acc[64]; long sec_cnt[64]; long rate;
 	unsigned chmask;      /* canaux déclenchés après le lancement du morceau (bit 0..3) */
 	uint8_t fp[128];      /* notes jouées : ensemble des (canal, fréquence) écrits après le lancement */
+	int wr_sec[64];       /* écritures dans la puce son, par seconde après le lancement */
 } hj_ctx;
 
 static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
@@ -144,7 +146,9 @@ static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 	int n = c->seen++;
 	if (n < c->e->occurrence) return 0;          /* appels précédents : inchangés */
 	if (n == c->e->occurrence) {                 /* l'appel de l'écran titre : on change le numéro */
-		if (c->value >= 0) {
+		int jump = 0;
+		if (c->value >= 0 && c->e->reg == MUS_REG_JUMP) jump = 0x10000 | (c->value & 0xFFFF);   /* appel détourné */
+		else if (c->value >= 0) {
 			*reg_ptr(regs, c->e->reg) = (uint8_t)(c->value & 0xFF);
 			/* moteur à plusieurs banques : on choisit aussi la banque de sons (et sa copie de sauvegarde) */
 			if (c->e->bank_var && c->value > 0xFF) {
@@ -156,7 +160,7 @@ static int hj_hook(void *priv, uint16_t target, gbcpu_regs_u *regs) {
 		/* le jeu continue derrière la musique : ses changements d'écran (écran éteint) ne doivent plus couper
 		 * l'interruption qui fait avancer la musique (sinon petits ralentissements) */
 		if (!c->e->update) gbs_lcd_ignore(c->g);
-		return 0;
+		return jump;
 	}
 	return 1;                                    /* appels suivants : ignorés (le morceau continue) */
 }
@@ -180,6 +184,10 @@ static void hj_sound(struct gbs *g, struct gbs_output_buffer *b, void *priv) {
 static void hj_io(struct gbs *g, cycles_t cy, uint32_t addr, uint8_t v, void *priv) {
 	hj_ctx *c = priv;
 	if (!c->fired) return;
+	if (addr >= 0xff10 && addr <= 0xff26) {
+		int sec = (c->frame - c->fired_frame) * FRAME_MS / 1000;
+		if (sec >= 0 && sec < 64) c->wr_sec[sec]++;
+	}
 	/* empreinte des notes (insensible aux petits décalages dans le temps) */
 	int bank = addr == 0xff13 ? 0 : addr == 0xff18 ? 1 : addr == 0xff1d ? 2 : addr == 0xff22 ? 3 : -1;
 	if (bank >= 0) { int bit = bank * 256 + v; c->fp[bit >> 3] |= (uint8_t)(1u << (bit & 7)); }
@@ -188,12 +196,53 @@ static void hj_io(struct gbs *g, cycles_t cy, uint32_t addr, uint8_t v, void *pr
 	else if (addr == 0xff1e) c->chmask |= 4; else if (addr == 0xff23) c->chmask |= 8;
 }
 static int last_chmask;   /* canaux du dernier morceau mesuré (fil de la recherche) */
+static int last_wr[64];   /* écritures son par seconde du dernier morceau mesuré */
 static uint8_t last_fp[128];
 static int fp_count(const uint8_t *a) { int n = 0; for (int i = 0; i < 128; i++) n += __builtin_popcount(a[i]); return n; }
 /* ressemblance (0..1) : notes communes / toutes les notes */
 static double fp_jacc(const uint8_t *a, const uint8_t *b) {
 	int i_ = 0, u = 0; for (int i = 0; i < 128; i++) { i_ += __builtin_popcount(a[i] & b[i]); u += __builtin_popcount(a[i] | b[i]); }
 	return u ? (double)i_ / u : 1.0;
+}
+/* ressemblance en permettant d'échanger les canaux : certains pilotes, avec un numéro hors de leur table, rejouent
+ * un morceau décalé d'un canal (ex. Final Fantasy Legend : 86 = 1, la partie du canal 2 passe au canal 3) */
+static double fp_jacc_perm(const uint8_t *a, const uint8_t *b) {
+	static const uint8_t P[24][4] = {
+		{0,1,2,3},{0,1,3,2},{0,2,1,3},{0,2,3,1},{0,3,1,2},{0,3,2,1},{1,0,2,3},{1,0,3,2},{1,2,0,3},{1,2,3,0},
+		{1,3,0,2},{1,3,2,0},{2,0,1,3},{2,0,3,1},{2,1,0,3},{2,1,3,0},{2,3,0,1},{2,3,1,0},{3,0,1,2},{3,0,2,1},
+		{3,1,0,2},{3,1,2,0},{3,2,0,1},{3,2,1,0}};
+	double best = 0; uint8_t t[128];
+	for (int k = 0; k < 24; k++) {
+		for (int c = 0; c < 4; c++) memcpy(t + 32 * P[k][c], b + 32 * c, 32);
+		double j = fp_jacc(a, t); if (j > best) best = j;
+	}
+	return best;
+}
+/* morceau recomposé : chaque canal joue la partie d'un canal d'un morceau déjà trouvé (pointeurs de canaux lus
+ * de travers, ex. Final Fantasy Legend 44 = canal 2 du 1 + canal 3 d'un autre). Canal comparé seul (jaccard). */
+static double bank_jacc(const uint8_t *a, const uint8_t *b) {
+	int i_ = 0, u = 0; for (int i = 0; i < 32; i++) { i_ += __builtin_popcount(a[i] & b[i]); u += __builtin_popcount(a[i] | b[i]); }
+	return u ? (double)i_ / u : 1.0;
+}
+static int bank_count(const uint8_t *a) { int n = 0; for (int i = 0; i < 32; i++) n += __builtin_popcount(a[i]); return n; }
+static int fp_recomposed(const uint8_t *a, uint8_t (*prev)[128], int n) {
+	int big = 0, used = 0;
+	static uint8_t cover[256];   /* canaux de a retrouvés dans le morceau i (bits) */
+	for (int i = 0; i < n; i++) cover[i] = 0;
+	for (int c = 0; c < 4; c++) {
+		const uint8_t *ab = a + 32 * c;
+		int k = bank_count(ab);
+		if (k < 3) continue;                       /* canal (presque) vide : rien à comparer */
+		used |= 1 << c;
+		int hit = 0;
+		for (int i = 0; i < n; i++) for (int d = 0; d < 4; d++)
+			if (bank_jacc(ab, prev[i] + 32 * d) > 0.8) { cover[i] |= (uint8_t)(1 << c); hit = 1; }
+		if (!hit) return 0;
+		if (k >= 5) big++;
+	}
+	/* tous les canaux viennent d'un seul morceau : variante d'un thème (vrai morceau à part), pas un mélange */
+	for (int i = 0; i < n; i++) if (cover[i] == used) return 0;
+	return big >= 2;
 }
 /* part des notes de a qu'on retrouve dans b */
 static double fp_in(const uint8_t *a, const uint8_t *b) {
@@ -271,6 +320,7 @@ static int hj_session_measure(hj_session *s, int value, int seconds, double *sec
 	for (int k = 0; k < seconds && k < 64; k++) sec_rms[k] = c.sec_cnt[k] ? c.sec_acc[k] / c.sec_cnt[k] : 0;
 	*hash = c.hash;
 	last_chmask = c.chmask;
+	memcpy(last_wr, c.wr_sec, sizeof last_wr);
 	memcpy(last_fp, c.fp, sizeof last_fp);
 	return 1;
 }
@@ -352,12 +402,62 @@ static void find_update(const uint8_t *rom, size_t romsize, const char *tmpdir, 
 		mus_engine t = *e; t.update = killers[i];
 		t.irq = (cnt[killers[i]] + span / 2) / span > 1 ? 2 : 0;
 		double rms[64]; uint32_t h;
-		if (hijack_measure(rom, romsize, tmpdir, &t, -1, 8, rms, &h) && sounding(rms, 8) >= 6) { *e = t; break; }
+		/* le pilote doit continuer d'écrire dans la puce son : une note figée (routine qui n'appelle pas le
+		 * pilote, ex. Final Fantasy Legend 0x0722) « sonne » encore mais n'est pas de la musique */
+		if (hijack_measure(rom, romsize, tmpdir, &t, -1, 8, rms, &h) && sounding(rms, 8) >= 6) {
+			int live = 0; for (int k = 1; k < 8; k++) if (last_wr[k] > 0) live++;
+			if (live >= 6) { *e = t; break; }
+		}
 	}
 	free(order); free(cnt);
 }
 
-static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv, int joy) {
+/* ---------------------------------------------------------------- tables de sauts (un « jp » par morceau) */
+/* Suites d'au moins 10 « jp nnnn » dans une banque (vers 0x4000-0x7FFF, ou 0x0000-0x7FFF en banque 0) : adresse
+ * (vue du processeur) de la 1re entrée et nombre d'entrées. Certains pilotes n'ont pas de numéro de morceau : chaque
+ * morceau a sa propre routine de lancement, rangée dans une telle table (Schtroumpfs Nightmare : banque 2, 0x404A,
+ * 8 fonctions du pilote puis les morceaux ; d'après GB2MID, © turboboy215, GPL v3). */
+static int jp_tables(const uint8_t *rom, size_t romsize, uint16_t *addr, int *len, int max) {
+	int n = 0;
+	for (size_t b = 0; (b + 1) * 0x4000 <= romsize; b++) {
+		const uint8_t *p = rom + b * 0x4000;
+		for (int off = 0; off + 30 <= 0x4000; off++) {
+			int k = 0;
+			while (off + 3 * k + 2 < 0x4000 && p[off + 3 * k] == 0xC3 &&
+			       (b == 0 ? p[off + 3 * k + 2] < 0x80 : (p[off + 3 * k + 2] >= 0x40 && p[off + 3 * k + 2] < 0x80))) k++;
+			if (k < 10) continue;
+			uint16_t a = (uint16_t)((b ? 0x4000 : 0) + off);
+			int j; for (j = 0; j < n; j++) if (addr[j] == a) { if (k > len[j]) len[j] = k; break; }
+			if (j == n && n < max) { addr[n] = a; len[n] = k; n++; }
+			off += 3 * k - 1;
+		}
+	}
+	return n;
+}
+static int jp_table_len(const uint8_t *rom, size_t romsize, uint16_t start) {
+	uint16_t a[64]; int l[64]; int n = jp_tables(rom, romsize, a, l, 64);
+	for (int i = 0; i < n; i++) if (a[i] == start) return l[i] > 128 ? 128 : l[i];
+	return 0;
+}
+
+/* Nombre de musiques différentes (dont celle du jeu) avec les 24 numéros avant et après celui de l'écran titre. */
+static int reg_distinct(const uint8_t *rom, size_t romsize, const char *tmpdir, const mus_engine *e) {
+	hj_session *ses = hj_session_open(rom, romsize, tmpdir, e);
+	if (!ses) return 0;
+	uint8_t seen[32][128]; int nseen = 0; double rms[8]; uint32_t h;
+	if (hj_session_measure(ses, -1, 6, rms, &h)) memcpy(seen[nseen++], last_fp, 128);
+	for (int d = -24; d <= 24 && nseen < 32; d++) {
+		if (d == 0) continue;
+		if (!hj_session_measure(ses, (e->orig_value + d) & 0xFF, 6, rms, &h)) continue;
+		int dup = fp_count(last_fp) < 3; for (int j = 0; j < nseen && !dup; j++) if (fp_jacc(seen[j], last_fp) > 0.6) dup = 1;
+		if (!dup && sounding(rms, 6) >= 4) memcpy(seen[nseen++], last_fp, 128);
+	}
+	hj_session_close(ses);
+	if (getenv("GBFP_DEBUG")) fprintf(stderr, "registre %d : %d musiques différentes à ±24 numéros\n", e->reg, nseen);
+	return nseen;
+}
+
+static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv, int joy, int jmode) {
 	struct gbs *g = open_game(rom, romsize, tmpdir);
 	if (!g) return 0;
 	disc_ctx c; memset(&c, 0, sizeof c);
@@ -405,7 +505,7 @@ static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir,
 		for (int f = 0; f + 60 <= MAX_FRAMES; f += 60) { int k = 0; for (int i = 0; i < 60; i++) k += c.snd[f + i]; fprintf(stderr, " %d", k); }
 		fprintf(stderr, "\n");
 		fprintf(stderr, "t0=%d nlog=%d\n", t0, c.nlog);
-		for (int i = 0; i < c.nlog; i++) if (c.log[i].frame >= t0 - 40 && c.log[i].frame <= t0 + 2)
+		for (int i = 0; i < c.nlog; i++) if (c.log[i].frame >= t0 - (getenv("GBFP_WIN") ? atoi(getenv("GBFP_WIN")) : 40) && c.log[i].frame <= t0 + 2)
 			fprintf(stderr, "  appel %04X image %d n°%d total %d A=%02X BC=%02X%02X\n", c.log[i].target, c.log[i].frame, c.log[i].occ, c.count[c.log[i].target], c.log[i].regs.rn.a, c.log[i].regs.rn.b, c.log[i].regs.rn.c);
 	}
 	if (t0 >= 0) {
@@ -422,7 +522,7 @@ static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir,
 					int dup = 0; for (int j = 0; j < nc; j++) if (c.log[cand[j]].target == r->target && c.log[cand[j]].occ == r->occ) dup = 1;
 					if (!dup) cand[nc++] = i;
 				}
-		for (int ci = 0; ci < nc && !found; ci++) {
+		for (int ci = 0; ci < nc && !found && !jmode; ci++) {
 			if (progress && progress(priv, ci, nc)) { found = -1; break; }   /* annulé */
 			callrec *r = &c.log[cand[ci]];
 			mus_engine e = { r->target, r->occ, 0, 0, r->frame, 0, 0 };
@@ -457,6 +557,32 @@ static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir,
 			}
 			hj_session_close(ses);
 		}
+		/* pilote à table de sauts (passe jmode, voir mus_discover) : on détourne l'appel vers les entrées de la table ;
+		 * il faut au moins 4 AUTRES musiques */
+		uint16_t jt[16]; int jl[16]; int njt = jmode ? jp_tables(rom, romsize, jt, jl, 16) : 0;
+		int jfound = 0;
+		for (int ci = 0; ci < nc && !jfound && njt > 0; ci++) {
+			if (progress && progress(priv, ci, nc)) { found = -1; break; }   /* annulé */
+			callrec *r = &c.log[cand[ci]];
+			mus_engine e = { r->target, r->occ, MUS_REG_JUMP, 0, r->frame, 0, 0 };
+			e.joy_off = joy_off;
+			double base[8], alt[8]; uint32_t hb, ha;
+			hj_session *ses = hj_session_open(rom, romsize, tmpdir, &e);
+			if (!ses) continue;
+			if (!hj_session_measure(ses, -1, 6, base, &hb) || sounding(base, 6) < 4) { hj_session_close(ses); continue; }
+			uint8_t seen[8][128]; int nseen = 0; memcpy(seen[nseen++], last_fp, 128);
+			for (int t = 0; t < njt && !jfound; t++) {
+				int ok = 0; nseen = 1;
+				for (int k = 0; k < jl[t] && k < 16 && ok < 4; k++) {
+					if (!hj_session_measure(ses, jt[t] + 3 * k, 6, alt, &ha)) continue;
+					int dup = fp_count(last_fp) < 3; for (int j = 0; j < nseen && !dup; j++) if (fp_jacc(seen[j], last_fp) > 0.6) dup = 1;
+					if (!dup && sounding(alt, 6) >= 4 && nseen < 8) { ok++; memcpy(seen[nseen++], last_fp, 128); }
+				}
+				if (getenv("GBFP_DEBUG")) fprintf(stderr, "cand %04X n°%d image %d, table %04X (%d) : %d autres musiques\n", r->target, r->occ, r->frame, jt[t], jl[t], ok);
+				if (ok >= 4) { e.orig_value = jt[t]; find_update(rom, romsize, tmpdir, &e); *out = e; found = 1; jfound = 1; }
+			}
+			hj_session_close(ses);
+		}
 		free(cand);
 	}
 	}
@@ -465,8 +591,21 @@ static int discover_pass(const uint8_t *rom, size_t romsize, const char *tmpdir,
 }
 
 int mus_discover(const uint8_t *rom, size_t romsize, const char *tmpdir, mus_engine *out, mus_progress_fn progress, void *priv) {
-	int r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 0);
-	if (r == 0) r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 1);
+	int r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 0, 0);
+	if (r == 0) r = discover_pass(rom, romsize, tmpdir, out, progress, priv, 1, 0);
+	/* Rien, ou presque (moins de 4 autres musiques à ±24 numéros : Schtroumpfs Nightmare, 3 variantes trouvées par
+	 * hasard dans H) : pilote sans numéro de morceau ? On essaie les tables de sauts. Astérix & Obélix, même pilote
+	 * mais avec un numéro de morceau, garde sa liste. */
+	if (r >= 0) {
+		uint16_t jt[16]; int jl[16];
+		if (jp_tables(rom, romsize, jt, jl, 16) > 0 && (r == 0 || reg_distinct(rom, romsize, tmpdir, out) < 5)) {
+			mus_engine j;
+			int rj = discover_pass(rom, romsize, tmpdir, &j, progress, priv, 0, 1);
+			if (rj == 0) rj = discover_pass(rom, romsize, tmpdir, &j, progress, priv, 1, 1);
+			if (rj < 0) return rj;
+			if (rj > 0) { *out = j; r = 1; }
+		}
+	}
 	return r;
 }
 
@@ -477,42 +616,78 @@ int mus_list_tracks(const uint8_t *rom, size_t romsize, const char *tmpdir, cons
 	 * (morceau qui s'arrête seul en 12 s au plus). On s'arrête après 3 numéros de suite sans nouveau morceau :
 	 * au-delà de la liste du jeu, les numéros ne jouent plus rien ou n'importe quoi. */
 	static uint8_t fps[256][128]; int n = 0; int misses = 0;
+	static int wmed[256], nnotes[256];   /* écritures son par seconde (médiane, s. 1 à 7) et notes de chaque morceau gardé */
 	static uint8_t vfp[256][128]; int chans[256]; for (int i = 0; i < 256; i++) chans[i] = 0;
 	if (classify_seconds < 8) classify_seconds = 8;
 	if (classify_seconds > 60) classify_seconds = 60;
+	/* numéros essayés : 0 à 255, ou les entrées de la table de sauts (MUS_REG_JUMP) */
+	int nvals = 256, jbase = 0;
+	if (e->reg == MUS_REG_JUMP) { jbase = e->orig_value; nvals = jp_table_len(rom, romsize, (uint16_t)jbase); }
 	hj_session *ses = hj_session_open(rom, romsize, tmpdir, e);
 	if (!ses) return 0;
-	for (int v = 0; v < 256 && n < max; v++) {
-		if (progress && progress(priv, v, 256)) { hj_session_close(ses); return -1; }   /* annulé */
+	for (int v = 0; v < nvals && n < max; v++) {
+		if (progress && progress(priv, v, nvals)) { hj_session_close(ses); return -1; }   /* annulé */
 		double rms[64]; uint32_t h;
-		int ok = hj_session_measure(ses, v, classify_seconds, rms, &h);
-		int dup = 0;
-		if (ok) { memcpy(vfp[v], last_fp, 128); for (int i = 0; i < n; i++) if (fp_jacc(fps[i], last_fp) > 0.85) dup = 1; }
+		int val = e->reg == MUS_REG_JUMP ? jbase + 3 * v : v;
+		int ok = hj_session_measure(ses, val, classify_seconds, rms, &h);
+		int dup = 0, dup_of = -1;
+		if (ok) { memcpy(vfp[v], last_fp, 128); for (int i = 0; i < n; i++) if (fp_jacc_perm(fps[i], last_fp) > 0.85) { dup = 1; dup_of = out[i].value; }
+		          if (!dup && fp_recomposed(last_fp, fps, n)) dup = 2; }
 		int nch = 0; for (int b = 0; b < 4; b++) if (last_chmask & (1u << b)) nch++;
 		/* morceau partiel : un seul canal, juste après une musique à plusieurs canaux (certains moteurs, comme
 		 * Pokémon 1re génération, numérotent chaque canal d'une musique : n, n+1, n+2) */
 		int partial = ok && nch == 1 && ((v >= 1 && chans[v - 1] >= 2 && fp_in(last_fp, vfp[v - 1]) > 0.8) ||
 		                                 (v >= 2 && chans[v - 2] >= 2 && fp_in(last_fp, vfp[v - 2]) > 0.8));
 		if (ok) chans[v] = nch;
-		if (getenv("GBFP_DEBUG")) fprintf(stderr, "v=%02X ok=%d son=%d dup=%d canaux=%d partiel=%d\n", v, ok, ok ? sounding(rms, 6) : -1, dup, nch, partial);
-		if (!ok || sounding(rms, 6) == 0 || dup || partial) {
+		if (getenv("GBFP_DEBUG")) fprintf(stderr, "v=%02X ok=%d son=%d dup=%d canaux=%d partiel=%d notes=%d de=%d ecr=%d,%d,%d,%d,%d,%d,%d,%d\n", val, ok, ok ? sounding(rms, 6) : -1, dup, nch, partial, ok ? fp_count(last_fp) : -1, dup_of, last_wr[0], last_wr[1], last_wr[2], last_wr[3], last_wr[4], last_wr[5], last_wr[6], last_wr[7]);
+		/* son figé : ça sonne mais le pilote n'écrit plus rien dans la puce son (pilote planté, numéro hors de sa
+		 * table : une note reste tenue). Ce n'est pas une musique (ex. Schtroumpfs Nightmare 35 et 43). */
+		int frozen = ok && sounding(rms, 6) >= 4 && last_wr[2] + last_wr[3] + last_wr[4] + last_wr[5] == 0;
+		if (!ok || sounding(rms, 6) == 0 || dup || partial || frozen) {
 			/* fin de la liste : 4 numéros de suite sans nouveau morceau, une fois passé le numéro de l'écran titre */
-			if (n > 0 && v > e->orig_value && ++misses >= 4) break;
+			if (n > 0 && e->reg != MUS_REG_JUMP && v > e->orig_value && ++misses >= 4) break;
 			continue;
 		}
 		misses = 0;
 		memcpy(fps[n], last_fp, 128);
 		int last = 0; for (int s = 0; s < classify_seconds; s++) if (rms[s] > LOUD) last = s + 1;
-		out[n].value = v;
+		out[n].value = val;
 		out[n].seconds = last;
+		/* le pilote cesse d'écrire dans la puce son avant 12 s et ne reprend plus : c'est un jingle ou un bruitage,
+		 * même si une note reste tenue ensuite (ex. Schtroumpfs Nightmare, entrée 0x4056 : 5 s puis note figée) */
+		int wend = 0; for (int s = 0; s < classify_seconds && s < 64; s++) if (last_wr[s] > 0) wend = s + 1;
+		if (wend < last) last = wend;
 		out[n].jingle = last <= 12 && last < classify_seconds - 1;
+		{ int w[7]; for (int s = 0; s < 7; s++) w[s] = last_wr[s + 1];
+		  for (int a = 0; a < 7; a++) for (int b = a + 1; b < 7; b++) if (w[b] < w[a]) { int t = w[a]; w[a] = w[b]; w[b] = t; }
+		  wmed[n] = w[3]; nnotes[n] = fp_count(last_fp); }
 		n++;
 	}
 	hj_session_close(ses);
 	/* après la dernière vraie musique, les sons d'une seconde au plus sont des bruitages (ex. Mario Land DX) */
 	int lastMusic = -1; for (int i = 0; i < n; i++) if (!out[i].jingle) lastMusic = i;
 	int k = lastMusic + 1;
-	for (int i = lastMusic + 1; i < n; i++) if (out[i].seconds > 1) out[k++] = out[i];
+	for (int i = lastMusic + 1; i < n; i++) if (out[i].seconds > 1) { wmed[k] = wmed[i]; nnotes[k] = nnotes[i]; out[k++] = out[i]; }
+	/* données lues comme des morceaux (numéros hors de la table) : très peu de notes, et le pilote écrit 5 fois moins
+	 * que pour les vraies musiques du jeu (il ne fait que relancer des notes muettes). Ex. Final Fantasy Legend 18–42 :
+	 * ~20 écritures/s et moins de 20 notes, contre 75 à 300/s pour ses musiques. Comparaison au jeu lui-même (9e décile). */
+	int nm = 0, ws[256]; for (int i = 0; i < k; i++) if (!out[i].jingle) ws[nm++] = wmed[i];
+	if (nm >= 5) {
+		for (int a = 0; a < nm; a++) for (int b = a + 1; b < nm; b++) if (ws[b] < ws[a]) { int t = ws[a]; ws[a] = ws[b]; ws[b] = t; }
+		int p90 = ws[nm * 9 / 10];
+		/* fin de la table : deux numéros pauvres de suite après celui de l'écran titre, la table du jeu est finie et
+		 * tout ce qui suit est lu dans d'autres données (ex. Final Fantasy Legend 21 et 24 après 19 et 20 ; GB2MID
+		 * y compte 17 musiques, nos numéros 1 à 17) */
+		int j = 0, run = 0, cut = 0;
+		for (int i = 0; i < k && !cut; i++) {
+			int poor = !out[i].jingle && nnotes[i] < 20 && wmed[i] * 5 < p90;
+			if (getenv("GBFP_DEBUG") && poor) fprintf(stderr, "pauvre : %d (notes %d, %d écr/s, 9e décile %d)\n", out[i].value, nnotes[i], wmed[i], p90);
+			run = poor && out[i].value > e->orig_value ? run + 1 : 0;
+			if (run >= 2) { cut = 1; if (getenv("GBFP_DEBUG")) fprintf(stderr, "fin de table après %d\n", out[i].value); }
+			if (!poor) out[j++] = out[i];
+		}
+		k = j;
+	}
 	return k;
 }
 
@@ -709,10 +884,11 @@ struct mus_player {
 	struct gbs *g; hj_ctx c; struct gbs_output_buffer ob; int16_t tmp[8192];
 	uint8_t bank0[0x4000];   /* copie de la banque 0 (la ROM passée à l'ouverture est libérée ensuite) */
 	int16_t *pend; long npend, cappend; long rate; mus_engine e;
+	apu_trace trace; int probing; cycles_t base;   /* mesure de la boucle (mus_player_probe) */
 };
 static void pl_sound(struct gbs *g, struct gbs_output_buffer *b, void *priv) {
 	struct mus_player *p = priv;
-	if (p->c.fired) {
+	if (p->c.fired && !p->probing) {
 		if (p->npend + b->pos > p->cappend) {
 			p->cappend = (p->npend + b->pos) * 2;
 			p->pend = realloc(p->pend, p->cappend * 2 * sizeof(int16_t));
@@ -752,9 +928,27 @@ long mus_player_render(mus_player *p, int16_t *buf, long frames) {
 	p->npend -= n;
 	return n;
 }
+/* Mesure de la boucle : le son n'est plus gardé, seules les écritures dans la puce son sont relevées, datées depuis
+ * le début du morceau (fin de mus_player_open). */
+static void pl_io(struct gbs *g, cycles_t cycles, uint32_t addr, uint8_t value, void *priv) {
+	(void)g;
+	struct mus_player *p = priv;
+	apu_trace_write(&p->trace, cycles - p->base, addr, value);
+}
+long mus_player_probe(mus_player *p, long ms, int64_t *out, int max) {
+	if (!p->probing) {
+		p->probing = 1; p->npend = 0;
+		p->base = gbs_get_cycles(p->g);
+		apu_trace_init(&p->trace, 4194304);   /* GBHW_CLOCK */
+		gbs_set_io_callback(p->g, pl_io, p);
+	}
+	for (long t = 0; t < ms; t += FRAME_MS) if (!gbs_step(p->g, FRAME_MS)) return -1;
+	return apu_trace_drain(&p->trace, out, max);
+}
 void mus_player_mute(mus_player *p, int mask) { if (p && p->g) gbs_set_mute(p->g, mask); }
 void mus_player_close(mus_player *p) {
 	if (!p) return;
 	if (p->g) gbs_close(p->g);
+	apu_trace_free(&p->trace);
 	free(p->pend); free(p);
 }
