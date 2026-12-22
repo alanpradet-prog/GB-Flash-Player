@@ -60,14 +60,25 @@ object MusicLibrary {
     /** engine[0] d'un jeu GBA (moteur MP2K lu par agbplay) : pas d'adresse d'appel comme sur Game Boy. */
     const val ENGINE_GBA = -1
 
+    private val gbtKeys = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /** Clé d'un jeu : empreinte du contenu de la ROM (indépendante du nom du fichier). */
     fun keyOf(rom: File): String {
         val md = MessageDigest.getInstance("SHA-1")
+        var gbt = false
         rom.inputStream().use { input ->
             val buf = ByteArray(64 * 1024)
+            // Vérifier la banque fixe pendant le calcul normal de la clé, sans relire le jeu.
+            if (!rom.extension.equals("gba", true) && rom.length() >= 32768) {
+                java.io.DataInputStream(input).readFully(buf, 0, 16384)
+                md.update(buf, 0, 16384)
+                gbt = music.GbtDriver.supported(buf)
+            }
             while (true) { val n = input.read(buf); if (n <= 0) break; md.update(buf, 0, n) }
         }
-        return md.digest().joinToString("") { "%02x".format(it) }
+        val key = md.digest().joinToString("") { "%02x".format(it) }
+        if (gbt) gbtKeys.add(key)
+        return key
     }
 
     /** Même clé, mémorisée (chemin + taille + date) : on ne relit pas la ROM à chaque affichage. */
@@ -85,6 +96,12 @@ object MusicLibrary {
         return try {
             val o = JSONObject(f.readText())
             if (o.optInt("algo") != ALGO) return null
+            // Rechercher à nouveau uniquement cette révision si elle a été analysée avant GBT.
+            if (key == music.Gbt.SANCTUARY_KEY && !o.optBoolean("gbtChecked") &&
+                choiceOf(ctx, key) != EngineChoice.APP) return null
+            // Conserver les albums déjà nommés. Relancer seulement les échecs antérieurs.
+            if (!o.optBoolean("found") && !o.optBoolean("gbtAutoChecked") &&
+                key in gbtKeys && choiceOf(ctx, key) != EngineChoice.APP) return null
             val eng = o.getJSONArray("engine").let { a -> IntArray(9) { if (it < a.length()) a.getInt(it) else 0 } }
             val names = o.optJSONObject("names") ?: JSONObject()
             val ta = o.getJSONArray("tracks")
@@ -104,6 +121,8 @@ object MusicLibrary {
     private fun save(ctx: Context, m: GameMusic, names: JSONObject, titlesTried: Boolean = false) {
         val o = JSONObject()
         o.put("algo", ALGO)
+        if (m.key == music.Gbt.SANCTUARY_KEY) o.put("gbtChecked", true)
+        o.put("gbtAutoChecked", true)
         o.put("found", m.found)
         o.put("engine", JSONArray(m.engine.toList()))
         o.put("tracks", JSONArray(m.tracks.map { JSONArray(listOf(it.value, if (it.jingle) 1 else 0, it.seconds) + it.params) }))
@@ -166,7 +185,7 @@ object MusicLibrary {
                 val choice = choiceOf(ctx, key)
                 // 1) profils dédiés de Smalink (Zelda LADX / Oracles, Tetris, GB Studio, homebrews GBA Butano)
                 val ded = if (choice == EngineChoice.APP) null
-                    else try { Specialized.dedicated(ctx, bytes, md5Of(bytes), gba) } catch (_: Exception) { null }
+                    else try { Specialized.dedicated(ctx, bytes, md5Of(bytes), gba) { cancelKey == key } } catch (_: Exception) { null }
                 if (cancelKey == key) return@synchronized null
                 if (ded != null) return@synchronized saveRoute(ctx, key, ded)
                 if (gba) return@synchronized scanGba(ctx, key, bytes)   // GBA du commerce : agbplay (le même chez Smalink)
