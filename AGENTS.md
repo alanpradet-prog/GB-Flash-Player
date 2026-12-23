@@ -8,7 +8,12 @@ le projet. Lis-le en entier avant de modifier quoi que ce soit, puis lis `CHANGE
 2. Vérifie l'état réel : `git status`, `git log --oneline -10`, version dans `app/build.gradle.kts`.
 3. Résume au propriétaire en 3–5 lignes « où on en est » et **demande ce qu'il veut faire** avant de coder.
 4. En fin de session : ajoute une entrée dans `docs/JOURNAL.md` (date, ce qui a été fait, ce qui reste, retours testeurs).
-5. Ne publie rien sans accord : la publication se fait par **`publier_sur_github.bat`** (double-clic, voir plus bas).
+5. **GitHub est tenu par Claude** (demande d'Alan du 23/12/2026) : à chaque travail, Claude envoie le code sur GitHub et
+   met à jour `CHANGELOG.md`, `docs/JOURNAL.md` et la feuille de route, sans qu'Alan ait à le demander. Alan ne s'occupe
+   plus de Git, sauf *Git → Pull* sur son PC avant de compiler.
+   Publier une **nouvelle version** (numéro + étiquette `vX.Y.Z`) demande toujours l'accord d'Alan. Si l'étiquette est
+   refusée à Claude, il donne à Alan le lien GitHub pré-rempli. `publier_sur_github.bat` reste en secours : faire
+   *Git → Pull* avant, et répondre **N** s'il propose de remplacer la version de GitHub.
 
 ## Le projet en bref
 - **GB Flash Player** : appli Android **téléphone + Android TV** (Kotlin, Jetpack Compose).
@@ -114,8 +119,8 @@ docs/                      protocoles, état des lecteurs, tests, feuille de rou
 - Ouvrir le dossier dans **Android Studio**, variante **discordRelease**, *Build → Build APK(s)* →
   `app/build/outputs/apk/discord/release/app-discord-release.apk` (clé debug locale : usage perso uniquement, les
   versions diffusées viennent de GitHub Actions, voir `docs/PUBLIER_UNE_VERSION.md`).
-- **Publier** : augmenter `versionCode`/`versionName`, ajouter l'entrée `CHANGELOG.md`, puis double-clic sur
-  **`publier_sur_github.bat`** (commit + push + étiquette `vX.Y.Z`). GitHub Actions (`.github/workflows/android.yml`)
+- **Publier** : augmenter `versionCode`/`versionName`, ajouter l'entrée `CHANGELOG.md`, envoyer sur GitHub, puis créer
+  l'étiquette `vX.Y.Z` (Claude s'en charge ; `publier_sur_github.bat` en secours). GitHub Actions (`.github/workflows/android.yml`)
   compile alors l'APK et crée la **Release** ; les testeurs (collaborateurs du dépôt privé) la téléchargent.
 - Une seule branche : **`main`**. Une étiquette par version publiée.
 

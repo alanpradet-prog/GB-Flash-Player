@@ -6,10 +6,12 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 ## 23/12/2026 — Publication de la 0.9.6, préparation de la V1 (Claude, branche `main`)
 - `versionCode` 97 (le nom reste « 0.9.6 Beta ») : un .aab n° 96 a été compilé le 22/12 avant l'ajout du lien Google
   Play dans « À propos », et Google Play refuse un numéro déjà envoyé. Aucun changement dans le code de l'appli.
-- Étiquette `v0.9.6` : l'APK Discord et le .aab Google Play viennent du même code.
+- Étiquette `v0.9.6` prévue sur ce code : l'APK Discord et le .aab Google Play auront la même base.
 - `PUBLIER_UNE_VERSION.md` : signature Google Play corrigée (clé créée par Google, choix du 22/12).
 - `FEUILLE_DE_ROUTE.md` : liste « Avant la V1 ». L'icône, la bannière télé, le logo et les fonds n° 1 et 7 montrent
   encore « Nintendo » et « Game Boy » : maquettes à faire.
+- Demande d'Alan : Claude tient GitHub à jour (règle dans AGENTS.md, « Reprendre le travail », point 5, et CHANGELOG).
+- L'envoi de l'étiquette `v0.9.6` par Claude a été refusé (erreur 403) : à créer depuis la page Releases de GitHub.
 - Reste à faire : envoyer le .aab n° 97 dans la Play Console (Alan) ; retours des testeurs, Alan n'a pas tous les lecteurs.
 
 ## 22/12/2026 — Télé : musique en cours en haut à droite (Claude, branche `music`)
