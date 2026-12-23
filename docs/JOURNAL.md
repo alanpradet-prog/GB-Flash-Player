@@ -3,6 +3,15 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 23/12/2026 — Publication de la 0.9.6, préparation de la V1 (Claude, branche `main`)
+- `versionCode` 97 (le nom reste « 0.9.6 Beta ») : un .aab n° 96 a été compilé le 22/12 avant l'ajout du lien Google
+  Play dans « À propos », et Google Play refuse un numéro déjà envoyé. Aucun changement dans le code de l'appli.
+- Étiquette `v0.9.6` : l'APK Discord et le .aab Google Play viennent du même code.
+- `PUBLIER_UNE_VERSION.md` : signature Google Play corrigée (clé créée par Google, choix du 22/12).
+- `FEUILLE_DE_ROUTE.md` : liste « Avant la V1 ». L'icône, la bannière télé, le logo et les fonds n° 1 et 7 montrent
+  encore « Nintendo » et « Game Boy » : maquettes à faire.
+- Reste à faire : envoyer le .aab n° 97 dans la Play Console (Alan) ; retours des testeurs, Alan n'a pas tous les lecteurs.
+
 ## 22/12/2026 — Télé : musique en cours en haut à droite (Claude, branche `music`)
 - Maquette validée par Alan le 22/12 (idée de Mister Choco). `TvNowPlaying` (App.kt), fourni par `LocalTvPlayer` : null sur
   téléphone ou sans morceau chargé, donc aucun changement dans ces cas. Placé dans l'en-tête d'Accueil, de Bibliothèque

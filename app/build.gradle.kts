@@ -25,7 +25,7 @@ android {
         minSdk = 26
         // Google Play : nouvelles applis et mises à jour en Android 16 (API 36) depuis le 31/08/2026
         targetSdk = 36
-        versionCode = 96
+        versionCode = 97
         versionName = "0.9.6 Beta"
         // arm64 (téléphones, Retroid…) + armeabi-v7a (Android TV 32 bits, ex. TCL). Les cœurs libretro doivent exister
         // dans jniLibs/<abi>/ pour CHAQUE architecture listée (voir CORES_32BITS.md).
