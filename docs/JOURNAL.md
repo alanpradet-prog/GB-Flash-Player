@@ -11,7 +11,10 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - `FEUILLE_DE_ROUTE.md` : liste « Avant la V1 ». L'icône, la bannière télé, le logo et les fonds n° 1 et 7 montrent
   encore « Nintendo » et « Game Boy » : maquettes à faire.
 - Demande d'Alan : Claude tient GitHub à jour (règle dans AGENTS.md, « Reprendre le travail », point 5, et CHANGELOG).
-- L'envoi de l'étiquette `v0.9.6` par Claude a été refusé (erreur 403) : à créer depuis la page Releases de GitHub.
+- Release `v0.9.6` publiée par Alan depuis la page Releases (l'envoi d'étiquette par Claude est refusé, erreur 403) ;
+  APK joint par la compilation automatique.
+- Maquettes de l'icône et de la bannière sans marque, 3 pistes (A cartouche éclair, B console originale, C éclair et
+  lecture) : https://claude.ai/artifact/2U4vHbfA39KvySeyVoyqq3 — en attente du choix d'Alan, rien n'est codé.
 - Reste à faire : envoyer le .aab n° 97 dans la Play Console (Alan) ; retours des testeurs, Alan n'a pas tous les lecteurs.
 
 ## 22/12/2026 — Télé : musique en cours en haut à droite (Claude, branche `music`)
