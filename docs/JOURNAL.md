@@ -7,6 +7,10 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - 21 images retouchées, maquette avant / après validée par Alan. Seuls « Nintendo® » (écran) et « Nintendo GAME BOY™ »
   (coque) sont effacés ; le reste du dessin ne change pas. Originaux : commit `41e8afa`.
 - `versionCode` 98, `versionName` 1.0.0. Pas d'étiquette : la sortie attend les retours des testeurs et l'accord d'Alan.
+- Compilation automatique réussie : APK et .aab 1.0.0 (n° 98) dans les Artifacts de GitHub.
+- Play Console (vérifié le 24/12) : le test fermé est encore en n° 96 ; ni le 97 ni le 98 n'y sont.
+- 11 invitations de test programmées dans le Gmail d'Alan pour le 25/12 à 00:01 (lien testeur, lien Play Store, conseil :
+  installer sur la télé depuis un ordinateur, pas depuis un téléphone).
 - Reste à faire : voir « Avant la V1 » dans la feuille de route.
 
 ## 23/12/2026 — Publication de la 0.9.6, préparation de la V1 (Claude, branche `main`)
