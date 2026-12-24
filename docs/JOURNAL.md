@@ -3,6 +3,12 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 24/12/2026 — Début de la V1 : images sans marque (Claude, branche `main`)
+- 21 images retouchées, maquette avant / après validée par Alan. Seuls « Nintendo® » (écran) et « Nintendo GAME BOY™ »
+  (coque) sont effacés ; le reste du dessin ne change pas. Originaux : commit `41e8afa`.
+- `versionCode` 98, `versionName` 1.0.0. Pas d'étiquette : la sortie attend les retours des testeurs et l'accord d'Alan.
+- Reste à faire : voir « Avant la V1 » dans la feuille de route.
+
 ## 23/12/2026 — Publication de la 0.9.6, préparation de la V1 (Claude, branche `main`)
 - `versionCode` 97 (le nom reste « 0.9.6 Beta ») : un .aab n° 96 a été compilé le 22/12 avant l'ajout du lien Google
   Play dans « À propos », et Google Play refuse un numéro déjà envoyé. Aucun changement dans le code de l'appli.
@@ -13,8 +19,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - Demande d'Alan : Claude tient GitHub à jour (règle dans AGENTS.md, « Reprendre le travail », point 5, et CHANGELOG).
 - Release `v0.9.6` publiée par Alan depuis la page Releases (l'envoi d'étiquette par Claude est refusé, erreur 403) ;
   APK joint par la compilation automatique.
-- Maquettes de l'icône et de la bannière sans marque, 3 pistes (A cartouche éclair, B console originale, C éclair et
-  lecture) : https://claude.ai/artifact/2U4vHbfA39KvySeyVoyqq3 — en attente du choix d'Alan, rien n'est codé.
+- Trois pistes de nouvelle icône proposées puis refusées par Alan : garder son dessin, effacer seulement les noms.
 - Reste à faire : envoyer le .aab n° 97 dans la Play Console (Alan) ; retours des testeurs, Alan n'a pas tous les lecteurs.
 
 ## 22/12/2026 — Télé : musique en cours en haut à droite (Claude, branche `music`)

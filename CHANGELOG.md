@@ -3,6 +3,9 @@
 > **Suivi du projet** : le dépôt GitHub (code, historique, journal, versions) est tenu à jour par **Claude**, à la
 > demande d'AlanPradet (23/12/2026). Les nouvelles versions sont publiées avec son accord. Règle complète : `AGENTS.md`.
 
+## 1.0.0 — en préparation
+- **Icône, bannière télé, logo et fonds d'écran** : même dessin, sans les inscriptions « Nintendo » et « Game Boy ».
+
 ## 0.9.6 — décembre 2026
 - **Télé : musique en cours** (idée de Mister Choco) : lecteur en haut à droite dans Accueil, Bibliothèque et Paramètres, avec pause et arrêt.
 - **Accueil** : en paysage sur téléphone, « Tester la mémoire » n'est plus écrasé (la colonne défile) ; en portrait, le nom de l'appli n'est plus coupé.

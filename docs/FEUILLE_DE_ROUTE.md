@@ -1,13 +1,14 @@
 # Feuille de route
 
 ## Avant la V1 (sortie publique)
-- [ ] **Images sans « Nintendo » ni « Game Boy »** : icône de l'appli, bannière télé (`tv_banner`), logo de l'en-tête
-  (`logo_appli`), fonds n° 1 et n° 7 (paysage et portrait), et l'icône de la fiche Google Play si c'est la même.
-  Maquettes à valider par Alan avant de coder.
+- [x] **Images sans « Nintendo » ni « Game Boy »** : icône, bannière télé, logo de l'en-tête, fonds bleu et gris foncé
+  (maquette validée par Alan le 24/12).
+- [ ] Icône de la fiche Google Play : la même, sans les inscriptions.
 - [ ] Retours des testeurs sur la 0.9.6 (télé, téléphone, lecteurs de cartouches) : voir `docs/TESTS.md`.
 - [ ] Passage du test fermé à la production dans la Play Console.
 - [ ] README : retirer la mention « test fermé » quand le lien Google Play est ouvert à tous.
-- [ ] `versionCode` +1, `versionName = "1.0.0"` (sans « Beta »), entrée `CHANGELOG.md`, étiquette `v1.0.0`.
+- [x] `versionCode` 98, `versionName = "1.0.0"`, entrée `CHANGELOG.md` ouverte.
+- [ ] Étiquette `v1.0.0`, après accord d'Alan.
 
 ## Prochaines étapes
 1. **GB Operator — SDK officiel** : passer les écritures et l'horloge sur le protocole officiel quand un testeur a un
