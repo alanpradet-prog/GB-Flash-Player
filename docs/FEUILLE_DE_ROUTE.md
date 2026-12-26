@@ -5,6 +5,7 @@
   (maquette validée par Alan le 24/12).
 - [ ] Icône de la fiche Google Play : la même, sans les inscriptions.
 - [ ] Retours des testeurs sur la 0.9.6 (télé, téléphone, lecteurs de cartouches) : voir `docs/TESTS.md`.
+- [ ] 12 testeurs inscrits au test fermé (6 le 26/12), puis 14 jours de test.
 - [ ] Passage du test fermé à la production dans la Play Console.
 - [ ] README : retirer la mention « test fermé » quand le lien Google Play est ouvert à tous.
 - [x] `versionCode` 98, `versionName = "1.0.0"`, entrée `CHANGELOG.md` ouverte.

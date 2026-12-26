@@ -3,6 +3,13 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 26/12/2026 — Relance des testeurs Google Play (Claude, branche `main`)
+- Play Console (vérifié le 26/12) : 98 (1.0.0) en cours d'examen dans le test fermé ; 6 testeurs inscrits sur 12 exigés.
+- Relance urgente envoyée aux 11 testeurs de la liste depuis le Gmail d'Alan. Aucun changement dans l'appli.
+- À savoir : la liste compte 12 adresses, celle d'Alan comprise. Il faut donc que tout le monde s'inscrive, ou ajouter
+  des testeurs. Les 14 jours exigés comptent à partir de 12 inscrits.
+- Reste à faire : suivre le nombre d'inscrits (Tableau de bord) ; ajouter quelques testeurs de réserve.
+
 ## 24/12/2026 — Début de la V1 : images sans marque (Claude, branche `main`)
 - 21 images retouchées, maquette avant / après validée par Alan. Seuls « Nintendo® » (écran) et « Nintendo GAME BOY™ »
   (coque) sont effacés ; le reste du dessin ne change pas. Originaux : commit `41e8afa`.
