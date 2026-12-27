@@ -20,7 +20,9 @@
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
-    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <!-- OpenGL ES 2 suffit : GLRetroView choisit ES 3 ou ES 2 selon l'appareil. Exiger ES 3 faisait refuser par
+         Google Play les box à puce Mali-450 (Xiaomi Mi Box 4 / Mi Box S). -->
+    <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 
     <!-- [GB Flash Player] Android 11+ : voir les applis de partage (notre liste pilotable à la télécommande) -->
     <queries>

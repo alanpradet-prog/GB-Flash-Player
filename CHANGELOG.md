@@ -3,6 +3,10 @@
 > **Suivi du projet** : le dépôt GitHub (code, historique, journal, versions) est tenu à jour par **Claude**, à la
 > demande d'AlanPradet (23/12/2026). Les nouvelles versions sont publiées avec son accord. Règle complète : `AGENTS.md`.
 
+## 1.0.1 — décembre 2026
+- **Google Play : installation sur les box Android TV plus anciennes** (signalé par Mister Chocos sur Mi Box 4) : l'appli
+  demandait OpenGL ES 3 alors que la version 2 suffit, et Google Play grisait la box.
+
 ## 1.0.0 — décembre 2026
 - **Première version 1.0** : elle reprend toute la 0.9.6 (voir ci-dessous).
 - **Icône, bannière télé, logo et fonds d'écran** : même dessin, sans les inscriptions « Nintendo » et « Game Boy ».

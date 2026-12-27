@@ -3,6 +3,14 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 27/12/2026 — Mi Box 4 grisée sur Google Play (Claude, branche `main`)
+- Retour de Mister Chocos : installation Google Play réussie sur Samsung Galaxy ; sur Mi Box 4, l'appareil est grisé.
+- Cause trouvée : le manifeste exigeait OpenGL ES 3 ; la Mi Box 4 (Mali-450) ne fait que ES 2. `GLRetroView` choisit
+  déjà ES 2 ou 3 tout seul. Exigence ramenée à ES 2. `versionCode` 99, `versionName` 1.0.1. Pas d'étiquette.
+- 2e point : « Android TV » n'est pas ajouté dans la Play Console (Paramètres avancés > Facteurs de forme, seuls XR et
+  Auto y sont). Demande au moins une capture d'écran télé, une bannière et l'accord d'Alan (examen qualité TV).
+- Reste à faire : compiler et envoyer la 99 ; ajouter Android TV ; retester sur la Mi Box 4 (jeu + shaders).
+
 ## 26/12/2026 — Relance des testeurs Google Play (Claude, branche `main`)
 - Play Console (vérifié le 26/12) : 98 (1.0.0) en cours d'examen dans le test fermé ; 6 testeurs inscrits sur 12 exigés.
 - Relance urgente envoyée aux 11 testeurs de la liste depuis le Gmail d'Alan. Aucun changement dans l'appli.
