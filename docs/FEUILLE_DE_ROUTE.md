@@ -3,9 +3,9 @@
 ## Avant la V1 (sortie publique)
 - [x] **Images sans « Nintendo » ni « Game Boy »** : icône, bannière télé, logo de l'en-tête, fonds bleu et gris foncé
   (maquette validée par Alan le 24/12).
-- [ ] Icône de la fiche Google Play : la même, sans les inscriptions.
+- [x] Icône de la fiche Google Play sans les inscriptions (vérifié le 27/12).
 - [ ] Retours des testeurs sur la 0.9.6 (télé, téléphone, lecteurs de cartouches) : voir `docs/TESTS.md`.
-- [ ] Play Console : ajouter le facteur de forme Android TV (capture télé + bannière).
+- [ ] Play Console : activer Android TV (ajouté le 27/12, il manque une capture d'écran télé ; bannière prête).
 - [ ] 12 testeurs inscrits au test fermé (6 le 26/12), puis 14 jours de test.
 - [ ] Passage du test fermé à la production dans la Play Console.
 - [ ] README : retirer la mention « test fermé » quand le lien Google Play est ouvert à tous.

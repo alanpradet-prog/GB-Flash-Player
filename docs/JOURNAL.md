@@ -9,7 +9,12 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
   déjà ES 2 ou 3 tout seul. Exigence ramenée à ES 2. `versionCode` 99, `versionName` 1.0.1. Pas d'étiquette.
 - 2e point : « Android TV » n'est pas ajouté dans la Play Console (Paramètres avancés > Facteurs de forme, seuls XR et
   Auto y sont). Demande au moins une capture d'écran télé, une bannière et l'accord d'Alan (examen qualité TV).
-- Reste à faire : compiler et envoyer la 99 ; ajouter Android TV ; retester sur la Mi Box 4 (jeu + shaders).
+- La télé d'Alan est grisée aussi : l'absence d'Android TV dans la Play Console est la cause la plus probable.
+- Play Console : facteur de forme Android TV ajouté ; l'activation reste verrouillée tant qu'il n'y a pas de capture
+  d'écran télé (16:9, 8 Mo max). Bannière prête : `docs/fiche_play/banniere_android_tv_1280x720.png`. Description :
+  « ta télé Android TV » (brouillon). Brouillon de version 99 (1.0.1) créé avec ses notes. Rien n'est publié.
+- Vérifié : bibliothèques natives 64 bits compatibles 16 Ko (exigé pour la télé).
+- Reste à faire : compiler et envoyer la 99 ; déposer capture télé + bannière, puis activer Android TV ; retester sur la Mi Box 4 (jeu + shaders).
 
 ## 26/12/2026 — Relance des testeurs Google Play (Claude, branche `main`)
 - Play Console (vérifié le 26/12) : 98 (1.0.0) en cours d'examen dans le test fermé ; 6 testeurs inscrits sur 12 exigés.
