@@ -107,8 +107,8 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="emu_gb_display">Game Boy display</string>
     <string name="emu_gb_display_hint">For classic Game Boy games (DMG). Game Boy Color games keep their original colors.</string>
     <string name="emu_later">Later</string>
-    <string name="emu_layout_h">HORIZONTAL layout: drag the buttons (outside the game screen) and the screen (← →)</string>
-    <string name="emu_layout_v">VERTICAL layout: drag the buttons (outside the game screen) and the screen (↑ ↓)</string>
+    <string name="emu_layout_h">HORIZONTAL layout: drag a button to move it, tap it to change its size (− / +) or pinch it with two fingers. Drag the screen (← →).</string>
+    <string name="emu_layout_v">VERTICAL layout: drag a button to move it, tap it to change its size (− / +) or pinch it with two fingers. Drag the screen (↑ ↓).</string>
     <string name="emu_load_btn">Load</string>
     <string name="emu_load_failed">Loading failed</string>
     <string name="emu_menu">Menu</string>
@@ -116,7 +116,14 @@ Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests an
     <string name="emu_menu_shader">"Shader: %1$s  ▸"</string>
     <string name="emu_mode_console">Console mode: full screen, no touch buttons</string>
     <string name="emu_mode_touch">Touch mode: on-screen buttons</string>
-    <string name="emu_move_buttons">Move the buttons</string>
+    <string name="emu_move_buttons">Button layout (position and size)</string>
+    <string name="emu_size_smaller">Smaller</string>
+    <string name="emu_size_bigger">Bigger</string>
+    <string name="emu_size_reset">Original size</string>
+    <string name="emu_ab_mirror">Mirror A/B</string>
+    <string name="emu_ab_rotate">Rotate A/B by 45°</string>
+    <string name="emu_ab_split">Split</string>
+    <string name="emu_ab_group">Group A-B</string>
     <string name="emu_no_rom">No ROM provided.</string>
     <string name="emu_none_lower">none</string>
     <string name="emu_normal_speed">Normal speed</string>

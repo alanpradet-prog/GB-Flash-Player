@@ -23,6 +23,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -276,14 +285,25 @@ class EmulatorActivity : ComponentActivity() {
                         prefs.loadLayout(orient).forEach { (k, v) -> put(k, Offset(v.first, v.second)) }
                     }
                 }
+                // Taille de chaque bouton (1 = taille d'origine), elle aussi par orientation
+                val scales = remember(orient) {
+                    mutableStateMapOf<String, Float>().apply { putAll(prefs.loadScales(orient)) }
+                }
+                // Bouton sélectionné (mode disposition), sa zone à l'écran, et le bloc A/B (séparé, angle)
+                val layoutEdit = remember(orient) {
+                    LayoutEdit(scales).apply { split = prefs.abSplit(orient); angle = prefs.abAngle(orient) }
+                }
                 val persist: () -> Unit = {
                     prefs.saveLayout(orient, offsets.mapValues { it.value.x to it.value.y })
+                    prefs.saveScales(orient, scales.toMap())
+                    prefs.saveAbBlock(orient, layoutEdit.split, layoutEdit.angle)
                 }
+                LaunchedEffect(editing) { if (!editing) layoutEdit.selected = null }
                 // Zone occupée par l'image du jeu (position finale, décalage compris) :
                 // les boutons déplacés au doigt ne peuvent pas y entrer.
                 var screenRect by remember { mutableStateOf<Rect?>(null) }
 
-                CompositionLocalProvider(LocalGameScreenRect provides { screenRect }) {
+                CompositionLocalProvider(LocalGameScreenRect provides { screenRect }, LocalLayoutEdit provides layoutEdit) {
                 Box(Modifier.fillMaxSize().background(if (landscape) Color.Black else Color(0xFF0B0B0B))) {
                     // UNE seule hiérarchie pour les deux orientations : la vue GL garde le même
                     // emplacement dans la composition et ne change que de taille.
@@ -385,10 +405,8 @@ class EmulatorActivity : ComponentActivity() {
                                     Modifier.align(Alignment.CenterStart).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + lift)) {
                                     GbDpad(Modifier, ::press, 144.dp, isGba)
                                 }
-                                Movable("ab", orient, editing, offsets, persist,
-                                    Modifier.align(Alignment.CenterEnd).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + lift)) {
-                                    GbButtonsAB(Modifier, ::press, 48.dp, isGba)
-                                }
+                                SplitAB(orient, editing, offsets, persist, 48.dp, isGba, ::press,
+                                    Modifier.align(Alignment.CenterEnd).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + lift))
                                 if (isGba) {
                                     // Gâchettes L / R en haut, dans les marges latérales
                                     Movable("shoulderL", orient, editing, offsets, persist, Modifier.align(Alignment.TopStart).padding(8.dp)) {
@@ -463,9 +481,8 @@ class EmulatorActivity : ComponentActivity() {
                                 Movable("pad", orient, editing, offsets, persist, Modifier.align(Alignment.CenterStart).padding(start = 16.dp)) {
                                     GbDpad(Modifier, ::press, 168.dp, isGba)
                                 }
-                                Movable("ab", orient, editing, offsets, persist, Modifier.align(Alignment.CenterEnd).padding(end = 16.dp)) {
-                                    GbButtonsAB(Modifier, ::press, 56.dp, isGba)
-                                }
+                                SplitAB(orient, editing, offsets, persist, 56.dp, isGba, ::press,
+                                    Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
                                 Movable("selstart", orient, editing, offsets, persist, Modifier.align(Alignment.BottomCenter).padding(bottom = 22.dp)) {
                                     if (isGba) GbaSelectStart(Modifier, ::press, 1f) else GbSelectStart(Modifier, ::press, 1f)
                                 }
@@ -487,9 +504,58 @@ class EmulatorActivity : ComponentActivity() {
                                 color = Color.White, fontSize = 13.sp
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { offsets.clear(); persist() }) { Text(tr(R.string.common_reset)) }
+                                Button(onClick = {
+                                    offsets.clear(); scales.clear()
+                                    layoutEdit.split = false; layoutEdit.angle = null; layoutEdit.selected = null
+                                    persist()
+                                }) { Text(tr(R.string.common_reset)) }
                                 Button(onClick = { persist(); editing = false }) { Text(tr(R.string.common_done)) }
                             }
+                        }
+                        val sel = layoutEdit.selected
+                        val selRect = layoutEdit.selectedRect
+                        val abExtra: @Composable RowScope.() -> Unit = {
+                            BarIcon("⇋", tr(R.string.emu_ab_mirror)) {
+                                layoutEdit.angle = 180f - (layoutEdit.angle ?: AB_DEFAULT_ANGLE)
+                                persist()
+                            }
+                            BarIcon("⟳", tr(R.string.emu_ab_rotate)) {
+                                layoutEdit.angle = ((layoutEdit.angle ?: AB_DEFAULT_ANGLE) + 45f + 540f) % 360f - 180f
+                                persist()
+                            }
+                            BarPill(tr(R.string.emu_ab_split), Modifier.weight(1f)) {
+                                // A et B repartent de la place et de la taille du bloc
+                                offsets["ab"]?.let { offsets["a"] = it; offsets["b"] = it }
+                                scales["ab"]?.let { scales["a"] = it; scales["b"] = it }
+                                layoutEdit.split = true
+                                layoutEdit.selected = null
+                                persist()
+                            }
+                        }
+                        val groupExtra: @Composable RowScope.() -> Unit = {
+                            BarPill(tr(R.string.emu_ab_group), Modifier.weight(1f)) {
+                                // Le bloc revient à la place de A
+                                offsets["a"]?.let { offsets["ab"] = it }
+                                layoutEdit.split = false
+                                layoutEdit.selected = null
+                                persist()
+                            }
+                        }
+                        if (sel != null && selRect != null) {
+                            SizeBar(
+                                selRect, screenRect,
+                                pct = ((scales[sel] ?: 1f) * 100).roundToInt(),
+                                onStep = { d ->
+                                    scales[sel] = (((scales[sel] ?: 1f) * 10).roundToInt() + d).coerceIn(6, 16) / 10f
+                                    persist()
+                                },
+                                onReset = { scales.remove(sel); persist() },
+                                extra = when (sel) {
+                                    "ab" -> abExtra
+                                    "a", "b" -> groupExtra
+                                    else -> null
+                                }
+                            )
                         }
                     }
 
@@ -645,6 +711,7 @@ class EmulatorActivity : ComponentActivity() {
                             onToggleFast = { status = toggleFast() },
                             showTurboBtn = showTurboBtn,
                             handheld = handheld,
+                            noTouch = noTouch,
                             onToggleHandheld = {
                                 val next = !handheld
                                 prefs.handheldMode = if (next) 1 else 2
@@ -1192,6 +1259,7 @@ private fun SameBoyStyleMenu(
     swapAB: Boolean,
     showTurboBtn: Boolean,
     handheld: Boolean,
+    noTouch: Boolean,
     onToggleHandheld: () -> Unit,
     turboLabel: String,
     status: String,
@@ -1252,7 +1320,8 @@ private fun SameBoyStyleMenu(
                     onToggleSgbBorder
                 )
                 HorizontalDivider()
-                if (!handheld) MenuItem(tr(R.string.emu_move_buttons), onEditLayout)
+                // Pas de boutons à toucher sur TV / appareil sans écran tactile
+                if (!handheld && !noTouch) MenuItem(tr(R.string.emu_move_buttons), onEditLayout)
                 MenuItem(if (handheld) tr(R.string.emu_console_mode_menu) + "  ✓" else tr(R.string.emu_console_mode_menu), onToggleHandheld)
                 MenuItem(if (swapAB) tr(R.string.emu_swap_ab_menu) + "  ✓" else tr(R.string.emu_swap_ab_menu), onToggleSwapAB)
                 MenuItem(tr(R.string.emu_turbo_pad_menu, turboLabel), onMapTurbo)
@@ -1439,6 +1508,154 @@ private fun Shoulders(m: Modifier, press: (Int, Boolean) -> Unit) {
 /** Rectangle de l'image du jeu (coordonnées de la fenêtre), fourni aux boutons déplaçables. */
 private val LocalGameScreenRect = compositionLocalOf<() -> Rect?> { { null } }
 
+/** Mode « disposition des boutons » : tailles, bouton sélectionné et sa zone (coordonnées de la fenêtre). */
+private class LayoutEdit(val scales: MutableMap<String, Float>) {
+    var selected by mutableStateOf<String?>(null)
+    /** A et B séparés (sinon un seul bloc, où le pouce glisse de B à A). */
+    var split by mutableStateOf(false)
+    /** Direction de B vers A dans le bloc, en degrés ; null = disposition d'origine. */
+    var angle by mutableStateOf<Float?>(null)
+    var selectedRect by mutableStateOf<Rect?>(null)
+}
+
+private val LocalLayoutEdit = compositionLocalOf<LayoutEdit?> { null }
+
+/**
+ * A et B : un seul bloc (le pouce glisse de B à A ; miroir et rotation possibles) ou deux boutons
+ * séparés, chacun avec sa place et sa taille. Séparés, ils partent de la place du bloc d'origine.
+ */
+@Composable
+private fun SplitAB(
+    orient: String,
+    editing: Boolean,
+    offsets: MutableMap<String, Offset>,
+    persist: () -> Unit,
+    s: Dp,
+    gba: Boolean,
+    press: (Int, Boolean) -> Unit,
+    modifier: Modifier
+) {
+    val edit = LocalLayoutEdit.current
+    if (edit?.split != true) {
+        Movable("ab", orient, editing, offsets, persist, modifier) {
+            GbButtonsAB(Modifier, press, s, gba, edit?.angle)
+        }
+        return
+    }
+    val (gw, gh) = abGroupSize(s, gba)
+    Box(modifier.size(gw, gh)) {
+        Movable("b", orient, editing, offsets, persist, Modifier.align(Alignment.TopStart).offset(0.dp, s)) {
+            GbSingleButton(Modifier, press, KeyEvent.KEYCODE_BUTTON_B, "B", s, gba)
+        }
+        Movable("a", orient, editing, offsets, persist, Modifier.align(Alignment.TopStart).offset(gw - s, 0.dp)) {
+            GbSingleButton(Modifier, press, KeyEvent.KEYCODE_BUTTON_A, "A", s, gba)
+        }
+    }
+}
+
+/**
+ * Agrandit / réduit un contrôle : il est mesuré à sa taille d'origine puis dessiné à l'échelle [s],
+ * et occupe vraiment cette place (glisser, limites de la fenêtre, zone tactile).
+ */
+private fun Modifier.scaled(s: Float): Modifier = if (s == 1f) this else layout { m, c ->
+    val inner = Constraints(
+        maxWidth = if (c.hasBoundedWidth) (c.maxWidth / s).roundToInt() else Constraints.Infinity,
+        maxHeight = if (c.hasBoundedHeight) (c.maxHeight / s).roundToInt() else Constraints.Infinity
+    )
+    val p = m.measure(inner)
+    val w = (p.width * s).roundToInt()
+    val h = (p.height * s).roundToInt()
+    layout(w, h) {
+        p.placeWithLayer((w - p.width) / 2, (h - p.height) / 2) { scaleX = s; scaleY = s }
+    }
+}
+
+/**
+ * Barre « − 120 % + » du bouton sélectionné : au-dessus de lui s'il y a la place, sinon en dessous,
+ * et de son côté de l'écran de jeu (sans le recouvrir quand c'est possible).
+ * Toucher le pourcentage remet la taille d'origine.
+ */
+@Composable
+private fun SizeBar(
+    target: Rect, game: Rect?, pct: Int, onStep: (Int) -> Unit, onReset: () -> Unit,
+    extra: (@Composable RowScope.() -> Unit)? = null
+) {
+    val view = LocalView.current
+    val d = LocalDensity.current
+    val barW = with(d) { 180.dp.toPx() }
+    val barH = with(d) { (if (extra != null) 104.dp else 56.dp).toPx() }
+    val gap = with(d) { 8.dp.toPx() }
+    val m = with(d) { 4.dp.toPx() }
+    val top = WindowInsets.statusBars.getTop(d).toFloat()
+    var x = (target.center.x - barW / 2).coerceIn(m, (view.width - barW - m).coerceAtLeast(m))
+    if (game != null && x < game.right && x + barW > game.left) {
+        if (target.center.x < game.left && game.left - barW - m >= m) x = game.left - barW - m
+        else if (target.center.x > game.right && game.right + barW + m <= view.width) x = game.right + m
+    }
+    val y = if (target.top - gap - barH >= top + m) target.top - gap - barH
+    else if (target.bottom + gap + barH <= view.height - m) target.bottom + gap
+    else (target.top + m).coerceAtLeast(top + m)
+    Column(
+        Modifier
+            .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+            .width(180.dp)
+            .background(Color(0xD9000000), RoundedCornerShape(26.dp))
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        val btn = Modifier.size(44.dp).background(Color(0x24FFFFFF), CircleShape)
+        val less = tr(R.string.emu_size_smaller)
+        val more = tr(R.string.emu_size_bigger)
+        val orig = tr(R.string.emu_size_reset)
+        Box(btn.semantics { contentDescription = less }.pointerInput(Unit) { detectTapGestures { onStep(-1) } },
+            contentAlignment = Alignment.Center) { Text("−", color = Color.White, fontSize = 22.sp) }
+        Box(Modifier.weight(1f).height(44.dp).semantics { contentDescription = orig }
+            .pointerInput(Unit) { detectTapGestures { onReset() } }, contentAlignment = Alignment.Center) {
+            Text("$pct %", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+        }
+        Box(btn.semantics { contentDescription = more }.pointerInput(Unit) { detectTapGestures { onStep(1) } },
+            contentAlignment = Alignment.Center) { Text("+", color = Color.White, fontSize = 22.sp) }
+    }
+    if (extra != null) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            content = extra
+        )
+    }
+    }
+}
+
+/** Bouton rond de la barre de taille (miroir, rotation). */
+@Composable
+private fun BarIcon(glyph: String, label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).background(Color(0x24FFFFFF), CircleShape)
+            .semantics { contentDescription = label }
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
+        contentAlignment = Alignment.Center
+    ) { Text(glyph, color = Color.White, fontSize = 20.sp) }
+}
+
+/** Pastille texte de la barre de taille (Séparer / Grouper A-B). */
+@Composable
+private fun BarPill(text: String, modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(44.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
+            .pointerInput(Unit) { detectTapGestures { onClick() } },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, softWrap = false)
+    }
+}
+
 /**
  * Enveloppe un contrôle tactile : en mode « édition », il se déplace au doigt.
  * [orient] ("port" / "land") et [offsets] servent de clés au détecteur de gestes : sans cela, après un
@@ -1447,6 +1664,9 @@ private val LocalGameScreenRect = compositionLocalOf<() -> Rect?> { { null } }
  *
  * Limites : le bouton reste toujours entièrement dans la fenêtre, et pendant le glisser il ne peut pas
  * entrer dans l'image du jeu (il « bute » contre son bord).
+ *
+ * Taille : toucher le bouton le sélectionne (barre − / + ailleurs), ou le pincer à deux doigts
+ * (60 % à 160 %, arrondi à 10 % en lâchant). La taille sert aussi hors du mode édition.
  */
 @Composable
 private fun Movable(
@@ -1507,28 +1727,79 @@ private fun Movable(
         return options.minByOrNull { abs(it.x - c.x) + abs(it.y - c.y) } ?: c
     }
 
+    val edit = LocalLayoutEdit.current
+    val scale = edit?.scales?.get(id) ?: 1f
+    val isSelected = editing && edit?.selected == id
     val o = clampWindow(offsets[id] ?: Offset.Zero)
+    // Après un changement de taille : le bouton ne doit pas finir sur l'image du jeu
+    LaunchedEffect(editing, size) {
+        if (editing && size != IntSize.Zero) {
+            val cur = offsets[id] ?: Offset.Zero
+            val fixed = clampDrag(clampWindow(cur))
+            if (fixed != cur && (offsets.containsKey(id) || fixed != Offset.Zero)) offsets[id] = fixed
+        }
+    }
     Box(
         modifier
             .onGloballyPositioned { base = it.positionInRoot(); size = it.size }
             .offset { IntOffset(o.x.roundToInt(), o.y.roundToInt()) }
+            .then(if (isSelected) Modifier.onGloballyPositioned { edit?.selectedRect = it.boundsInRoot() } else Modifier)
     ) {
-        content()
+        Box(Modifier.scaled(scale)) { content() }
         if (editing) {
             // Calque transparent par-dessus : capte le glisser et empêche d'appuyer sur les touches
+            // Un doigt : glisser (ou toucher = sélectionner) ; deux doigts : pincer = taille
             Box(
                 Modifier
                     .matchParentSize()
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
-                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
-                    .pointerInput(id, orient, offsets) {
-                        detectDragGestures(onDragEnd = { currentDone() }, onDragCancel = { currentDone() }) { change, drag ->
-                            change.consume()
-                            val cur = clampWindow(offsets[id] ?: Offset.Zero)
-                            offsets[id] = clampDrag(cur + drag)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (isSelected) 0.32f else 0.25f), RoundedCornerShape(8.dp))
+                    .border(if (isSelected) 3.dp else 2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                    .pointerInput(id, orient, offsets, edit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var moved = false
+                            var pinched = false
+                            var travel = 0f
+                            var pinchScale = edit?.scales?.get(id) ?: 1f
+                            do {
+                                val ev = awaitPointerEvent()
+                                val fingers = ev.changes.count { it.pressed }
+                                if (fingers >= 2 && edit != null) {
+                                    pinched = true
+                                    moved = true
+                                    val z = ev.calculateZoom()
+                                    if (z != 1f) {
+                                        pinchScale = (pinchScale * z).coerceIn(0.6f, 1.6f)
+                                        edit.scales[id] = pinchScale
+                                    }
+                                } else if (!pinched) {
+                                    val pan = ev.calculatePan()
+                                    travel += pan.getDistance()
+                                    if (travel > viewConfiguration.touchSlop) moved = true
+                                    if (moved) {
+                                        val cur = clampWindow(offsets[id] ?: Offset.Zero)
+                                        offsets[id] = clampDrag(cur + pan)
+                                    }
+                                }
+                                ev.changes.forEach { if (it.positionChanged()) it.consume() }
+                            } while (ev.changes.any { it.pressed })
+                            if (pinched && edit != null) {
+                                edit.scales[id] = (pinchScale * 10).roundToInt() / 10f
+                                edit.selected = id
+                            }
+                            if (!moved) edit?.selected = id
+                            currentDone()
                         }
                     }
             )
+            if (isSelected) {
+                // Poignée : montre le bouton sélectionné
+                Box(
+                    Modifier.align(Alignment.BottomEnd).offset(9.dp, 9.dp).size(18.dp)
+                        .background(Color.White, CircleShape).padding(3.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                )
+            }
         }
     }
 }

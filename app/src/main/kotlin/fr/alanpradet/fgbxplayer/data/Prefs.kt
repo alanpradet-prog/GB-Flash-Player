@@ -148,6 +148,34 @@ class Prefs(ctx: Context) {
         sp.edit().putString("layout_$orient", raw).apply()
     }
 
+    /** Taille des boutons de l'émulateur (1 = taille d'origine), par orientation ("port" / "land"). */
+    fun loadScales(orient: String): Map<String, Float> {
+        val raw = sp.getString("scale_$orient", "") ?: ""
+        val out = HashMap<String, Float>()
+        raw.split(';').forEach { part ->
+            val p = part.split(':')
+            if (p.size == 2) p[1].toFloatOrNull()?.let { out[p[0]] = it }
+        }
+        return out
+    }
+
+    fun saveScales(orient: String, scales: Map<String, Float>) {
+        val raw = scales.entries.joinToString(";") { "${it.key}:${it.value}" }
+        sp.edit().putString("scale_$orient", raw).apply()
+    }
+
+    /** Bloc A/B de l'émulateur, par orientation : séparé ou non, et direction de B vers A (null = d'origine). */
+    fun abSplit(orient: String): Boolean = sp.getBoolean("ab_split_$orient", false)
+
+    fun abAngle(orient: String): Float? =
+        if (sp.contains("ab_angle_$orient")) sp.getFloat("ab_angle_$orient", 0f) else null
+
+    fun saveAbBlock(orient: String, split: Boolean, angle: Float?) {
+        val e = sp.edit().putBoolean("ab_split_$orient", split)
+        if (angle == null) e.remove("ab_angle_$orient") else e.putFloat("ab_angle_$orient", angle)
+        e.apply()
+    }
+
     companion object {
         /** Android TV / Google TV : pas d'écran tactile -> même mode que la console portable. */
         fun isTelevision(ctx: Context): Boolean = try {
