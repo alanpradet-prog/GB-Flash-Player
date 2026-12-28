@@ -3,6 +3,14 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 28/12/2026 (4) — Nouveau dépôt GitHub, même adresse (Claude, branche `main`)
+- Dépôt recréé sous le même nom (demande d'Alan) avec tout l'historique du code. Les anciennes PR, étiquettes et
+  Releases (0.9.2 à 0.9.6) ne sont pas reprises. Alan et Smalink : repartir de ce dépôt.
+- Propositions de Smalink pas encore intégrées, gardées en branches : `smalink-couleurs-gbc-shader-gba` (ancienne PR 11)
+  et `smalink-boutons-tactiles` (ancienne PR 12). À intégrer sur accord d'Alan.
+- Accord de Smalink du 13/12/2026 (ancienne PR 11) : ses contributions, passées et à venir, sont distribuées sous GPL v3
+  avec les conditions de CONDITIONS_SUPPLEMENTAIRES.md ; il garde ses droits d'auteur sur son code.
+
 ## 28/12/2026 (3) — Code source seulement (Claude, branche `main`)
 - Demande d'Alan : le dépôt public fournit le code, chacun compile avec Android Studio et ses propres clés.
 - Retirés : compilation automatique (`.github`), outils de signature (`outils`), `publier_sur_github.bat`. Le code de
@@ -13,15 +21,12 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 - À sa demande, les 5 commits de Smalink sont signés « Smalink GBrew », sans nom ni adresse. Code identique ; les
   identifiants de commits changent à partir du 13/12. **Ne pas renvoyer un ancien clone** : repartir de `origin/main`.
 - Contrôle de toutes les versions de fichiers : aucune clé de signature dans le dépôt.
-- Dépôt toujours privé. Avant le passage en public : retirer l'étiquette `v0.9.6` (ancien historique), faire effacer
-  par le support GitHub les anciennes copies gardées par les pull requests, supprimer les secrets de signature.
 
 ## 28/12/2026 — README en anglais, contrôle avant passage en public (Claude, branche `main`)
 - README traduit en anglais (demande d'Alan), Jukebox ajouté aux fonctions.
 - Contrôle du dépôt (fichiers, historique, anciennes archives zip, compilations) : ni clé, ni mot de passe, ni ROM.
 - Play Console : 9 testeurs inscrits sur 12 ; 99 (1.0.1) en cours d'examen ; 3 testeurs invités (liste : 15 adresses).
-- Reste à faire : passer le dépôt en public (accord d'Alan sur les adresses mail visibles dans les commits) ;
-  activer Android TV ; atteindre 12 inscrits.
+- Reste à faire : activer Android TV ; atteindre 12 inscrits.
 
 ## 27/12/2026 — Mi Box 4 grisée sur Google Play (Claude, branche `main`)
 - Retour de Mister Chocos : installation Google Play réussie sur Samsung Galaxy ; sur Mi Box 4, l'appareil est grisé.
