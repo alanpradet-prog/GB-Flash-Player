@@ -1,13 +1,43 @@
 # Tests à faire par les testeurs
 
-Sondages Discord ouverts le 6/12/2026 pour 2 semaines (ce qui n'est pas coché = ne fonctionne pas). Journal via « Partager ».
+État au 28/12/2026, version 1.0.2. Pour chaque test : lecteur, version de son firmware, jeu, résultat, et le journal
+(Accueil > Journal > Partager). **Faire d'abord un backup de la save, et tester l'écriture sur une cartouche sans valeur.**
 
-- **GBxCart RW** : Pokémon Or/Argent/Cristal backup + flash save ; MBC2 ; ROM GBC 4–8 Mo ; GBA SRAM / Flash / EEPROM ; flash ROM ; test mémoire.
-- **Joey Jr** : GB, GBC, GBA backup ROM + save ; jouer depuis la cartouche ; flasher une save ; test mémoire ; flash ROM.
-- **ChisFlash** : save flashcart GB relue identique ; save après 1 h débranchée ; GB/GBC/GBA backup ; test mémoire.
-- **GB Operator** : titre + jaquette au branchement ; GB/GBC/Pokémon Or-Argent/homebrew ; jouer depuis la cartouche ;
-  annuler ; changer de cartouche ; **0.9.2 : flasher la save, retour de save après une partie, test mémoire**.
-- **GB Operator 0.9.3 (GBA)** : identification + jaquette ; backup ROM ; backup save EEPROM / SRAM / Flash ;
-  flasher la save ; jouer depuis la cartouche + retour de save ; ligne « SDK officiel Epilogue » du journal ;
-  re-tester une écriture de save GB/GBC (commande corrigée).
-- **Box TV** : tout à la télécommande (connexion, menu émulateur, partage, réglages/à propos, confirmation Quitter).
+## Lecteurs
+**Joey Jr (firmware FlashGBX)** — seule la connexion est validée, tout le reste est à tester
+- [ ] Backup ROM GB, GBC, GBA
+- [ ] Backup save, puis flasher la save
+- [ ] Jouer depuis la cartouche, avec retour de la save
+- [ ] Test mémoire (Paramètres > Outils avancés)
+- [ ] Flasher une ROM (cartouche réinscriptible)
+
+**GB Operator**
+- [ ] Flasher la save GB / GBC (commande corrigée en 0.9.3)
+- [ ] GBA : identification et jaquette, backup ROM
+- [ ] GBA : backup puis flash d'une save EEPROM, SRAM et Flash
+- [ ] GBA : jouer depuis la cartouche, avec retour de la save
+- [ ] Test mémoire
+- [ ] Journal : ligne « SDK officiel Epilogue »
+
+**GBxCart RW**
+- [ ] v1.4 : Pokémon Or / Argent / Cristal (backup et flash de la save), jeu MBC2, ROM GBC de 4 à 8 Mo
+- [ ] v1.4 : saves GBA SRAM et Flash (backup et flash)
+- [ ] v1.4 : flash de ROM et test mémoire
+- [ ] v1.3 (ancien firmware L1) : GBA sans hub USB (instable avec un hub), flash de ROM (mode test, cartouche sans valeur)
+
+**ChisFlash Burner**
+- [ ] Flashcart GB : flasher une save, la relire, vérifier qu'elle est identique
+- [ ] La même save après 1 h débranchée
+- [ ] Backup GB, GBC, GBA et test mémoire
+
+## Application (1.0.2)
+- [ ] Boutons tactiles : taille, pincer, A/B inversés, tournés, séparés ; portrait et paysage ; L / R en GBA
+- [ ] Shader « GBA Color + Dot » et option « Correction des couleurs GBC »
+- [ ] Mi Box 4 et télés anciennes : installation depuis Google Play, jeu et shaders
+- [ ] Télé : tout à la télécommande (connexion, menu du jeu, partage, réglages, lecteur de musique en haut à droite)
+
+## Pas encore possible (inutile de tester)
+- GB Operator : flash de ROM.
+- ChisFlash Burner : saves GBA EEPROM.
+- GBxCart RW et Joey Jr : écriture des saves GBA EEPROM.
+- Tous : heure des cartouches Pokémon Or / Argent / Cristal.
