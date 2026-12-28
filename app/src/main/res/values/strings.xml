@@ -19,7 +19,7 @@
     <string name="about_testers">Testers
 Many thanks to Binc, Mister Chocos, GBrew (Smalink) and Mugen for their tests and ideas: they greatly helped improve the app\'s features. 💛</string>
     <string name="about_trademarks">Game Boy, Game Boy Color and Game Boy Advance are trademarks of Nintendo. This software is not affiliated with Nintendo. Only use ROMs from your own cartridges.</string>
-    <string name="about_version">Android version — Publisher: AlanPradet\nOriginal app, free, on Google Play: https://play.google.com/store/apps/details?id=fr.alanpradet.fgbxplayer</string>
+    <string name="about_version">Android version — Publisher: AlanPradet\nOriginal app, free, on Google Play: https://play.google.com/store/apps/details?id=fr.alanpradet.gbflashplayer</string>
 
     <string name="action_backup_rom">Backup ROM</string>
     <string name="action_backup_rom_hint">Copy the game</string>

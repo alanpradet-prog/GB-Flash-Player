@@ -8,4 +8,4 @@
   - `mapper.c` : vrais contrôleurs MBC1 / MBC3 / MBC5, banques ramenées à la taille de la ROM.
 - `musique.c/h` : recherche automatique (aucune donnée par jeu) — le jeu tourne seul, on repère l'appel qui démarre
   sa musique et le numéro passé, puis on liste les morceaux en changeant ce numéro.
-- `gbfp_jni.c` : pont vers Kotlin (`fr.alanpradet.fgbxplayer.music.GbsNative`).
+- `gbfp_jni.c` : pont vers Kotlin (`fr.alanpradet.gbflashplayer.music.GbsNative`).

@@ -33,7 +33,7 @@
     </queries>
 
     <application
-        android:name=".FgbxApplication"
+        android:name=".GbFlashPlayerApplication"
         android:allowBackup="true"
         android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
@@ -41,7 +41,7 @@
         android:banner="@drawable/tv_banner"
         android:label="${appLabel}"
         android:requestLegacyExternalStorage="true"
-        android:theme="@style/Theme.FGBX">
+        android:theme="@style/Theme.GBFlashPlayer">
 
         <activity
             android:name=".MainActivity"
@@ -67,7 +67,7 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|keyboard|navigation|uiMode|screenLayout|smallestScreenSize"
             android:screenOrientation="unspecified"
-            android:theme="@style/Theme.FGBX" />
+            android:theme="@style/Theme.GBFlashPlayer" />
 
         <!-- Lecture en arrière-plan + Android Auto (navigation des jeux et morceaux dans la voiture) -->
         <service

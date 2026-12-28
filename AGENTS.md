@@ -85,7 +85,7 @@ Bibliothèque et Paramètres. Un seul style de sélection télé partout (`tvFoc
 
 ## Arborescence
 ```
-app/src/main/kotlin/fr/alanpradet/fgbxplayer/
+app/src/main/kotlin/fr/alanpradet/gbflashplayer/
   AppViewModel.kt        état de l'appli, connexion USB, toutes les opérations cartouche (GBX/Joey, CHIS, GBO)
   MainActivity.kt        point d'entrée, retour de l'émulateur
   ui/App.kt              toute l'interface Compose (onglets Cartouche / Bibliothèque / Réglages, dialogues)
@@ -95,7 +95,7 @@ app/src/main/kotlin/fr/alanpradet/fgbxplayer/
   hw/ChisFlashBurner.kt  protocole beggar_socket       hw/GbOperator.kt  GB Operator (USB bulk, voir docs)
   hw/Flashcart.kt        flash de ROM (profils FlashGBX)   hw/CartInfo.kt  en-têtes, mappers
   hw/SaveMemoryTest.kt   test SRAM/FRAM                hw/UsbLink.kt  port série tamponné
-  i18n/Lang.kt     langue (auto / français / anglais) + tr()   FgbxApplication.kt  démarrage (langue)
+  i18n/Lang.kt     langue (auto / français / anglais) + tr()   GbFlashPlayerApplication.kt  démarrage (langue)
   data/Library.kt  ROM + saves (stockage privé)  data/BoxArt.kt  base No-Intro + jaquettes  data/Prefs.kt  réglages
   data/CustomMeta.kt  nom/jaquette perso   data/Backup.kt  export/import ZIP
 app/src/main/assets/       bases db_DMG.json / db_AGB.json (FlashGBX / No-Intro)

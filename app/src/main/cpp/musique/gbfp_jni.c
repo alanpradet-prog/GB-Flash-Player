@@ -43,7 +43,7 @@ static void engine_from(JNIEnv *env, jintArray a, mus_engine *e) {
 
 /* engineOut : 7 entiers (appel, n°, registre, valeur titre, image, mise à jour, irq). 1 = trouvé, 0 = non, -1 = annulé. */
 JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_discover(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engineOut, jobject progress) {
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_discover(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engineOut, jobject progress) {
 	(void)clazz;
 	size_t n; uint8_t *r = copy_rom(env, rom, &n);
 	if (!r) return 0;
@@ -61,7 +61,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_discover(JNIEnv *env, jclass clazz
 
 /* out : 3 entiers par morceau (numéro, jingle 0/1, durée mesurée en s). Retourne le nombre de morceaux, -1 = annulé. */
 JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_listTracks(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine,
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_listTracks(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine,
                                                          jint classifySeconds, jintArray out, jobject progress) {
 	(void)clazz;
 	size_t n; uint8_t *r = copy_rom(env, rom, &n);
@@ -82,7 +82,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_listTracks(JNIEnv *env, jclass cla
 }
 
 JNIEXPORT jlong JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_open(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine, jint value, jint rate) {
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_open(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine, jint value, jint rate) {
 	(void)clazz;
 	size_t n; uint8_t *r = copy_rom(env, rom, &n);
 	if (!r) return 0;
@@ -94,7 +94,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_open(JNIEnv *env, jclass clazz, jb
 
 /* Remplit buf (stéréo entrelacé) ; retourne le nombre de trames, 0 = fin (jeu arrêté). */
 JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_render(JNIEnv *env, jclass clazz, jlong handle, jshortArray buf, jint frames) {
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_render(JNIEnv *env, jclass clazz, jlong handle, jshortArray buf, jint frames) {
 	(void)clazz;
 	mus_player *pl = (mus_player *)(intptr_t)handle;
 	if (!pl) return 0;
@@ -109,7 +109,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_render(JNIEnv *env, jclass clazz, 
 }
 
 JNIEXPORT void JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_close(JNIEnv *env, jclass clazz, jlong handle) {
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_close(JNIEnv *env, jclass clazz, jlong handle) {
 	(void)env; (void)clazz;
 	mus_player_close((mus_player *)(intptr_t)handle);
 }
@@ -117,7 +117,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_close(JNIEnv *env, jclass clazz, j
 /* Moteur Game Freak 1re génération : engine (8 entiers) est complété (banque de sons, pas de mode « moteur seul »),
  * values reçoit les musiques ((banque << 8) | numéro). Retourne leur nombre (0 = pas ce moteur). */
 JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_gameFreak1Songs(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine,
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_gameFreak1Songs(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine,
                                                               jintArray banks, jintArray values) {
 	(void)clazz;
 	size_t n; uint8_t *r = copy_rom(env, rom, &n);
@@ -145,7 +145,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_gameFreak1Songs(JNIEnv *env, jclas
 
 /* Liste des morceaux à partir de numéros connus. out = 3 entiers par morceau (numéro, jingle, secondes). */
 JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_listValues(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine,
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_listValues(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine,
                                                          jintArray values, jint classifySeconds, jintArray out, jobject progress) {
 	(void)clazz;
 	size_t n; uint8_t *r = copy_rom(env, rom, &n);
@@ -166,7 +166,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_listValues(JNIEnv *env, jclass cla
 
 /* Diagnostic : canaux coupés (bit 0 = carré 1 … bit 3 = bruit). */
 JNIEXPORT void JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_mute(JNIEnv *env, jclass clazz, jlong handle, jint mask) {
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_mute(JNIEnv *env, jclass clazz, jlong handle, jint mask) {
 	(void)env; (void)clazz;
 	mus_player *pl = (mus_player *)(intptr_t)handle;
 	if (pl) mus_player_mute(pl, mask);
@@ -174,7 +174,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_mute(JNIEnv *env, jclass clazz, jl
 
 /* Moteur Make Software : engine (9 entiers) rempli, values = numéros des morceaux. Retourne leur nombre (0 = pas ce moteur). */
 JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_makeSongs(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine, jintArray values) {
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_makeSongs(JNIEnv *env, jclass clazz, jbyteArray rom, jintArray engine, jintArray values) {
 	(void)clazz;
 	size_t n; uint8_t *r = copy_rom(env, rom, &n);
 	if (!r) return 0;
@@ -193,7 +193,7 @@ Java_fr_alanpradet_fgbxplayer_music_GbsNative_makeSongs(JNIEnv *env, jclass claz
 
 /* Mesure de la boucle : out reçoit des paires (début en µs, empreinte) ; retourne leur nombre de valeurs, -1 = fin. */
 JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbsNative_probe(JNIEnv *env, jclass clazz, jlong handle, jint ms, jlongArray out) {
+Java_fr_alanpradet_gbflashplayer_music_GbsNative_probe(JNIEnv *env, jclass clazz, jlong handle, jint ms, jlongArray out) {
 	(void)clazz;
 	mus_player *pl = (mus_player *)(intptr_t)handle;
 	if (!pl) return -1;

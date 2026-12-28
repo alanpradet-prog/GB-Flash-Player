@@ -17,11 +17,11 @@ val releasePass: String? = File(clesDir, "MOTS DE PASSE - A GARDER PRECIEUSEMENT
 val clePublication = releaseKs.isFile && !releasePass.isNullOrEmpty()
 
 android {
-    namespace = "fr.alanpradet.fgbxplayer"
+    namespace = "fr.alanpradet.gbflashplayer"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "fr.alanpradet.fgbxplayer"
+        applicationId = "fr.alanpradet.gbflashplayer"
         minSdk = 26
         // Google Play : nouvelles applis et mises à jour en Android 16 (API 36) depuis le 31/08/2026
         targetSdk = 36
@@ -52,7 +52,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         // [GB Flash Player] Version de test installable À CÔTÉ de la version officielle : autre identifiant
-        // (fr.alanpradet.fgbxplayer.beta), autre nom sous l'icône. Ses données (bibliothèque, saves, réglages)
+        // (fr.alanpradet.gbflashplayer.beta), autre nom sous l'icône. Ses données (bibliothèque, saves, réglages)
         // sont séparées de celles de la version officielle. Tâche : :app:assembleDiscordBeta.
         create("beta") {
             initWith(getByName("release"))

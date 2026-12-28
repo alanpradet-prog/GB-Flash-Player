@@ -1,4 +1,4 @@
-/* [GB Flash Player] Pont JNI de la musique GBA (fr.alanpradet.fgbxplayer.music.GbaNative). */
+/* [GB Flash Player] Pont JNI de la musique GBA (fr.alanpradet.gbflashplayer.music.GbaNative). */
 #include <jni.h>
 #include <vector>
 #include "gba_musique.h"
@@ -20,7 +20,7 @@ std::vector<uint8_t> bytesOf(JNIEnv *env, jbyteArray a) {
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbaNative_listMusic(JNIEnv *env, jclass, jbyteArray rom, jint seconds, jintArray out, jobject progress) {
+Java_fr_alanpradet_gbflashplayer_music_GbaNative_listMusic(JNIEnv *env, jclass, jbyteArray rom, jint seconds, jintArray out, jobject progress) {
     auto r = bytesOf(env, rom);
     Prog p{env, progress, nullptr};
     if (progress) {
@@ -36,19 +36,19 @@ Java_fr_alanpradet_fgbxplayer_music_GbaNative_listMusic(JNIEnv *env, jclass, jby
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbaNative_passMs(JNIEnv *env, jclass, jbyteArray rom, jint value, jint maxSeconds) {
+Java_fr_alanpradet_gbflashplayer_music_GbaNative_passMs(JNIEnv *env, jclass, jbyteArray rom, jint value, jint maxSeconds) {
     auto r = bytesOf(env, rom);
     return (jlong)gba_pass_ms(r.data(), r.size(), value, maxSeconds);
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbaNative_open(JNIEnv *env, jclass, jbyteArray rom, jint value, jint rate) {
+Java_fr_alanpradet_gbflashplayer_music_GbaNative_open(JNIEnv *env, jclass, jbyteArray rom, jint value, jint rate) {
     auto r = bytesOf(env, rom);
     return reinterpret_cast<jlong>(gba_open(r.data(), r.size(), value, rate));
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbaNative_render(JNIEnv *env, jclass, jlong h, jshortArray out, jint frames) {
+Java_fr_alanpradet_gbflashplayer_music_GbaNative_render(JNIEnv *env, jclass, jlong h, jshortArray out, jint frames) {
     if (!h) return 0;
     std::vector<int16_t> b(2 * (size_t)frames);
     long n = gba_render(reinterpret_cast<void *>(h), b.data(), frames);
@@ -57,6 +57,6 @@ Java_fr_alanpradet_fgbxplayer_music_GbaNative_render(JNIEnv *env, jclass, jlong 
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_fr_alanpradet_fgbxplayer_music_GbaNative_close(JNIEnv *, jclass, jlong h) {
+Java_fr_alanpradet_gbflashplayer_music_GbaNative_close(JNIEnv *, jclass, jlong h) {
     if (h) gba_close(reinterpret_cast<void *>(h));
 }

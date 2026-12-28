@@ -1,8 +1,8 @@
 # GB Flash Player — Android
 
-## ▶ [Get it on Google Play](https://play.google.com/store/apps/details?id=fr.alanpradet.fgbxplayer)
+## ▶ [Get it on Google Play](https://play.google.com/store/apps/details?id=fr.alanpradet.gbflashplayer)
 
-The app is **free**. It is currently in **closed testing**: the link only works for registered testers.
+The app is **free**. A new Google Play listing is being set up: the link will work as soon as testing opens there.
 It will open to everyone at the official release.
 
 Android app (phone, tablet, **Android TV**) to **back up, save, flash and play** your **Game Boy, Game Boy Color and

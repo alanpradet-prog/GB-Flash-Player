@@ -8,7 +8,7 @@ suivantes, qui s'appliquent au code dont il est l'auteur et à toute copie ou ve
    et lisibles par l'utilisateur**, les mentions de l'écran **À propos** de l'application :
    - le nom de l'éditeur et développeur principal : **AlanPradet** ;
    - la mention **« Application d'origine, gratuite, sur Google Play »** avec son lien :
-     https://play.google.com/store/apps/details?id=fr.alanpradet.fgbxplayer ;
+     https://play.google.com/store/apps/details?id=fr.alanpradet.gbflashplayer ;
    - la mention de distribution par le Discord **« Game Boy - Jeux, Homebrews, Mods »** ;
    - la rubrique **Développement** (développeur principal et participants au développement, dont **Smalink**
      (GBrew.fr) et **Mister Chocos**) ;
@@ -37,7 +37,7 @@ wrote and to every copy or modified version of the application:
 
 1. **Required notices (7 b).** Every copy, distribution or modified version must keep, **complete and visible to the
    user**, the notices of the app's **About** screen: the publisher and lead developer **AlanPradet**; the
-   notice **"Original app, free, on Google Play"** with its link (https://play.google.com/store/apps/details?id=fr.alanpradet.fgbxplayer); the
+   notice **"Original app, free, on Google Play"** with its link (https://play.google.com/store/apps/details?id=fr.alanpradet.gbflashplayer); the
    distribution notice of the Discord **"Game Boy - Jeux, Homebrews, Mods"**; the **Development** section (lead
    developer and contributors, including **Smalink** (GBrew.fr) and **Mister Chocos**); the **Testers** section
    (Binc, Mister Chocos, GBrew (Smalink), Mugen); and the **credits and sources** used (libraries, emulators, music
