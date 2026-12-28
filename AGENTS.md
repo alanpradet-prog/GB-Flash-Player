@@ -13,8 +13,9 @@ le projet. Lis-le en entier avant de modifier quoi que ce soit, puis lis `CHANGE
    plus de Git, sauf *Git → Pull* sur son PC avant de compiler.
    Publier une **nouvelle version** (numéro + étiquette `vX.Y.Z`) demande toujours l'accord d'Alan. Si l'étiquette est
    refusée à Claude, il donne à Alan le lien GitHub pré-rempli.
-6. **Code source seulement** (demande d'Alan du 28/12/2026) : pas d'APK, pas de compilation automatique, **aucune clé ni
-   aucun secret** sur GitHub. Ne pas remettre de workflow de signature. Les PR (Smalink…) restent ouvertes.
+6. **Deux dépôts** (demande d'Alan et de Smalink du 28/12/2026). `GB-Flash-Player` = **version publique** : code source
+   seulement, sans APK, sans compilation automatique, sans clé ni secret, et uniquement des nouveautés **validées par
+   Alan**. Le développement et les essais se font dans la version privée ; si `docs/PRIVE.md` existe, tu y es : lis-le.
    Ne jamais écrire le nom ni l'adresse de Smalink : son pseudonyme seulement.
 
 ## Le projet en bref

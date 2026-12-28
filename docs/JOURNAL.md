@@ -3,6 +3,11 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 28/12/2026 (9) — Version privée et version publique (Claude, branche `main`)
+- Demande d'Alan et de Smalink : l'ancien dépôt est gardé, en privé, pour développer ; ce dépôt public ne reçoit que
+  les versions stables, une fois les tests validés par Alan. Les PR restent possibles ici.
+- README : liste des testeurs alignée sur celle de l'écran À propos et des conditions supplémentaires.
+
 ## 28/12/2026 (7) — Formulaire de retours de test (Claude, branche `main`)
 - `.github/ISSUE_TEMPLATE/retour_test.yml` : lecteur, firmware, ce qui a marché ou non, explication, journal joint.
   Étiquettes `retour-test` et `à traiter`. Liens dans le README et `docs/TESTS.md`.
