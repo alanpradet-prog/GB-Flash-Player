@@ -3,6 +3,26 @@
 > **Suivi du projet** : le dépôt GitHub (code, historique, journal, versions) est tenu à jour par **Claude**, à la
 > demande d'AlanPradet (23/12/2026). Les nouvelles versions sont publiées avec son accord. Règle complète : `AGENTS.md`.
 
+## 1.0.2 — décembre 2026
+- **Émulateur, disposition des boutons** (Smalink) : « Déplacer les boutons » devient **Disposition des boutons
+  (place et taille)** dans le menu du jeu, en mode tactile.
+  - Toucher un bouton le sélectionne : une barre **− 120 % +** apparaît à côté (60 % à 160 %, par pas de 10 %).
+    Toucher le pourcentage remet la taille d'origine. On peut aussi pincer le bouton à deux doigts.
+  - **A et B** : par défaut, un seul bloc comme avant (le pouce glisse de B à A). Le bloc sélectionné propose
+    **⇋ miroir** (A passe de l'autre côté), **⟳ rotation** par 45° (les lettres restent droites) et **Séparer** :
+    A et B ont alors chacun leur place et leur taille, sans glissé de B à A. **Grouper A-B** remet le bloc.
+  - Taille, miroir / rotation et A/B séparés sont gardés par orientation, comme la place. « Réinitialiser » remet
+    tout d'origine.
+  - L'entrée n'apparaît pas sur TV ni sur un appareil sans écran tactile.
+- **Émulateur, nouveau shader « GBA Color + Dot »** (Smalink) : le préréglage GBA de Smalink. D'abord gba-color
+  (couleurs de l'écran de la Game Boy Advance, Pokefan531 d'après Color Mangler de hunterk, domaine public), puis Dot
+  avec les mêmes réglages que « Dot + Pixel Transparency v1.1 ». Une ligne de plus dans la liste des shaders ; à
+  choisir dans le réglage du shader GBA (séparé de celui du GB/GBC). Crédits ajoutés dans « À propos » et les licences.
+- **Émulateur, option « Correction des couleurs GBC »** (Smalink) dans le menu des jeux Game Boy / Color : la
+  correction des couleurs de Gambatte (mode « accurate », qui imite l'écran de la Game Boy Color). Cochée par défaut,
+  comme le cœur le faisait déjà : rien ne change tant qu'on n'y touche pas. Décochée, les couleurs sont brutes, plus
+  saturées. Mémorisée, appliquée tout de suite ; cachée en GBA et en Super Game Boy.
+
 ## 1.0.1 — décembre 2026
 - **Google Play : installation sur les box Android TV plus anciennes** (signalé par Mister Chocos sur Mi Box 4) : l'appli
   demandait OpenGL ES 3 alors que la version 2 suffit, et Google Play grisait la box.

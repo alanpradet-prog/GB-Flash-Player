@@ -3,11 +3,16 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 28/12/2026 (5) — 1.0.2 : deux propositions de Smalink intégrées (Claude, branche `main`)
+- Accord d'Alan le 28/12 : shader « GBA Color + Dot », option « Correction des couleurs GBC » et disposition des
+  boutons tactiles (taille, bloc A/B). Aucun conflit de code. `versionCode` 100, `versionName` 1.0.2. Pas d'étiquette.
+- Dépôt public. Adresse mail d'Alan retirée de l'historique des commits (identifiants changés, code identique).
+- Reste à faire : compiler (Alan), envoyer la 100 dans le test fermé ; tester sur téléphone (pincer, barre près des
+  bords, rotation à 90° en paysage, boutons L/R en GBA) et le nouveau shader sur la Mi Box 4.
+
 ## 28/12/2026 (4) — Nouveau dépôt GitHub, même adresse (Claude, branche `main`)
 - Dépôt recréé sous le même nom (demande d'Alan) avec tout l'historique du code. Les anciennes PR, étiquettes et
   Releases (0.9.2 à 0.9.6) ne sont pas reprises. Alan et Smalink : repartir de ce dépôt.
-- Propositions de Smalink pas encore intégrées, gardées en branches : `smalink-couleurs-gbc-shader-gba` (ancienne PR 11)
-  et `smalink-boutons-tactiles` (ancienne PR 12). À intégrer sur accord d'Alan.
 - Accord de Smalink du 13/12/2026 (ancienne PR 11) : ses contributions, passées et à venir, sont distribuées sous GPL v3
   avec les conditions de CONDITIONS_SUPPLEMENTAIRES.md ; il garde ses droits d'auteur sur son code.
 
@@ -182,6 +187,49 @@ Profil GBT Player ciblé par la clé SHA-1 de la bibliothèque. Les commandes du
 Contrôles locaux sur la ROM fournie, sans l’ajouter au dépôt. Les 18 extraits de 12 secondes produisent 18 empreintes PCM distinctes. Pause, reprise, ancien cache vide, conservation des titres, renommage et relecture depuis le cache vérifiés sur ordinateur. Tests synthétiques du module réussis. À confirmer sur Android pour la fidélité et les boucles complètes.
 
 Pour reproduire le test optionnel avec une copie locale, lancer `bash music/test-host.sh /chemin/vers/SanctuaryDX.gbc`. Sans argument, le script utilise uniquement les tests synthétiques.
+
+## 16/12/2026 — Taille des boutons tactiles (Claude, branche `boutons-taille`)
+- Branche partie de `upstream/music`. Maquette 3 formats validée par Smalink (pas de version TV : pas de tactile).
+- `Prefs.loadScales` / `saveScales` : taille par bouton et par orientation (`scale_port`, `scale_land`).
+- `EmulatorActivity` :
+  - `Movable` dessine son contenu à l'échelle (`Modifier.scaled` : mesure à la taille d'origine puis couche
+    agrandie ; la place occupée, le glisser et la zone tactile suivent la taille).
+  - En mode disposition, un seul détecteur de gestes : toucher = sélectionner, un doigt = glisser,
+    deux doigts = pincer (arrondi à 10 % en lâchant). Après un changement de taille, le bouton est repoussé
+    hors de l'image du jeu s'il y entre.
+  - `SizeBar` : barre − / % / + au-dessus du bouton sélectionné (sinon en dessous), de son côté de l'écran de jeu.
+  - `SplitAB` : bloc `Movable("ab")` (glissé B → A gardé) ou, une fois séparés, deux `Movable` « a » et « b »
+    placés au départ comme le bloc. `LayoutEdit.split` / `angle`, enregistrés par `Prefs.saveAbBlock`
+    (`ab_split_<orient>`, `ab_angle_<orient>`). Séparer recopie place et taille du bloc sur A et B ; Grouper
+    remet le bloc à la place de A.
+  - Barre de taille : 2ᵉ ligne selon la sélection (bloc : ⇋, ⟳, Séparer ; A ou B : Grouper A-B).
+  - L'entrée du menu est cachée si `noTouch` (TV, pas d'écran tactile).
+- `GbStyle` : `GbButtonsAB(angle)` (null = dessin d'origine ; sinon même écart entre les centres, direction de B
+  vers A en degrés, lettres droites), `AB_DEFAULT_ANGLE` (−36°), `GbSingleButton`, `abGroupSize`, `gbSingleSize`.
+- Reste à faire : test sur téléphone (pincer, barre près des bords, rotation à 90° en paysage, GBA L/R).
+
+## 13/12/2026 — Shader « GBA Color + Dot » (Smalink)
+- Préréglage GBA de Smalink (pris sur sa console : 2 shaders, gba-color.glsl en NEAREST taille source, puis Dot ;
+  Dot ici avec les réglages de « Dot + Pixel Transparency v1.1 » : Gamma 2,20, Shine 0,10, Blend 0,30, Soft 0).
+- `SHADER_GBA_COLOR_DOT = 9` (shadermanager, LibretroDroid.java, ShaderConfig.GbaColorDot, GLRetroView), une passe
+  à la taille de l'écran comme Dot + Pixel Transparency. gba-color repris de libretro/glsl-shaders
+  (handheld/shaders/color/gba-color.glsl, domaine public), Darken Screen 1,0 (valeur par défaut).
+- Seul écart voulu : le résultat de la matrice de couleurs est borné à 0 avant la puissance 1/2,2 (bleus saturés :
+  rouge légèrement négatif ; pow d'un négatif est indéfini en GLSL, la plupart des GPU de téléphone donnent 0).
+- Vérifié dans Chromium WebGL 1 (SwiftShader) : compile ; gba-color identique à l'original hors bleus saturés ;
+  chaîne complète à ±1 d'une référence calculée à 100 %.
+- Crédits : about_credits EN/FR, licences/NOTICES.txt (section Shaders, avec Dot et Pixel Transparency qui n'y
+  étaient pas), libretrodroid/MODIFICATIONS.md.
+
+## 13/12/2026 — Option « Correction des couleurs GBC » (Smalink)
+- Ligne à cocher dans le menu de l'émulateur, sous « Affichage GB » (mêmes conditions : jeux GB/GBC sur Gambatte,
+  pas en GBA ni en Super Game Boy). `Prefs.gbcColorCorrection` (défaut true).
+- Variables Gambatte : `gambatte_gbc_color_correction` = « GBC only » (cochée) ou « disabled », et
+  `gambatte_gbc_color_correction_mode` = « accurate ». Ce sont les valeurs par défaut du cœur
+  (libretro_core_options.h) : cochée = comportement d'avant. Envoyées au démarrage avec la palette, et par
+  `updateVariables` quand on coche, comme la palette.
+- Maquettes 3 formats (menu et liste des shaders avec « GBA Color + Dot ») : validées par Alan le 13/12/2026 (Discord), après essai sur
+  Bomberman Quest : sans rien, correction seule, correction + shaders.
 
 ## 13/12/2026 — Android Auto (Claude, branche `android-auto`)
 - Branche partie de `music-background`, qui contient `MusicService`.
