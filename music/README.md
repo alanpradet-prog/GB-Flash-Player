@@ -35,10 +35,6 @@ Les 27 familles de SongTables sont testées sur des tables synthétiques. Le tes
 
 tests/Test.java génère en mémoire un programme original qui relie trois banques, transmet l’ID et joue une impulsion. Les fréquences sont contrôlées par comptage des passages par zéro. Ces tests ne valident aucune musique commerciale.
 
-## Livraison sans accès aux secrets
-
-En attendant les secrets, le workflow peut publier une APK déjà signée localement et envoyée dans le stockage Git du fork privé. Le fichier signed-release.txt contient le code de version, la révision source du commit parent, l’identifiant du blob Git et le SHA-256. Aucun secret. La compilation et les tests restent obligatoires. La publication vérifie aussi le certificat dédié, les deux ABI, le nom du paquet et la révision inscrite par Gradle dans l’APK. Une livraison antérieure ne peut pas être réutilisée pour un nouveau numéro de build.
-
 ## Sélection directe en version 100005
 
 Avant la sonde générique, deux profils supplémentaires sont prioritaires.

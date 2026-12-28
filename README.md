@@ -32,14 +32,23 @@ Third-party components (authors, licenses, sources): `app/src/main/assets/licenc
 Support varies by reader. Detailed status: [docs/LECTEURS.md](docs/LECTEURS.md) — history: [CHANGELOG.md](CHANGELOG.md)
 (both in French).
 
-## Build
-1. **Android Studio** (recent), *File → Open* this folder. JDK 17+, SDK 36, NDK + CMake 3.22.1 (installed automatically).
-2. Select the **discordRelease** variant (*Build Variants*), then *Build → Build App Bundle(s) / APK(s) → Build APK(s)*.
-3. APK: `app/build/outputs/apk/discord/release/app-discord-release.apk`.
-   The **Google Play** version is the `playRelease` variant (`.aab` file).
+## Build it yourself
+This repository provides the **source code only**: no APK, no signing key. Build the app with Android Studio and sign it
+with your own key.
 
-Publishing a version: [docs/PUBLIER_UNE_VERSION.md](docs/PUBLIER_UNE_VERSION.md).
-AI agents / taking over the project: [AGENTS.md](AGENTS.md). Both are in French.
+1. **Android Studio** (recent), *File → Open* this folder. JDK 17+, SDK 36, NDK + CMake 3.22.1.
+2. Select the **discordRelease** variant (*Build Variants*), then *Build → Build App Bundle(s) / APK(s) → Build APK(s)*.
+   The APK is signed with your computer's own debug key.
+3. APK: `app/build/outputs/apk/discord/release/app-discord-release.apk`.
+   To use your own release key: *Build → Generate Signed App Bundle / APK*.
+
+An APK you build cannot be installed over the official version, because the keys differ. Uninstall the official app
+first, after exporting a ZIP backup.
+
+## Contributing
+Pull requests are welcome: fork the repository, create a branch, then open a pull request to `main`. Please build and
+test before submitting. Any visual change needs a mockup approved by AlanPradet first.
+Project rules (in French): [AGENTS.md](AGENTS.md) — build and release notes: [docs/PUBLIER_UNE_VERSION.md](docs/PUBLIER_UNE_VERSION.md).
 
 ## Credits
 FlashGBX © Lesserkuma (GBxCart RW / Joey Jr protocol, flashcart definitions, game databases) — beggar_socket © tautcony

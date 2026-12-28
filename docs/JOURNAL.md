@@ -3,6 +3,12 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 28/12/2026 (3) — Code source seulement (Claude, branche `main`)
+- Demande d'Alan : le dépôt public fournit le code, chacun compile avec Android Studio et ses propres clés.
+- Retirés : compilation automatique (`.github`), outils de signature (`outils`), `publier_sur_github.bat`. Le code de
+  l'appli ne change pas. La signature sur le PC d'Alan reste active (clés hors du projet).
+- README (« Build it yourself », « Contributing »), AGENTS et PUBLIER_UNE_VERSION mis à jour. Les PR restent ouvertes.
+
 ## 28/12/2026 (2) — Historique : pseudonyme de Smalink (Claude, branche `main`)
 - À sa demande, les 5 commits de Smalink sont signés « Smalink GBrew », sans nom ni adresse. Code identique ; les
   identifiants de commits changent à partir du 13/12. **Ne pas renvoyer un ancien clone** : repartir de `origin/main`.

@@ -7,7 +7,7 @@ plugins {
 // (clé gbfp-release.jks + lignée + fichier « MOTS DE PASSE »), Android Studio signe tout seul :
 //  - la version Google Play (.aab, variante playRelease) avec la clé de publication ;
 //  - l'APK Discord (discordRelease) avec la rotation debug → publication (mise à jour sans désinstaller).
-// Sans ce dossier (autre PC, GitHub) : signature debug, comme avant. Aucune clé ni mot de passe dans le dépôt.
+// Sans ce dossier (tout autre PC) : signature avec la clé de debug de ce PC. Aucune clé ni mot de passe dans le dépôt.
 val clesDir = File(System.getProperty("user.home"), "GBFP_cles")
 val releaseKs = File(clesDir, "gbfp-release.jks")
 val lineageFile = File(clesDir, "gbfp-lineage.bin")
@@ -53,7 +53,7 @@ android {
         }
         // [GB Flash Player] Version de test installable À CÔTÉ de la version officielle : autre identifiant
         // (fr.alanpradet.fgbxplayer.beta), autre nom sous l'icône. Ses données (bibliothèque, saves, réglages)
-        // sont séparées de celles de la version officielle. Compilée par la CI : :app:assembleBeta.
+        // sont séparées de celles de la version officielle. Tâche : :app:assembleDiscordBeta.
         create("beta") {
             initWith(getByName("release"))
             applicationIdSuffix = ".beta"

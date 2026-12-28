@@ -12,8 +12,10 @@ le projet. Lis-le en entier avant de modifier quoi que ce soit, puis lis `CHANGE
    met à jour `CHANGELOG.md`, `docs/JOURNAL.md` et la feuille de route, sans qu'Alan ait à le demander. Alan ne s'occupe
    plus de Git, sauf *Git → Pull* sur son PC avant de compiler.
    Publier une **nouvelle version** (numéro + étiquette `vX.Y.Z`) demande toujours l'accord d'Alan. Si l'étiquette est
-   refusée à Claude, il donne à Alan le lien GitHub pré-rempli. `publier_sur_github.bat` reste en secours : faire
-   *Git → Pull* avant, et répondre **N** s'il propose de remplacer la version de GitHub.
+   refusée à Claude, il donne à Alan le lien GitHub pré-rempli.
+6. **Code source seulement** (demande d'Alan du 28/12/2026) : pas d'APK, pas de compilation automatique, **aucune clé ni
+   aucun secret** sur GitHub. Ne pas remettre de workflow de signature. Les PR (Smalink…) restent ouvertes.
+   Ne jamais écrire le nom ni l'adresse de Smalink : son pseudonyme seulement.
 
 ## Le projet en bref
 - **GB Flash Player** : appli Android **téléphone + Android TV** (Kotlin, Jetpack Compose).
@@ -106,7 +108,7 @@ docs/                      protocoles, état des lecteurs, tests, feuille de rou
   (rééchantillonneur sinc, limiteur, -6 dB SGB, filtre désactivé en GBA). Ne pas toucher sans demande explicite.
 - **Cœurs libretro** (`app/src/main/jniLibs/`) : arm64-v8a ET armeabi-v7a obligatoires (box TV 32 bits). `useLegacyPackaging = true`.
 - **Signature** : release signé avec la clé debug (`signingConfig = signingConfigs.getByName("debug")`) → mises à jour
-  sans désinstaller. Ne jamais committer de clé (`.gitignore`). GitHub signe via le secret `DEBUG_KEYSTORE_BASE64`.
+  sans désinstaller. Ne jamais committer de clé (`.gitignore`). Aucune clé dans GitHub, même en secret.
 - **Préférences** : nouveaux choix de liste (ex. shaders) toujours **ajoutés à la fin** (index enregistrés).
 - **Langue** : réglage `Prefs.language` (0 = auto, 1 = français, 2 = anglais). Auto = première langue de l'appareil
   parmi français / anglais, sinon anglais. Chaque Activity applique la langue dans `attachBaseContext` (`Lang.wrap`).
@@ -117,11 +119,10 @@ docs/                      protocoles, état des lecteurs, tests, feuille de rou
 - Deux canaux (flavors) : **discord** (APK hors Play, avec « Accès à tous les fichiers ») et **play** (.aab Google
   Play, sans cette permission ; `BuildConfig.PLAY`). targetSdk 36 (exigence Play), affichage bord à bord.
 - Ouvrir le dossier dans **Android Studio**, variante **discordRelease**, *Build → Build APK(s)* →
-  `app/build/outputs/apk/discord/release/app-discord-release.apk` (clé debug locale : usage perso uniquement, les
-  versions diffusées viennent de GitHub Actions, voir `docs/PUBLIER_UNE_VERSION.md`).
-- **Publier** : augmenter `versionCode`/`versionName`, ajouter l'entrée `CHANGELOG.md`, envoyer sur GitHub, puis créer
-  l'étiquette `vX.Y.Z` (Claude s'en charge ; `publier_sur_github.bat` en secours). GitHub Actions (`.github/workflows/android.yml`)
-  compile alors l'APK et crée la **Release** ; les testeurs (collaborateurs du dépôt privé) la téléchargent.
+  `app/build/outputs/apk/discord/release/app-discord-release.apk`. Signé avec les clés du PC d'Alan si elles y sont,
+  sinon avec la clé de debug du PC utilisé.
+- **Publier** : Claude augmente `versionCode`/`versionName`, complète `CHANGELOG.md`, met à jour GitHub et le PC ; Alan
+  compile et envoie. Détails : `docs/PUBLIER_UNE_VERSION.md`.
 - Une seule branche : **`main`**. Une étiquette par version publiée.
 
 ## Où en est-on

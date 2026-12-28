@@ -9,7 +9,7 @@
 - [ ] 12 testeurs inscrits au test fermé (9 le 28/12), puis 14 jours de test.
 - [ ] Passage du test fermé à la production dans la Play Console.
 - [x] README en anglais (28/12).
-- [ ] Dépôt GitHub en public.
+- [ ] Dépôt GitHub en public, code source seulement (sans clé ni compilation automatique : fait le 28/12).
 - [ ] README : retirer la mention « test fermé » quand le lien Google Play est ouvert à tous.
 - [x] `versionCode` 98, `versionName = "1.0.0"`, entrée `CHANGELOG.md` ouverte.
 - [ ] Étiquette `v1.0.0`, après accord d'Alan.
