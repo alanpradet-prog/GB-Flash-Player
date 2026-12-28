@@ -3,6 +3,13 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 28/12/2026 (2) — Historique : pseudonyme de Smalink (Claude, branche `main`)
+- À sa demande, les 5 commits de Smalink sont signés « Smalink GBrew », sans nom ni adresse. Code identique ; les
+  identifiants de commits changent à partir du 13/12. **Ne pas renvoyer un ancien clone** : repartir de `origin/main`.
+- Contrôle de toutes les versions de fichiers : aucune clé de signature dans le dépôt.
+- Dépôt toujours privé. Avant le passage en public : retirer l'étiquette `v0.9.6` (ancien historique), faire effacer
+  par le support GitHub les anciennes copies gardées par les pull requests, supprimer les secrets de signature.
+
 ## 28/12/2026 — README en anglais, contrôle avant passage en public (Claude, branche `main`)
 - README traduit en anglais (demande d'Alan), Jukebox ajouté aux fonctions.
 - Contrôle du dépôt (fichiers, historique, anciennes archives zip, compilations) : ni clé, ni mot de passe, ni ROM.
