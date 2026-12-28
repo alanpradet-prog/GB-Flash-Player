@@ -17,6 +17,7 @@ body:
     attributes:
       label: Lecteur / Reader
       options:
+        - "— Choisissez votre lecteur / Choose your reader —"
         - GBxCart RW v1.4 (a/b/c)
         - GBxCart RW v1.3 ou plus ancien / or older
         - Joey Jr
