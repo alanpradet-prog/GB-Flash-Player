@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Tests à faire / Tests to do
+    url: https://github.com/alanpradet-prog/GB-Flash-Player/blob/main/docs/TESTS.md
+    about: Liste des tests restants par lecteur. / Remaining tests for each reader.

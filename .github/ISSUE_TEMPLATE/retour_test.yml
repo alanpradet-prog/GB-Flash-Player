@@ -1,0 +1,101 @@
+name: Retour de test / Test report
+description: Dites ce qui a marché ou non, et joignez votre journal. / Tell us what worked or not, and attach your log.
+title: "[Test] "
+labels: ["retour-test", "à traiter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de tester **GB Flash Player** ! *(English is welcome too.)*
+
+        ⚠ Faites d'abord un backup de votre save, et testez l'écriture sur une cartouche sans valeur.
+        ⚠ Cette page est **publique** : pas d'adresse mail ni d'information personnelle, et ne joignez **ni ROM ni save**.
+
+        La liste des tests à faire est [ici](https://github.com/alanpradet-prog/GB-Flash-Player/blob/main/docs/TESTS.md).
+  - type: dropdown
+    id: lecteur
+    attributes:
+      label: Lecteur / Reader
+      options:
+        - GBxCart RW v1.4 (a/b/c)
+        - GBxCart RW v1.3 ou plus ancien / or older
+        - Joey Jr
+        - GB Operator
+        - ChisFlash Burner
+        - Aucun, test de l'application seule / None, app only
+        - Autre / Other
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware du lecteur / Reader firmware
+      description: Affiché sous le nom du lecteur, en haut à droite de l'accueil.
+      placeholder: "Ex. : L15 (PCB 6)"
+  - type: input
+    id: cartouche
+    attributes:
+      label: Jeu et cartouche / Game and cartridge
+      description: Nom du jeu, GB / GBC / GBA, officielle ou réinscriptible.
+      placeholder: "Ex. : Pokémon Or, GBC, officielle"
+  - type: checkboxes
+    id: ok
+    attributes:
+      label: ✅ Ce qui a marché / What worked
+      options:
+        - label: Lecteur reconnu, titre et jaquette / Reader detected, title and cover
+        - label: Backup ROM
+        - label: Backup save
+        - label: Flasher la save / Write save
+        - label: Flasher la ROM / Flash ROM
+        - label: Jouer depuis la cartouche / Play from cartridge
+        - label: Retour de la save sur la cartouche après la partie / Save written back after playing
+        - label: Test mémoire / Memory test
+        - label: Émulateur, boutons, shaders / Emulator, buttons, shaders
+        - label: Télécommande, Android TV / Remote, Android TV
+  - type: checkboxes
+    id: ko
+    attributes:
+      label: ❌ Ce qui n'a pas marché / What failed
+      options:
+        - label: Lecteur reconnu, titre et jaquette / Reader detected, title and cover
+        - label: Backup ROM
+        - label: Backup save
+        - label: Flasher la save / Write save
+        - label: Flasher la ROM / Flash ROM
+        - label: Jouer depuis la cartouche / Play from cartridge
+        - label: Retour de la save sur la cartouche après la partie / Save written back after playing
+        - label: Test mémoire / Memory test
+        - label: Émulateur, boutons, shaders / Emulator, buttons, shaders
+        - label: Télécommande, Android TV / Remote, Android TV
+  - type: textarea
+    id: explication
+    attributes:
+      label: Expliquez / Explain
+      description: Ce que vous avez fait, ce qui s'est passé, le message affiché. Si tout a marché, dites-le simplement.
+      placeholder: |
+        1. J'ai branché le lecteur, puis…
+        2. J'ai lancé…
+        3. Résultat : …
+    validations:
+      required: true
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal de l'application / App log
+      description: |
+        Dans l'appli, juste après le test : **Accueil > Journal > Partager**, enregistrez le fichier .txt, puis glissez-le ici.
+        Ou bien **Copier**, puis collez le texte ici. Il contient la version de l'appli et le modèle de l'appareil si vous passez par **Partager**.
+    validations:
+      required: true
+  - type: input
+    id: appareil
+    attributes:
+      label: Appareil et version de l'appli / Device and app version
+      description: Inutile si vous avez joint le fichier du journal.
+      placeholder: "Ex. : Xiaomi Mi Box 4, Android 9, appli 1.0.2"
+  - type: input
+    id: pseudo
+    attributes:
+      label: Pseudo Discord / Discord name
+      description: Facultatif, visible par tous.

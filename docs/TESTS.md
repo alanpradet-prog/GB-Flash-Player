@@ -1,5 +1,7 @@
 # Tests à faire par les testeurs
 
+**[Envoyer un retour de test](https://github.com/alanpradet-prog/GB-Flash-Player/issues/new?template=retour_test.yml)** (formulaire, compte GitHub gratuit nécessaire).
+
 État au 28/12/2026, version 1.0.2. Pour chaque test : lecteur, version de son firmware, jeu, résultat, et le journal
 (Accueil > Journal > Partager). **Faire d'abord un backup de la save, et tester l'écriture sur une cartouche sans valeur.**
 

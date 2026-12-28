@@ -32,6 +32,10 @@ Third-party components (authors, licenses, sources): `app/src/main/assets/licenc
 Support varies by reader. Detailed status: [docs/LECTEURS.md](docs/LECTEURS.md) — history: [CHANGELOG.md](CHANGELOG.md)
 (both in French).
 
+## Test it and send feedback
+Remaining tests for each reader: [docs/TESTS.md](docs/TESTS.md) (in French).
+**[Send a test report](https://github.com/alanpradet-prog/GB-Flash-Player/issues/new?template=retour_test.yml)**: what worked, what did not, and the app log.
+
 ## Build it yourself
 This repository provides the **source code only**: no APK, no signing key. Build the app with Android Studio and sign it
 with your own key.
