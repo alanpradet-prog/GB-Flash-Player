@@ -39,5 +39,5 @@
 ## Pas encore possible (inutile de tester)
 - GB Operator : flash de ROM.
 - ChisFlash Burner : saves GBA EEPROM.
-- GBxCart RW et Joey Jr : écriture des saves GBA EEPROM.
+- GBxCart RW et Joey Jr : saves GBA EEPROM (lecture et écriture).
 - Tous : heure des cartouches Pokémon Or / Argent / Cristal.

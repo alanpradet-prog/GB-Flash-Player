@@ -3,6 +3,12 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 28/12/2026 (6) — Tests restants, début de la version PC (Claude, branches `main` et `pc`)
+- `docs/TESTS.md` refait pour la 1.0.2. Correction : GBxCart RW et Joey Jr ne lisent pas les saves GBA EEPROM.
+- Version PC commencée sur la branche `pc` (voir `docs/pc/VERSION_PC.md` sur cette branche) : pilotes partagés, liaison
+  rapide du GBxCart RW v1.4 et du Joey Jr, essayés avec un lecteur simulé. Trois maquettes à valider par Alan.
+- Reste à faire : accord sur les maquettes ; accès aux dépôts Maven pour compiler l'interface PC.
+
 ## 28/12/2026 (5) — 1.0.2 : deux propositions de Smalink intégrées (Claude, branche `main`)
 - Accord d'Alan le 28/12 : shader « GBA Color + Dot », option « Correction des couleurs GBC » et disposition des
   boutons tactiles (taille, bloc A/B). Aucun conflit de code. `versionCode` 100, `versionName` 1.0.2. Pas d'étiquette.

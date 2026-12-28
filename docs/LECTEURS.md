@@ -1,4 +1,4 @@
-# État des lecteurs (décembre 2026, version 0.9.3)
+# État des lecteurs (décembre 2026, version 1.0.2)
 
 Pourcentages = estimation de couverture des fonctions, pas une mesure.
 
@@ -10,7 +10,7 @@ Pourcentages = estimation de couverture des fonctions, pas une mesure.
 | Écrire save GB/GBC | ✅ | ✅ | à tester | ⚠ flashcarts à revalider | ✅ (à tester) |
 | Jouer depuis la cartouche + retour de save | ✅ | ✅ | à tester | ✅ | ✅ |
 | Test mémoire SRAM/FRAM | ✅ | ✅ | à tester | ✅ | ✅ |
-| GBA ROM / save | ✅ (EEPROM : lecture seule) | instable sur hub | à tester | ✅ | ✅ nouveau 0.9.3 (à tester) |
+| GBA ROM / save | ✅ (sauf saves EEPROM) | instable sur hub | à tester | ✅ | ✅ nouveau 0.9.3 (à tester) |
 | Flash de ROM | ✅ | mode test | à tester | ✅ | ❌ |
 | Horloge MBC3 (Pokémon Or/Argent) | ❌ | ❌ | ❌ | ❌ | ❌ (protocole connu, voir doc) |
 | **Estimation** | ~95 % | ~85 % | ~90 % | ~80 % | ~80 % |
