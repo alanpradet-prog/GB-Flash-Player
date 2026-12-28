@@ -3,6 +3,13 @@
 Une entrée par session de travail (la plus récente en haut). But : qu'une autre IA ou une nouvelle conversation
 reprenne exactement au bon endroit. Format : date — fait — reste à faire — retours testeurs.
 
+## 28/12/2026 — README en anglais, contrôle avant passage en public (Claude, branche `main`)
+- README traduit en anglais (demande d'Alan), Jukebox ajouté aux fonctions.
+- Contrôle du dépôt (fichiers, historique, anciennes archives zip, compilations) : ni clé, ni mot de passe, ni ROM.
+- Play Console : 9 testeurs inscrits sur 12 ; 99 (1.0.1) en cours d'examen ; 2 testeurs invités.
+- Reste à faire : passer le dépôt en public (accord d'Alan sur les adresses mail visibles dans les commits) ;
+  activer Android TV ; atteindre 12 inscrits.
+
 ## 27/12/2026 — Mi Box 4 grisée sur Google Play (Claude, branche `main`)
 - Retour de Mister Chocos : installation Google Play réussie sur Samsung Galaxy ; sur Mi Box 4, l'appareil est grisé.
 - Cause trouvée : le manifeste exigeait OpenGL ES 3 ; la Mi Box 4 (Mali-450) ne fait que ES 2. `GLRetroView` choisit

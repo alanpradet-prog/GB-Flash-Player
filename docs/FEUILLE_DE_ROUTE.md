@@ -6,8 +6,10 @@
 - [x] Icône de la fiche Google Play sans les inscriptions (vérifié le 27/12).
 - [ ] Retours des testeurs sur la 0.9.6 (télé, téléphone, lecteurs de cartouches) : voir `docs/TESTS.md`.
 - [ ] Play Console : activer Android TV (ajouté le 27/12, il manque une capture d'écran télé ; bannière prête).
-- [ ] 12 testeurs inscrits au test fermé (6 le 26/12), puis 14 jours de test.
+- [ ] 12 testeurs inscrits au test fermé (9 le 28/12), puis 14 jours de test.
 - [ ] Passage du test fermé à la production dans la Play Console.
+- [x] README en anglais (28/12).
+- [ ] Dépôt GitHub en public.
 - [ ] README : retirer la mention « test fermé » quand le lien Google Play est ouvert à tous.
 - [x] `versionCode` 98, `versionName = "1.0.0"`, entrée `CHANGELOG.md` ouverte.
 - [ ] Étiquette `v1.0.0`, après accord d'Alan.

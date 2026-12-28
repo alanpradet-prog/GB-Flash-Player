@@ -1,44 +1,50 @@
 # GB Flash Player — Android
 
-## ▶ [Télécharger sur Google Play](https://play.google.com/store/apps/details?id=fr.alanpradet.fgbxplayer)
+## ▶ [Get it on Google Play](https://play.google.com/store/apps/details?id=fr.alanpradet.fgbxplayer)
 
-L'application est **gratuite**. Elle est pour l'instant en **test fermé** : le lien ne fonctionne que pour les testeurs
-inscrits. Il sera ouvert à tout le monde à la sortie officielle.
+The app is **free**. It is currently in **closed testing**: the link only works for registered testers.
+It will open to everyone at the official release.
 
-Appli Android (téléphone, tablette, **Android TV**) pour **copier, sauvegarder, flasher et jouer** à tes cartouches
-**Game Boy, Game Boy Color et Game Boy Advance**, avec un lecteur USB-OTG :
-**GBxCart RW**, **BennVenn Joey Jr** (firmware FlashGBX), **ChisFlash Burner**, **Epilogue GB Operator**.
+Android app (phone, tablet, **Android TV**) to **back up, save, flash and play** your **Game Boy, Game Boy Color and
+Game Boy Advance** cartridges with a USB-OTG cartridge reader:
+**GBxCart RW**, **BennVenn Joey Jr** (FlashGBX firmware), **ChisFlash Burner**, **Epilogue GB Operator**.
 
-Éditeur : **AlanPradet** — distribué par le Discord « Game Boy - Jeux, Homebrews, Mods ». Licence **GNU GPL v3**.
-Composants repris (auteurs, licences, sources) : `app/src/main/assets/licences/NOTICES.txt`, aussi affiché dans
-l'appli (À propos → Licences open source).
+The interface is available in **English and French**.
 
-> **Conditions supplémentaires (article 7 de la GPL v3)** : toute copie ou version modifiée doit garder **en entier**
-> les mentions de l'écran À propos (AlanPradet, le Discord, Développement avec Smalink et Mister Chocos, Testeurs,
-> crédits et sources), se présenter comme une version modifiée, et porter **un autre nom et un autre logo** que
-> « GB Flash Player ». Elle doit aussi garder le **lien vers l'application d'origine sur Google Play**.
-> Détails : [CONDITIONS_SUPPLEMENTAIRES.md](CONDITIONS_SUPPLEMENTAIRES.md).
+Publisher: **AlanPradet** — distributed by the "Game Boy - Jeux, Homebrews, Mods" Discord. Licensed under the
+**GNU GPL v3** ([LICENSE](LICENSE)).
+Third-party components (authors, licenses, sources): `app/src/main/assets/licences/NOTICES.txt`, also shown in the app
+(About → Open source licenses).
 
-## Fonctions
-- Backup ROM + save vérifiés (base No-Intro, sommes de contrôle), écriture de save, flash de ROM sur cartouches flashables.
-- Jouer depuis la cartouche (la save revient sur la cartouche après la partie).
-- Émulateur intégré (Gambatte, mGBA, Super Game Boy), turbo, états, shaders, palettes.
-- Bibliothèque avec jaquettes (grille / liste), test mémoire SRAM/FRAM, journal partageable, sauvegarde ZIP.
+> **Additional terms (section 7 of the GPL v3)**: any copy or modified version must keep the notices of the About
+> screen **in full** (AlanPradet, the Discord, development with Smalink and Mister Chocos, testers, credits and
+> sources), be presented as a modified version, and use **a different name and a different logo** from
+> "GB Flash Player". It must also keep the **link to the original app on Google Play**.
+> Full text (in French): [CONDITIONS_SUPPLEMENTAIRES.md](CONDITIONS_SUPPLEMENTAIRES.md).
 
-État détaillé par lecteur : [docs/LECTEURS.md](docs/LECTEURS.md) — historique : [CHANGELOG.md](CHANGELOG.md).
+## Features
+- Verified ROM and save backups (No-Intro database, checksums), save writing, ROM flashing on flashable cartridges.
+- Play straight from the cartridge (the save goes back to the cartridge after the game).
+- Built-in emulator (Gambatte, mGBA, Super Game Boy), fast-forward, save states, shaders, palettes.
+- Library with box art (grid / list), SRAM/FRAM memory test, shareable log, ZIP backup.
+- Jukebox: listen to the music of your backed-up games.
 
-## Compiler
-1. **Android Studio** (récent), *File → Open* ce dossier. JDK 17+, SDK 36, NDK + CMake 3.22.1 (installés automatiquement).
-2. Variante **discordRelease** (*Build Variants*), puis *Build → Build App Bundle(s) / APK(s) → Build APK(s)*.
-3. APK : `app/build/outputs/apk/discord/release/app-discord-release.apk`.
-   La version **Google Play** (variante `playRelease`, fichier `.aab`) est produite et signée par GitHub Actions.
+Support varies by reader. Detailed status: [docs/LECTEURS.md](docs/LECTEURS.md) — history: [CHANGELOG.md](CHANGELOG.md)
+(both in French).
 
-Publier une version : [docs/PUBLIER_UNE_VERSION.md](docs/PUBLIER_UNE_VERSION.md).
-Agents IA / reprise du projet : [AGENTS.md](AGENTS.md).
+## Build
+1. **Android Studio** (recent), *File → Open* this folder. JDK 17+, SDK 36, NDK + CMake 3.22.1 (installed automatically).
+2. Select the **discordRelease** variant (*Build Variants*), then *Build → Build App Bundle(s) / APK(s) → Build APK(s)*.
+3. APK: `app/build/outputs/apk/discord/release/app-discord-release.apk`.
+   The **Google Play** version is the `playRelease` variant (`.aab` file).
 
-## Crédits
-FlashGBX © Lesserkuma (protocole GBxCart RW / Joey Jr, définitions de flashcarts, bases de jeux) — beggar_socket © tautcony
+Publishing a version: [docs/PUBLIER_UNE_VERSION.md](docs/PUBLIER_UNE_VERSION.md).
+AI agents / taking over the project: [AGENTS.md](AGENTS.md). Both are in French.
+
+## Credits
+FlashGBX © Lesserkuma (GBxCart RW / Joey Jr protocol, flashcart definitions, game databases) — beggar_socket © tautcony
 (ChisFlash) — gb-operator-reverse-engineering (jaames), gbopyrator (N0ciple), wii-gb-operator (GB Operator) —
-usb-serial-for-android © mik3y — LibretroDroid © Swordfish90 (modifié) — Gambatte, mGBA, Oboe, libretro-common —
-No-Intro, Libretro Thumbnails. Merci aux testeurs : Binc, Mister Chocos, GBrew (Smalink), Mugen, AP89GP.
-Game Boy est une marque de Nintendo ; ce projet n'est pas affilié à Nintendo.
+usb-serial-for-android © mik3y — LibretroDroid © Swordfish90 (modified) — Gambatte, mGBA, Oboe, libretro-common —
+No-Intro, Libretro Thumbnails. Thanks to the testers: Binc, Mister Chocos, GBrew (Smalink), Mugen, AP89GP.
+
+Game Boy is a trademark of Nintendo; this project is not affiliated with Nintendo.
