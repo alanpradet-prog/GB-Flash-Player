@@ -6,7 +6,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 ## 28/12/2026 — README en anglais, contrôle avant passage en public (Claude, branche `main`)
 - README traduit en anglais (demande d'Alan), Jukebox ajouté aux fonctions.
 - Contrôle du dépôt (fichiers, historique, anciennes archives zip, compilations) : ni clé, ni mot de passe, ni ROM.
-- Play Console : 9 testeurs inscrits sur 12 ; 99 (1.0.1) en cours d'examen ; 2 testeurs invités.
+- Play Console : 9 testeurs inscrits sur 12 ; 99 (1.0.1) en cours d'examen ; 3 testeurs invités (liste : 15 adresses).
 - Reste à faire : passer le dépôt en public (accord d'Alan sur les adresses mail visibles dans les commits) ;
   activer Android TV ; atteindre 12 inscrits.
 
