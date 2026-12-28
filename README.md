@@ -58,6 +58,6 @@ Project rules (in French): [AGENTS.md](AGENTS.md) — build and release notes: [
 FlashGBX © Lesserkuma (GBxCart RW / Joey Jr protocol, flashcart definitions, game databases) — beggar_socket © tautcony
 (ChisFlash) — gb-operator-reverse-engineering (jaames), gbopyrator (N0ciple), wii-gb-operator (GB Operator) —
 usb-serial-for-android © mik3y — LibretroDroid © Swordfish90 (modified) — Gambatte, mGBA, Oboe, libretro-common —
-No-Intro, Libretro Thumbnails. Thanks to the testers: Binc, Mister Chocos, GBrew (Smalink), Mugen.
+No-Intro, Libretro Thumbnails. Thanks to the testers: Binc, Mister Chocos, GBrew (Smalink), Mugen, AP89GP.
 
 Game Boy is a trademark of Nintendo; this project is not affiliated with Nintendo.

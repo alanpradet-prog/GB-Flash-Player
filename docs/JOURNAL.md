@@ -6,7 +6,7 @@ reprenne exactement au bon endroit. Format : date — fait — reste à faire �
 ## 28/12/2026 (9) — Version privée et version publique (Claude, branche `main`)
 - Demande d'Alan et de Smalink : l'ancien dépôt est gardé, en privé, pour développer ; ce dépôt public ne reçoit que
   les versions stables, une fois les tests validés par Alan. Les PR restent possibles ici.
-- README : liste des testeurs alignée sur celle de l'écran À propos et des conditions supplémentaires.
+- README : AP89GP reste dans la liste des testeurs ; il sera ajouté à l'écran À propos avec la prochaine version.
 
 ## 28/12/2026 (7) — Formulaire de retours de test (Claude, branche `main`)
 - `.github/ISSUE_TEMPLATE/retour_test.yml` : lecteur, firmware, ce qui a marché ou non, explication, journal joint.
