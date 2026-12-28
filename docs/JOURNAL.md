@@ -290,7 +290,7 @@ Pour reproduire le test optionnel avec une copie locale, lancer `bash music/test
 - `MainActivity.onStop` ne met plus la musique en pause. Le lancement d'un jeu ferme la notification.
 - Manifeste : permissions `FOREGROUND_SERVICE` et `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. Pas de demande de permission
   de notification : sur Android 13+, les notifications liées à une MediaSession en sont dispensées.
-- Variante `beta` (`app/build.gradle.kts`) : identifiant `fr.alanpradet.fgbxplayer.beta`, nom « GB Flash Player (test) ».
+- Variante `beta` (`app/build.gradle.kts`) : identifiant `fr.alanpradet.gbflashplayer.beta`, nom « GB Flash Player (test) ».
   Installable à côté de la version officielle, alors qu'un APK release signé avec une autre clé était refusé.
   La CI la compile aussi et se lance désormais sur les branches `music*`.
 - Bouton « Sortie audio » (`music/AudioOutput.kt`) dans le mini lecteur et l'en-tête du Jukebox. Il ouvre la fenêtre
@@ -354,7 +354,7 @@ Pour reproduire le test optionnel avec une copie locale, lancer `bash music/test
 
 ## 13/12/2026 — Interface en anglais (Claude)
 - Branche à jour de l'upstream (`alanpradet-prog/gb-flash-player`, commit « Musique : Pokémon Rouge/Bleu… »).
-- Nouveau : `i18n/Lang.kt` (choix auto / français / anglais, `tr()`), `FgbxApplication.kt` (déclarée dans le
+- Nouveau : `i18n/Lang.kt` (choix auto / français / anglais, `tr()`), `GbFlashPlayerApplication.kt` (déclarée dans le
   manifeste), `Prefs.language`, carte « Langue » en tête des Paramètres (recrée l'écran au changement).
 - ~310 textes déplacés dans `res/values/strings.xml` (anglais = défaut) et `res/values-fr/strings.xml` (français) :
   App.kt, EmulatorActivity, libellés de progression du ViewModel, phases de recherche musique, noms de fonds/thèmes,
