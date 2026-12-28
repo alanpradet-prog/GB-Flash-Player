@@ -1582,6 +1582,51 @@ const std::string ShaderManager::dotPixelTransparencyFragment =
     "  gl_FragColor = vec4(mix(lcd, pocketBacking(coords), reflection), 1.0);\n"
     "}\n";
 
+// [GB Flash Player] « GBA Color + Dot » : le préréglage GBA de Smalink, en une passe rendue à la taille de l'écran.
+//  1. gba-color de Pokefan531, d'après Color Mangler de hunterk (domaine public,
+//     https://github.com/libretro/glsl-shaders handheld/shaders/color/gba-color.glsl) : couleurs de l'écran de la
+//     Game Boy Advance. Réglage par défaut (Darken Screen 1,0), lecture au plus proche (NEAREST) à la taille source.
+//  2. Dot de Themaister (domaine public, https://github.com/libretro/slang-shaders handheld/shaders/dot.slang), mêmes
+//     réglages que « Dot + Pixel Transparency v1.1 » : Gamma 2,20, Shine 0,10, Blend 0,30, Soft 0,00.
+const std::string ShaderManager::gbaColorDotFragment =
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+    "#define HIGHP highp\n"
+    "#else\n"
+    "#define HIGHP mediump\n"
+    "#endif\n"
+    "\n"
+    "precision mediump float;\n"
+    "uniform lowp sampler2D texture;\n"
+    "uniform HIGHP vec2 textureSize;\n"
+    "\n"
+    "varying HIGHP vec2 coords;\n"
+    "varying HIGHP vec2 screenCoords;\n"
+    "\n"
+    "vec3 gbaColor(vec3 source) {\n"
+    "  vec3 screen = clamp(pow(source, vec3(2.2 + 1.0)) * 0.94, 0.0, 1.0);\n"
+    "  mat3 color = mat3(0.82, 0.125, 0.195,\n"
+    "                    0.24, 0.665, 0.075,\n"
+    "                    -0.06, 0.21, 0.73);\n"
+    "  return pow(max(color * screen, 0.0), vec3(1.0 / 2.2));\n"
+    "}\n"
+    "\n"
+    "void main() {\n"
+    "  HIGHP vec2 cell = floor(screenCoords);\n"
+    "  vec3 rgb = gbaColor(texture2D(texture, (cell + vec2(0.5)) / textureSize).rgb);\n"
+    "  HIGHP vec2 position = screenCoords - cell - vec2(0.5);\n"
+    "\n"
+    "  float bloom = mix(1.10, 0.90, dot(rgb, vec3(0.30, 0.59, 0.11)));\n"
+    "  float decay = 2.20 * bloom;\n"
+    "  float center = exp(-decay * length(position));\n"
+    "  float total = 0.0;\n"
+    "  for (int y = -1; y <= 1; y++) {\n"
+    "    for (int x = -1; x <= 1; x++) {\n"
+    "      total += exp(-decay * length(position - vec2(float(x), float(y))));\n"
+    "    }\n"
+    "  }\n"
+    "  gl_FragColor = vec4(clamp(rgb * mix(1.2 * center, total, 0.30), 0.0, 1.0), 1.0);\n"
+    "}\n";
+
 ShaderManager::Chain ShaderManager::getShader(const ShaderManager::Config& config) {
     switch (config.type) {
     case Type::SHADER_DEFAULT: {
@@ -1596,6 +1641,11 @@ ShaderManager::Chain ShaderManager::getShader(const ShaderManager::Config& confi
     // [GB Flash Player] Dot + Pixel Transparency v1.1 : texture lue au plus proche, une passe à la taille de l'écran
     case Type::SHADER_DOT_PIXEL_TRANSPARENCY: {
         return { { { defaultShaderVertex, dotPixelTransparencyFragment, false, 1.0 } }, false };
+    }
+
+    // [GB Flash Player] GBA Color + Dot : texture lue au plus proche, une passe à la taille de l'écran
+    case Type::SHADER_GBA_COLOR_DOT: {
+        return { { { defaultShaderVertex, gbaColorDotFragment, false, 1.0 } }, false };
     }
 
     case Type::SHADER_CRT: {

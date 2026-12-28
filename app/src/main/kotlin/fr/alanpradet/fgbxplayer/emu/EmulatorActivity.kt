@@ -106,6 +106,7 @@ class EmulatorActivity : ComponentActivity() {
     private var muted = false
     private var shaderMode by mutableStateOf(0)          // index dans SHADERS (mémorisé)
     private var gbPalette by mutableStateOf(0)           // index dans GB_PALETTES (mémorisé)
+    private var gbcColorCorrection by mutableStateOf(true) // Gambatte : correction des couleurs GBC, mode « accurate » (mémorisé)
     private var integerScale by mutableStateOf(false)    // pixels entiers : l'image grandit d'un nombre entier de fois (mémorisé)
     private var useSgb = false                           // GB / GBC : Super Game Boy (mGBA + cadre SGB)
     private var sgbBorder = true                         // SGB : cadre affiché (false = plein écran, couleurs SGB)
@@ -159,6 +160,7 @@ class EmulatorActivity : ComponentActivity() {
         shaderMode = (if (isGba) prefs.shaderModeGba else prefs.shaderMode).coerceIn(0, SHADERS.size - 1)
         integerScale = if (isGba) prefs.integerScaleGba else prefs.integerScale
         gbPalette = prefs.gbPalette.coerceIn(0, GB_PALETTES.size - 1)
+        gbcColorCorrection = prefs.gbcColorCorrection
         // Super Game Boy (expérimental) : mGBA, uniquement si l'option est cochée et le cœur présent
         useSgb = !isGba && prefs.sgbMode && resolveCore(true) != null
         sgbBorder = prefs.sgbBorder
@@ -207,7 +209,7 @@ class EmulatorActivity : ComponentActivity() {
                     Variable("mgba_audio_low_pass_range", "60")
                 )
                 // Game Boy / Color via Gambatte : palette choisie dans le menu (gris, GBC, DMG…)
-                !isGba -> paletteVariables(gbPalette)
+                !isGba -> paletteVariables(gbPalette) + colorCorrectionVariables(gbcColorCorrection)
                 else -> emptyArray()
             }
         }
@@ -628,6 +630,14 @@ class EmulatorActivity : ComponentActivity() {
                             showPalette = !isGba && !useSgb,
                             paletteLabel = GB_PALETTES[gbPalette.coerceIn(0, GB_PALETTES.size - 1)].label,
                             onPalette = { showPaletteDlg = true },
+                            showColorCorrection = !isGba && !useSgb,
+                            colorCorrection = gbcColorCorrection,
+                            onToggleColorCorrection = {
+                                gbcColorCorrection = !gbcColorCorrection
+                                prefs.gbcColorCorrection = gbcColorCorrection
+                                try { retro?.updateVariables(*colorCorrectionVariables(gbcColorCorrection)) } catch (_: Exception) {}
+                                status = if (gbcColorCorrection) tr(R.string.emu_color_correction_on) else tr(R.string.emu_color_correction_off)
+                            },
                             swapAB = swapAB,
                             status = status,
                             onContinue = { showMenu = false },
@@ -1176,6 +1186,9 @@ private fun SameBoyStyleMenu(
     showPalette: Boolean,
     paletteLabel: String,
     onPalette: () -> Unit,
+    showColorCorrection: Boolean,
+    colorCorrection: Boolean,
+    onToggleColorCorrection: () -> Unit,
     swapAB: Boolean,
     showTurboBtn: Boolean,
     handheld: Boolean,
@@ -1228,6 +1241,10 @@ private fun SameBoyStyleMenu(
                 MenuItem(tr(R.string.emu_menu_shader, shaderLabel), onToggleShader)
                 MenuItem(if (integerScale) tr(R.string.emu_integer_scale_menu) + "  ✓" else tr(R.string.emu_integer_scale_menu), onToggleIntegerScale)
                 if (showPalette) MenuItem(tr(R.string.emu_menu_palette, paletteLabel), onPalette)
+                if (showColorCorrection) MenuItem(
+                    if (colorCorrection) tr(R.string.emu_color_correction_menu) + "  ✓" else tr(R.string.emu_color_correction_menu),
+                    onToggleColorCorrection
+                )
                 if (showSgb) MenuItem(if (sgbOn) tr(R.string.emu_sgb_menu) + "  ✓" else tr(R.string.emu_sgb_menu), onToggleSgb)
                 // Visible seulement quand le Super Game Boy est coché
                 if (showSgb && sgbOn) MenuItem(
@@ -1350,6 +1367,7 @@ private val SHADERS = listOf(
     ShaderOpt(R.string.shader_crt, ShaderConfig.CRT),
     ShaderOpt(R.string.shader_none, ShaderConfig.None),
     ShaderOpt(R.string.shader_dot_pixel_transparency, ShaderConfig.DotPixelTransparency),
+    ShaderOpt(R.string.shader_gba_color_dot, ShaderConfig.GbaColorDot),
 )
 
 /** Affichages des jeux Game Boy (options du cœur Gambatte). */
@@ -1380,6 +1398,15 @@ private fun paletteVariables(index: Int): Array<Variable> {
     p.pixelShift?.let { out += Variable("gambatte_gb_palette_pixelshift_1", it) }
     return out.toTypedArray()
 }
+
+/**
+ * Correction des couleurs de Gambatte : imite l'écran LCD de la Game Boy Color (couleurs moins saturées).
+ * Activée = réglage par défaut du cœur (« GBC only » + mode « accurate ») ; désactivée = couleurs brutes.
+ */
+private fun colorCorrectionVariables(on: Boolean): Array<Variable> = arrayOf(
+    Variable("gambatte_gbc_color_correction", if (on) "GBC only" else "disabled"),
+    Variable("gambatte_gbc_color_correction_mode", "accurate"),
+)
 
 @Composable
 private fun MenuItem(label: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {

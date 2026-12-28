@@ -39,6 +39,15 @@ Oboe — Copyright 2015-2019 The Android Open Source Project
   License: Apache License 2.0 (Apache-2.0.txt)
   Source: https://github.com/google/oboe (included in libretrodroid/src/main/cpp/oboe)
 
+Shaders (rewritten as single-pass GLSL ES in libretrodroid/src/main/cpp/shadermanager.cpp)
+  Dot — Themaister, public domain.
+    Source: https://github.com/libretro/slang-shaders (handheld/shaders/dot.slang)
+  gba-color — Pokefan531, from Color Mangler by hunterk, public domain.
+    Source: https://github.com/libretro/glsl-shaders (handheld/shaders/color/gba-color.glsl)
+  Pixel Transparency v1.1 — Copyright (C) 2025 Matt Akins.
+    Source: https://github.com/mattakins/Pixel_Transparency (also in the libretro shader packs)
+  Chains "Dot + Pixel Transparency v1.1" and "GBA Color + Dot": settings by Smalink (GBrew.fr).
+
 libretro-common — Copyright (C) 2010-2022 The RetroArch team
   License: MIT (text below). Includes parts of zlib, Copyright (C) 1995-2013
   Jean-loup Gailly and Mark Adler (zlib license).

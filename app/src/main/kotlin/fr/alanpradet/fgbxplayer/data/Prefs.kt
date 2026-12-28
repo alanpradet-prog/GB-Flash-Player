@@ -62,7 +62,7 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("turbo_pad_key", 0)
         set(v) { sp.edit().putInt("turbo_pad_key", v).apply() }
 
-    /** Dernier shader choisi : 0 = net, 1 = LCD, 2 = lissé, 3 = CRT, 4 = aucun, 5 = Dot + Pixel Transparency v1.1. */
+    /** Dernier shader choisi : 0 = net, 1 = LCD, 2 = lissé, 3 = CRT, 4 = aucun, 5 = Dot + Pixel Transparency v1.1, 6 = GBA Color + Dot. */
     var shaderMode: Int
         get() = sp.getInt("shader_mode", 0)
         set(v) { sp.edit().putInt("shader_mode", v).apply() }
@@ -82,6 +82,14 @@ class Prefs(ctx: Context) {
     var gbPalette: Int
         get() = sp.getInt("gb_palette", 0)
         set(v) { sp.edit().putInt("gb_palette", v).apply() }
+
+    /**
+     * Jeux Game Boy Color (cœur Gambatte) : correction des couleurs de l'écran GBC, mode « accurate ».
+     * Activée par défaut, comme le cœur le faisait déjà avant que l'option soit dans le menu.
+     */
+    var gbcColorCorrection: Boolean
+        get() = sp.getBoolean("gbc_color_correction", true)
+        set(v) { sp.edit().putBoolean("gbc_color_correction", v).apply() }
 
     /** Pixels entiers (« upscale parfait ») : l'image du jeu grandit d'un nombre entier de fois. */
     var integerScale: Boolean

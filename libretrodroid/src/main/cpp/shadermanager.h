@@ -54,6 +54,7 @@ public:
         SHADER_UPSCALE_CUT3 = 6,
         SHADER_NONE = 7,   // [GB Flash Player] aucun effet : pixels bruts, le plus léger
         SHADER_DOT_PIXEL_TRANSPARENCY = 8,   // [GB Flash Player] Dot + Pixel Transparency v1.1 (réglages de Smalink)
+        SHADER_GBA_COLOR_DOT = 9,   // [GB Flash Player] GBA Color + Dot (préréglage GBA de Smalink)
     };
 
     struct Config {
@@ -73,6 +74,7 @@ private:
     static const std::string crtShaderFragment;
     static const std::string lcdShaderFragment;
     static const std::string dotPixelTransparencyFragment;   // [GB Flash Player]
+    static const std::string gbaColorDotFragment;   // [GB Flash Player]
 
     static const std::unordered_map<std::string, std::string> cutUpscaleParams;
     static const std::string cutUpscaleVertex;

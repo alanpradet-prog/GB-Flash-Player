@@ -14,10 +14,11 @@ en tête la mention « Modified in 2026 for GB Flash Player ».
 - `src/main/cpp/libretrodroid.cpp`, `libretrodroid.h` : appels protégés avant le chargement du jeu, diagnostic de
   cadence, état du son.
 - `src/main/cpp/libretrodroidjni.cpp`, `libretrodroidjni.h` : fonctions JNI du filtre son et de l'état du son.
-- `src/main/cpp/shadermanager.cpp`, `shadermanager.h` : shader « Aucun » (pixels bruts).
+- `src/main/cpp/shadermanager.cpp`, `shadermanager.h` : shader « Aucun » (pixels bruts), chaînes « Dot + Pixel
+  Transparency v1.1 » et « GBA Color + Dot » (réglages de Smalink, une passe à la taille de l'écran).
 - `src/main/cpp/CMakeLists.txt` : toujours optimisé, en-têtes standard injectés (NDK récents).
-- `src/main/java/com/swordfish/libretrodroid/LibretroDroid.java`, `ShaderConfig.kt` : shader « Aucun », filtre son,
-  état du son.
+- `src/main/java/com/swordfish/libretrodroid/LibretroDroid.java`, `ShaderConfig.kt`, `GLRetroView.kt` : shaders
+  « Aucun », « Dot + Pixel Transparency v1.1 » et « GBA Color + Dot », filtre son, état du son.
 - `build.gradle.kts` : module compilé localement dans le projet.
 
 ## Fichiers ajoutés
